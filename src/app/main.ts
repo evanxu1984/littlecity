@@ -369,14 +369,14 @@ function updateCastPanel():void{
    status=p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
    if(followingCast&&p.visible&&!p.inCloud)view.setCamera({target:[p.x,p.y/.8+.35,p.z]});
  }
- const body=profile.name+' · '+profile.role+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status;
+ const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status;
  const state=body+'|'+followingCast;
  if(lastCastStatus!==state){castDetails.textContent=body;castFollow.textContent=followingCast?'停止跟随':'跟随角色';lastCastStatus=state;}
 }
 // Five named protagonists: screen-space labels anchored to live resident positions.
 const castLabels = CORE_CAST.map(profile=>{
  const el=document.createElement('button'); el.type='button';el.textContent=profile.name;
- el.title=profile.name+' · '+profile.role;el.setAttribute('aria-label',el.title);
+ el.title=profile.name+' · '+profile.role+' · '+(profile.gender==='female'?'女':'男');el.setAttribute('aria-label',el.title);
  Object.assign(el.style,{position:'absolute',display:'none',transform:'translate(-50%,-100%)',pointerEvents:'auto',border:'1px solid #fff',borderRadius:'12px',background:profile.color,color:'#fff',padding:'3px 8px',font:'600 11px/1.15 system-ui',boxShadow:'0 1px 5px #0004',cursor:'pointer',whiteSpace:'nowrap'});
  el.addEventListener('pointerdown',e=>e.stopPropagation());
  el.addEventListener('click',e=>{
@@ -393,7 +393,7 @@ function updateCastLabels():void{
    const profile=CORE_CAST[i]!,el=castLabels[i]!;
    const p=people?.find(p=>coreProfileOf(p)===profile&&p.visible&&!p.inCloud&&p.fade>.4);
    if(!p){el.style.display='none';continue;}
-   const height=profile.species==='rabbit'?.98:.78;
+   const height=profile.height+(profile.species==='rabbit'?.29:.11)-(p.mode==='linger'&&p.pose==='sit'?.12:0);
    const [sx,sy]=view.worldToScreen([p.x+(p.drawX??0),p.y+p.lift+height,p.z+(p.drawZ??0)]);
    const x=bounds.left+sx,y=bounds.top+sy;
    if(x<20||x>innerWidth-20||y<30||y>innerHeight-50){el.style.display='none';continue;}
@@ -431,6 +431,20 @@ function render(): void {
 ui = createInterface({
   view,
   game,
+  observe(x,y,pick){
+    if(scn?.name!=='animal-town-v4')return;
+    let best:CoreProfile|undefined,score=26;
+    for(const p of crowdOf(view.stage)?.people??[]){
+      const profile=coreProfileOf(p);if(!profile||!p.visible||p.inCloud||p.fade<.4)continue;
+      const [sx,sy]=view.worldToScreen([p.x+(p.drawX??0),p.y+p.lift+profile.height*.55,p.z+(p.drawZ??0)]);
+      const d=Math.hypot(sx-x,sy-y);if(d<score){best=profile;score=d;}
+    }
+    if(best){selectCast(best,false);return;}
+    if(pick?.hit==='block'){
+      const site=landmarkSites.find(s=>Math.abs(s.x-pick.point[0])<=1.1&&Math.abs(s.z-pick.point[2])<=1.1);
+      if(site){followingCast=false;view.setCamera({target:[site.x,1.5,site.z],zoom:Math.max(7,view.getCamera().zoom),pitch:29});if(site.name==='Rustle')rustleBody.hidden=false;}
+    }
+  },
   language: {
     current: currentLang,
     // The town is saved, the choice remembered, and the page opened again in the new language (the
