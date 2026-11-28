@@ -33,6 +33,7 @@ import { createLab, type LabSnapshot, type LabStage } from './ai-lab';
 import { createOutdoor,CAMP_HOST,CAMP_GUEST,type OutdoorSnapshot,type OutdoorStage,type Guest } from './whizwave';
 import { createStudio,type StudioSnapshot,type StudioStage,type Toy } from './studio';
 import {createPhotoJournal,PHOTO_SITES,type PhotoSite,type PhotoStage,type PhotoSnapshot} from './photography';
+import {createSocial,residentOf,type SocialSnapshot} from './social';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
@@ -324,6 +325,7 @@ export interface Crowd {
   commissionToy?(toy:Toy):boolean;
   readonly photography?: PhotoSnapshot;
   requestPhoto?(site:PhotoSite):boolean;
+  readonly social?: SocialSnapshot;
   readonly people: readonly Person[];
   readonly nav: NavGraph | null;
   readonly router: Router | null;
@@ -764,7 +766,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
-  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal();
+  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal(),social=createSocial();
   let cafeService:BrewOrder|null=null,cleanRemaining=0;
   let cafeServed=0,cafeCompleted=0,cafeOpen=false,cafeRevenue=0;
   const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
@@ -850,7 +852,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     p.trips++;
     if (p.leaving) return leaveGoal(p);
     if(routineOf(p.id)){
-      if(p.cafePhase==='drinking'&&p.goal?.cafeStop==='seat'){if(p.timer<=0&&(time.isDay||time.isDawn))cafeCompleted++;clearCoffee(p);}
+      if(p.cafePhase==='drinking'&&p.goal?.cafeStop==='seat'){if(p.timer<=0&&(time.isDay||time.isDawn)){cafeCompleted++;const guest=residentOf(p.id);if(guest)social.record('Milo',guest,'coffee',time.seconds);}clearCoffee(p);}
       if(!time.isDay&&!time.isDawn){clearCoffee(p);p.cafeRequest=undefined;return fromHome?null:homeGoal(p);}
       if(p.cafePhase==='ready'){const seat=coreGoal(p,time,'seat');if(seat)return seat;clearCoffee(p);}
       if(p.cafePhase==='waiting'||p.cafePhase==='brewing')clearCoffee(p);
@@ -1442,6 +1444,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             p.chatRest = q.chatRest = t + PEOPLE.chatRest;
             p.chatWith = q;
             q.chatWith = p;
+            const a=residentOf(p.id),b=residentOf(q.id);if(a&&b&&now)social.record(a,b,'chat',now.seconds);
             p.chatFace = Math.atan2(dx, dz);
             q.chatFace = Math.atan2(-dx, -dz);
           }
@@ -1875,6 +1878,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
 
   const crowd: Crowd = {
+    get social(){return social.snapshot();},
     get photography(){return photography.snapshot();},
     requestPhoto(site){
       const lumi=people.find(p=>p.id===CORE_PREFIX+'Lumi');
@@ -2172,6 +2176,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const atShop=!!kiki&&kiki.visible&&kiki.mode==='linger'&&kiki.goal?.outdoorStop==='shop';
       outdoor.step(dt,time.isDay||time.isDawn,atShop,atCamp(kiki),atCamp(guest),!!guest);
       const outing=outdoor.snapshot();
+      if(outing.outings>prior.outings&&prior.guest)social.record('Kiki',prior.guest,'outing',time.seconds);
       for(const p of people){p.outdoorStage=undefined;p.outdoorProgress=undefined;}
       if(kiki&&atShop&&!outing.guest){kiki.outdoorStage=outing.stage;kiki.outdoorProgress=outing.progress;}
       if(outing.guest){for(const p of [kiki,guest])if(p&&atCamp(p)){p.timer=Math.max(p.timer,2);p.outdoorStage=outing.active?outing.stage:undefined;p.outdoorProgress=outing.progress;}}
