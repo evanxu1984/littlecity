@@ -35,6 +35,27 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData):Mes
    box('#e5c79c',cx,y0+.59,z1+.15,x1-x0-.12,.10,.40);
    for(const dx of [-.65,0,.65])box('#a86e48',cx+dx,y0+.60,z1+.15,.10,.035,.40);
    sign('RUSTLE','#795039',y0+.72);
+   // Outdoor service terrace on the north side; positions match navigable service nodes.
+   // Furniture is kept to the side of each walking cell.
+   const terrace=z0-.5;
+   box('#d4b68c',cx,y0+.006,terrace,1.96,.025,.96);
+   box('#9b795a',x0+.88,y0+.025,terrace,.20,.39,.66);
+   box('#e5caa5',x0+.88,y0+.415,terrace,.27,.055,.71);
+   // Espresso machine and two cups on the counter.
+   box('#e6e4dc',x0+.88,y0+.47,terrace-.16,.21,.19,.27);
+   box('#41413f',x0+.88,y0+.53,terrace-.005,.19,.05,.035);
+   round('#fff2d9',x0+.88,y0+.47,terrace+.19,.044,.065);
+   // A café chair and small table, with an umbrella offset from the seating node.
+   const sx=x1+.5,sz=terrace;
+   box('#a87951',sx,y0+.18,sz,.24,.04,.24);
+   for(const dx of [-.085,.085])for(const dz of [-.085,.085])box('#795039',sx+dx,y0,sz+dz,.045,.18,.045);
+   box('#9a6e4c',sx-.10,y0+.22,sz,.045,.25,.24);
+   round('#795039',sx+.32,y0,sz,.035,.32);
+   round('#e5caa5',sx+.32,y0+.32,sz,.23,.045);
+   round('#faf2e2',sx+.32,y0+.365,sz+.04,.045,.065);
+   round('#9b795a',sx+.32,y0+.37,sz-.15,.018,.56);
+   b.setColor('#089092').setInk('rustle umbrella');
+   b.translate(sx+.32,y0+.90,sz-.15);b.lathe([[.31,0],[.21,.09],[0,.14]],{segments:12,capBottom:true});b.translate(-sx-.32,-y0-.90,-sz+.15);
  }else if(style===8){
    // Mountain silhouette in three roof sculptures and deep green storefront canopy.
    for(const [dx,h,c] of [[-.40,.42,'#5c8a6c'],[0,.76,'#315c48'],[.42,.48,'#7e9e74']] as const){
