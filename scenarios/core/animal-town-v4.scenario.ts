@@ -1,26 +1,37 @@
 import { scenario } from '@/scenario';
 export default scenario({
  name:'animal-town-v4', seed:1984,
- terrain(t){t.disc(22,23,10,1).disc(29,26,7,1).disc(18,18,6,1);t.water(33,29,37,36);},
+ terrain(t){t.disc(22,23,10,1).disc(29,26,7,1).disc(18,18,6,1);t.water(33,29,37,36);t.water(30,27,30,32);},
  build(b){
- // Main street: cafe, grocery, post office, diner.
- b.house(20,23,{w:2,d:2,color:2});
- b.house(17,23,{color:1}); b.house(17,24,{color:3}); b.house(18,25,{color:5});
- // Creative quarter: AI lab, studio, repair shop.
- b.house(19,18,{w:2,d:1,color:3}); b.house(23,19,{w:2,d:1,color:5}); b.house(25,19,{color:6});
- // Waterfront: outdoor shop and camping garden.
- b.house(26,25,{w:2,d:1,color:4}); b.garden(28,28,29,29);
- // Residential quarter: apartment and cottages.
- b.house(15,20,{floors:2,w:2,color:1}); b.house(17,21,{color:1}); b.house(18,27,{color:6});
- // Historic quarter: station, market and cinema placeholders.
- b.house(23,29,{w:2,color:0}); b.house(20,29,{color:3}); b.house(21,31,{w:2,color:2});
- b.path([19,19],[21,19],[21,21],[23,21],[23,24],[25,24],[25,27],[27,27],[29,27]);
- b.path(16,22,20,22); b.path(18,23,19,23); b.path(19,25,23,25);
- b.path(19,26,19,28); b.path(19,28,25,28); b.path(22,30,24,30);
- b.path(23,20,25,20); b.plaza(24,22,25,23);
- b.garden(16,26,17,26); b.garden(30,24,30,26);
- for(const [x,z] of [[16,17],[17,18],[18,16],[20,16],[22,16],[24,17],[16,24],[20,30],[29,24],[31,27]]) b.put('tree',x!,z!);
+ // [name, x, z, width, depth, storeys, wall colour, house style]
+ const buildings = [["Rustle",20,23,2,2,1,5,7],["Grocery",17,23,1,1,1,1,2],["Post office",17,24,1,1,1,3,1],["Diner",18,25,1,1,1,6,3],["Bakery",19,24,1,1,1,0,2],["AI Lab",19,18,2,1,1,5,9],["Studio",23,19,2,1,1,1,10],["Repair",25,19,1,1,1,6,3],["Whizwave",26,25,2,1,1,3,8],["Apartments",15,20,2,1,2,1,4],["Cottage",17,21,1,1,1,2,6],["Cottage",18,27,1,1,1,6,5],["Station",23,29,2,1,1,0,4],["Market",20,29,1,1,1,3,3],["Cinema",21,31,2,1,1,2,4],["Clinic",14,23,1,1,1,5,1],["Community library",24,17,1,1,2,4,4]] as const;
+ for(const [,x,z,w,d,floors,color,style] of buildings) {
+   for(let dz=0;dz<d;dz++) for(let dx=0;dx<w;dx++) for(let f=0;f<floors;f++){
+     const a=x+dx,c=z+dz,y=b.ground(a,c)+f;
+     b.edit({type:'placeBlock',cell:b.cell(a,y,c),kind:'house',color,style,from:f?b.cell(a,y-1,c):null});
+   }
+ }
+ // Avoid duplicate floor edits (the engine rejects these), roof paths and water.
+ const pathCell=(x:number,z:number)=>{
+   const y=b.ground(x,z), k=b.cell(x,y,z);
+   if(y>0 && !b.world.blocks.has(k) && !b.world.floors.has(k)) b.path(x,z);
+ };
+ const routes = [[[19,19],[21,19],[21,21],[23,21],[23,24],[25,24],[25,27],[29,27]],[[16,22],[20,22]],[[18,23],[19,23]],[[19,25],[23,25]],[[19,26],[19,28],[25,28]],[[22,30],[24,30]],[[23,20],[25,20]],[[14,24],[16,24],[16,22]],[[24,18],[24,20]],[[20,30],[20,31],[20,32],[23,32]],[[31,27],[31,29]]] as const;
+ for(const route of routes){
+   let [x,z]: readonly number[]=route[0]!;
+   pathCell(x!,z!);
+   for(const [a,c] of route.slice(1)){
+     while(x!==a){x=x!+Math.sign(a-x!);pathCell(x,z!);}
+     while(z!==c){z=z!+Math.sign(c-z!);pathCell(x!,z);}
+   }
+ }
+ b.plaza(24,22,25,23); b.put('fountain',25,22);
+ b.plaza(19,29,19,30); b.put('stall',19,29); b.put('stall',19,30);
+ b.garden(28,28,29,29); b.garden(16,26,17,26); b.garden(30,24,30,26);
+ // Narrow waterfront inlet and a wooden crossing at the shore.
+ b.put('dock',30,27); b.path(30,27);
+ for(const [x,z] of [[16,17],[17,18],[18,16],[20,16],[22,16],[16,24],[29,24],[32,26],[16,26],[20,15]] as const) b.put('tree',x,z);
  },
  cameras:[{yaw:25,pitch:34,zoom:3.5,target:[23,1,24]}],
- about:'Five compact neighbourhoods; all commercial and historic buildings are provisional house meshes. Bridge and camping equipment pending.'
+ about:'Seventeen named building sites, four custom facade styles, civic facilities, pocket square, market stalls and waterfront crossing. Functional venues and bespoke geometry pending.'
 });
