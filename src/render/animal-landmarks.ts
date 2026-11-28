@@ -177,6 +177,27 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData):Mes
    ball('#efcdb2',cx,roof+.10,cz+.29,.14);ball('#392e3d',cx,roof+.20,cz+.42,.045);
    box('#b9a0cc',cx,y0+.58,z1+.13,x1-x0-.12,.13,.32);
    sign('STUDIO','#815a93',y0+.73);
+   // Workshop bench and a separate display shelf for the three collectible designs.
+   const wx=x0+.5,wz=z1+.075;
+   box('#bea4ca',wx,y0+.012,wz,.79,.31,.21);
+   box('#e5cfb2',wx,y0+.325,wz,.83,.048,.28);
+   box('#faf0de',wx-.19,y0+.376,wz+.049,.24,.012,.14);
+   for(let j=0;j<3;j++)box('#8c789d',wx-.22+j*.035,y0+.390,wz+.049,.013,.006,.085-j*.012);
+   // Paint jars and prototype moulds.
+   for(const [dx,c] of [[.09,'#a97c61'],[.18,'#729984'],[.27,'#b59dcb']] as const){
+     round(c,wx+dx,y0+.376,wz-.043,.032,.075);
+     round('#e7e2d3',wx+dx,y0+.451,wz-.043,.034,.012);
+   }
+   const rx=x1-.47,rz=z1+.07;
+   box('#b6a0c2',rx,y0+.012,rz,.79,.32,.19);
+   box('#f3dfc3',rx,y0+.33,rz,.86,.038,.25);
+   for(let i=0;i<3;i++){
+     const x=rx-.25+i*.25;
+     round('#e8dfd7',x,y0+.368,rz,.092,.035);
+     box(['#b9a0cc','#a6774f','#67967d'][i]!,x,y0+.30,rz+.104,.14,.028,.012);
+   }
+   box('#e5d8e9',rx,y0+.012,rz-.10,.86,.54,.036);
+
  }
  return b.build();
 }
