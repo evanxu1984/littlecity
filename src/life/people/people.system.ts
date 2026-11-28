@@ -13,7 +13,7 @@ import { shipInFor } from '../ships/news';
 import { DIR4, keyX, keyZ, SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SignalsDriver } from '@/life/api';
-import type { MeshData } from '@/gen/mesh';
+import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { bubbleMesh, kiteMesh, lineMesh, TOOL_PIECE, toolMesh, UMBRELLAS, type Tool } from '@/parts/people/extras';
 import { buildPerson, DESIGN_HEIGHT, lookOf, PIECES, rigOf, CORE_CAST, coreLook, bindCoreProfile, type Look, type Rig } from '@/parts/people/person';
 import { poseOf, rigMatrices, sitDrop } from '@/parts/people/pose';
@@ -189,6 +189,7 @@ function drawArt(a: ScuffleArt, s: Scuffle, seconds: number): void {
 }
 
 interface Drawn {
+  cafeCup?: InstanceHandle | null;
   look: Look;
   rig: Rig;
   handles: InstanceHandle[] | null;
@@ -346,6 +347,14 @@ function tumbled(t: NonNullable<Person['tumble']>, scale: number, x: number, y: 
   }
 }
 
+let rustleCup:MeshData|undefined;
+function cupMesh():MeshData{
+ if(rustleCup)return rustleCup;
+ const b=new MeshBuilder();
+ b.setColor('#fff2d9').setInk('cup').lathe([[.022,0],[.025,.055],[.029,.06]],{segments:12,capBottom:true});
+ b.setColor('#6b4130').setInk('coffee').lathe([[0,.055],[.024,.055]],{segments:12});
+ return rustleCup=b.build();
+}
 function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
   // At the water or the map's edge people climb up into view or step down out of it; elsewhere they fade.
   const edge = p.edgeX !== 0 || p.edgeZ !== 0;
@@ -360,6 +369,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
     d.askew?.release();
     d.askew = null;
     d.finery?.setVisible(false);
+    d.cafeCup?.setVisible(false);
     return;
   }
   // Seasons: each puts on (or takes off) their winter things at their own point as it turns cold.
@@ -392,6 +402,8 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
   const name = p.react ?? p.pose;
   const walking = !tumble?.pose && (name === 'walk' || name === 'run' || name === 'panic');
   const pose = tumble?.pose ? { ...tumble.pose } : poseOf(name, walking ? p.stride : p.poseTime, p.rank);
+  const drinking=p.cafePhase==='drinking'&&!tumble;
+  if(drinking){pose.armR=1.15+.40*Math.sin(p.poseTime*1.6);pose.outR=.12;}
   // L26: a strong gust, and a hand goes to the hat.
   if (gust && d.look.hat !== 'none' && (walking || name === 'stand')) {
     pose.armR = 2.95;
@@ -462,6 +474,15 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
     d.load = { kind: load, handle: stage.spawnMesh(carriedMesh(load), world.subarray(0, 16)) };
     d.shown = false;
   }
+  // Coffee cup follows the right-hand transform, rather than floating over the seat.
+  if(drinking){
+    const m=new Float32Array(world.subarray(64,80));
+    m[12]=m[12]!-m[4]!*d.rig.arm;m[13]=m[13]!-m[5]!*d.rig.arm;m[14]=m[14]!-m[6]!*d.rig.arm;
+    // Keep the cup upright in world space.
+    m[0]=scale;m[1]=0;m[2]=0;m[4]=0;m[5]=scale;m[6]=0;m[8]=0;m[9]=0;m[10]=scale;
+    if(!d.cafeCup)d.cafeCup=stage.spawnMesh(cupMesh(),m);
+    d.cafeCup.setMatrix(m);d.cafeCup.setVisible(true);
+  }else if(d.cafeCup){d.cafeCup.release();d.cafeCup=null;}
   // A still figure is left alone: nothing moved, so the page need not redraw its shade.
   let same = d.shown;
   for (let i = 0; same && i < 96; i++) same = d.last[i] === world[i];
@@ -592,6 +613,7 @@ export default defineSystem<State>({
           d?.load?.handle.release();
           d?.askew?.release();
           d?.finery?.release();
+          d?.cafeCup?.release();
           drawn.delete(p);
         },
       },
@@ -734,6 +756,7 @@ export default defineSystem<State>({
       d.load?.handle.release();
       d.askew?.release();
       d.finery?.release();
+      d.cafeCup?.release();
     }
     state.drawn.clear();
   },
