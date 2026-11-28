@@ -2162,8 +2162,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(outing.guest){for(const p of [kiki,guest])if(p&&atCamp(p)){p.timer=Math.max(p.timer,2);p.outdoorStage=outing.active?outing.stage:undefined;p.outdoorProgress=outing.progress;}}
       else if(prior.guest){for(const p of [kiki,guest])if(p&&atCamp(p))p.timer=0;}
       const pip=people.find(p=>p.id===CORE_PREFIX+'Pip');
-      const atStudio=!!pip&&pip.visible&&pip.mode==='linger'&&!!pip.goal?.studioWork;
-      studio.step(dt,time.isDay||time.isDawn,atStudio);
+      const studioPresent=shapeNow?.world.blocks.get(key(23,1,19))?.style===10&&shapeNow?.world.blocks.get(key(24,1,19))?.style===10;
+      const atStudio=studioPresent&&!!pip&&pip.visible&&pip.mode==='linger'&&!!pip.goal?.studioWork;
+      studio.step(dt,studioPresent&&(time.isDay||time.isDawn),atStudio);
       const toy=studio.snapshot();
       if(pip){pip.studioStage=toy.stage;pip.studioProgress=toy.stageProgress;pip.studioToy=toy.order??undefined;if(toy.stage&&atStudio)pip.timer=Math.max(pip.timer,2);}
       let plans = Math.max(1, Math.round(PEOPLE.plansPerFrame));
