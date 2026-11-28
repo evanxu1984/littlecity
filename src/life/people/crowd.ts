@@ -102,6 +102,7 @@ export interface Person {
   cafeRequest?: Drink;
   cafeRequestAt?: number;
   brewStage?: BrewStage;
+  brewDrink?: Drink;
   brewProgress?: number;
   readonly id: string;
   home: StructureId;
@@ -745,7 +746,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     cafeOpen=time.isDay||time.isDawn;
     const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
     const available=!!milo&&atCafe(milo,'counter');
-    if(milo){milo.brewStage=undefined;milo.brewProgress=0;}
+    if(milo){milo.brewStage=undefined;milo.brewDrink=undefined;milo.brewProgress=0;}
     if(!cafeOpen){
       cafeService=null;cleanRemaining=0;
       for(const p of people){p.cafeRequest=undefined;if(p.cafePhase){clearCoffee(p);if(p.mode==='linger'&&p.goal?.cafeStop)p.timer=0;}}
@@ -781,8 +782,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if(milo&&available){
       const st=cafeService?orderStage(cafeService):null;
       milo.brewStage=st?.stage??(cleanRemaining>0?'clean':undefined);
+      milo.brewDrink=cafeService?.drink;
       milo.brewProgress=st?.progress??(cleanRemaining>0?1-cleanRemaining/2.2:0);
-      const pose:PoseName=milo.brewStage?'stand':'stand';
+      const pose:PoseName='stand';
       if(milo.pose!==pose){milo.pose=pose;milo.poseTime=0;}
     }
   };
