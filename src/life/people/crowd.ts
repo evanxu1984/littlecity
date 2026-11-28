@@ -28,6 +28,7 @@
 import { columnIndex, DIR4, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey, type Dir4 } from '@/core/grid';
 import { hash, rand } from '@/core/rand';
 import { CORE_ROUTINES, CORE_PREFIX, routineOf, type TownStop } from './animal-routines';
+import { MENU, STAGE_LABEL, advanceOrder, orderStage, preferredDrink, type Drink, type BrewStage, type BrewOrder } from './rustle';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
@@ -97,6 +98,11 @@ export interface Goal {
 export interface Person {
   cafePhase?: 'waiting'|'brewing'|'ready'|'drinking';
   cafeSince?: number;
+  cafeDrink?: Drink;
+  cafeRequest?: Drink;
+  cafeRequestAt?: number;
+  brewStage?: BrewStage;
+  brewProgress?: number;
   readonly id: string;
   home: StructureId;
   readonly index: number;
@@ -286,9 +292,10 @@ export interface CrowdOptions {
   favour?(h: Haunt): number;
 }
 
-export interface CafeSnapshot { open:boolean; served:number; completed:number; waiting:number; customer:string; phase:string; }
+export interface CafeSnapshot { open:boolean; served:number; completed:number; waiting:number; customer:string; phase:string; drink:string; progress:number; stageProgress:number; revenue:number; requested:number; counts:Record<Drink,number>; }
 export interface Crowd {
   readonly cafe?: CafeSnapshot;
+  requestCoffee?(id:string,drink:Drink):boolean;
   readonly people: readonly Person[];
   readonly nav: NavGraph | null;
   readonly router: Router | null;
@@ -729,46 +736,60 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
-  let cafeService:{id:string;remaining:number}|null=null;
-  let cafeServed=0,cafeCompleted=0,cafeOpen=false;
+  let cafeService:BrewOrder|null=null,cleanRemaining=0;
+  let cafeServed=0,cafeCompleted=0,cafeOpen=false,cafeRevenue=0;
+  const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
   const atCafe=(p:Person,stop:Goal['cafeStop'])=>p.visible&&p.mode==='linger'&&p.goal?.cafeStop===stop;
+  const clearCoffee=(p:Person)=>{p.cafePhase=undefined;p.cafeDrink=undefined;};
   const stepCafe=(dt:number,time:TimeSignal):void=>{
     cafeOpen=time.isDay||time.isDawn;
     const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
     const available=!!milo&&atCafe(milo,'counter');
+    if(milo){milo.brewStage=undefined;milo.brewProgress=0;}
     if(!cafeOpen){
-      cafeService=null;
-      for(const p of people)if(p.cafePhase){p.cafePhase=undefined;if(p.mode==='linger'&&p.goal?.cafeStop)p.timer=0;}
+      cafeService=null;cleanRemaining=0;
+      for(const p of people){p.cafeRequest=undefined;if(p.cafePhase){clearCoffee(p);if(p.mode==='linger'&&p.goal?.cafeStop)p.timer=0;}}
       return;
     }
     if(available&&milo)milo.timer=Math.max(milo.timer,2);
     for(const p of people){
+      if(p.cafeRequest&&time.seconds-(p.cafeRequestAt??time.seconds)>90)p.cafeRequest=undefined;
       if(!p.cafePhase)continue;
-      if(p.cafePhase==='drinking'&&!atCafe(p,'seat'))p.cafePhase=undefined;
-      if((p.cafePhase==='waiting'||p.cafePhase==='brewing')&&!atCafe(p,'order'))p.cafePhase=undefined;
+      if(p.cafePhase==='drinking'&&!atCafe(p,'seat'))clearCoffee(p);
+      if((p.cafePhase==='waiting'||p.cafePhase==='brewing')&&!atCafe(p,'order'))clearCoffee(p);
+      if(p.cafePhase==='ready'&&time.seconds-(p.cafeSince??time.seconds)>35){clearCoffee(p);if(p.mode==='linger')p.timer=0;}
       if(p.cafePhase==='waiting'||p.cafePhase==='brewing'){
-        if(time.seconds-(p.cafeSince??time.seconds)>55){p.cafePhase=undefined;p.timer=0;}
+        if(time.seconds-(p.cafeSince??time.seconds)>55){clearCoffee(p);p.timer=0;}
         else p.timer=Math.max(p.timer,2);
       }
     }
+    if(available&&cleanRemaining>0)cleanRemaining=Math.max(0,cleanRemaining-dt);
     if(cafeService){
       const p=people.find(q=>q.id===cafeService!.id);
       if(!p||!atCafe(p,'order')||p.cafePhase!=='brewing'){cafeService=null;}
-      else if(available){
-        cafeService.remaining-=dt;
-        if(cafeService.remaining<=0){p.cafePhase='ready';p.timer=0;cafeServed++;cafeService=null;}
+      else if(available&&advanceOrder(cafeService,dt)){
+        p.cafePhase='ready';p.cafeSince=time.seconds;p.timer=0;
+        cafeServed++;cafeRevenue+=MENU[cafeService.drink].price;cafeCounts[cafeService.drink]++;
+        cafeService=null;cleanRemaining=2.2;
       }
     }
-    if(milo&&available)milo.pose=cafeService?'tend':'stand';
-    if(!cafeService&&available&&!people.some(p=>p.cafePhase==='ready'||p.cafePhase==='drinking'||p.mode==='walk'&&p.goal?.cafeStop==='seat')){
+    // Only one table is currently modeled. Never accept a second order while its seat is reserved.
+    if(!cafeService&&cleanRemaining<=0&&available&&!people.some(p=>p.cafePhase==='ready'||p.cafePhase==='drinking'||p.mode==='walk'&&p.goal?.cafeStop==='seat')){
       const p=people.filter(q=>q.cafePhase==='waiting'&&atCafe(q,'order')).sort((a,b)=>(a.cafeSince??0)-(b.cafeSince??0)||a.id.localeCompare(b.id))[0];
-      if(p){p.cafePhase='brewing';cafeService={id:p.id,remaining:5};}
+      if(p){p.cafePhase='brewing';p.cafeSince=time.seconds;p.cafeDrink??=preferredDrink(p.id);cafeService={id:p.id,drink:p.cafeDrink,step:0,elapsed:0};}
+    }
+    if(milo&&available){
+      const st=cafeService?orderStage(cafeService):null;
+      milo.brewStage=st?.stage??(cleanRemaining>0?'clean':undefined);
+      milo.brewProgress=st?.progress??(cleanRemaining>0?1-cleanRemaining/2.2:0);
+      const pose:PoseName=milo.brewStage?'stand':'stand';
+      if(milo.pose!==pose){milo.pose=pose;milo.poseTime=0;}
     }
   };
   const coreGoal = (p:Person, time:TimeSignal, override?:Goal['cafeStop']):Goal|null => {
     const routine=routineOf(p.id);
     if(!routine||!nav||p.node<0||(!time.isDay&&!time.isDawn))return null;
-    const cafeStop=override??(p.id===CORE_PREFIX+'Milo'?'counter':!time.isDawn&&p.trips%4===2?'order':undefined);
+    const cafeStop=override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!time.isDawn&&p.trips%4===2))?'order':undefined);
     const stop:TownStop = cafeStop==='counter'?{label:'Rustle 咖啡操作台',x:20.5,z:22.5}:
       cafeStop==='order'?{label:'Rustle 点单区',x:21.5,z:22.5}:
       cafeStop==='seat'?{label:'Rustle 露台座位',x:22.5,z:22.5}:
@@ -789,10 +810,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     p.trips++;
     if (p.leaving) return leaveGoal(p);
     if(routineOf(p.id)){
-      if(p.cafePhase==='drinking'&&p.goal?.cafeStop==='seat'){if(p.timer<=0&&(time.isDay||time.isDawn))cafeCompleted++;p.cafePhase=undefined;}
-      if(!time.isDay&&!time.isDawn){p.cafePhase=undefined;return fromHome?null:homeGoal(p);}
-      if(p.cafePhase==='ready'){const seat=coreGoal(p,time,'seat');if(seat)return seat;p.cafePhase=undefined;}
-      if(p.cafePhase==='waiting'||p.cafePhase==='brewing')p.cafePhase=undefined;
+      if(p.cafePhase==='drinking'&&p.goal?.cafeStop==='seat'){if(p.timer<=0&&(time.isDay||time.isDawn))cafeCompleted++;clearCoffee(p);}
+      if(!time.isDay&&!time.isDawn){clearCoffee(p);p.cafeRequest=undefined;return fromHome?null:homeGoal(p);}
+      if(p.cafePhase==='ready'){const seat=coreGoal(p,time,'seat');if(seat)return seat;clearCoffee(p);}
+      if(p.cafePhase==='waiting'||p.cafePhase==='brewing')clearCoffee(p);
       const goal=coreGoal(p,time);if(goal)return goal;
     }
     // The town's chains first: an errand under way goes on; a new one may be offered.
@@ -983,9 +1004,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         if (p.work.structure !== undefined) events.bell?.(p.work.structure, p);
       }
     }
-    if(goal?.cafeStop==='order'){p.cafePhase='waiting';p.cafeSince=now?.seconds??0;}
+    if(goal?.cafeStop==='order'){p.cafePhase='waiting';p.cafeSince=now?.seconds??0;p.cafeDrink=p.cafeRequest??preferredDrink(p.id);p.cafeRequest=undefined;}
     else if(goal?.cafeStop==='seat'&&p.cafePhase==='ready'){p.cafePhase='drinking';}
-    else if(goal?.cafeStop!=='counter')p.cafePhase=undefined;
+    else if(goal?.cafeStop!=='counter')clearCoffee(p);
     if (!goal) {
       p.mode = 'linger';
       p.timer = 2;
@@ -1817,7 +1838,17 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     get cafe(){
       const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
       const active=people.find(p=>p.id===cafeService?.id);
-      return {open:cafeOpen,served:cafeServed,completed:cafeCompleted,waiting:people.filter(p=>p.cafePhase==='waiting'||p.cafePhase==='brewing').length,customer:active?.id.slice(CORE_PREFIX.length)??'',phase:!cafeOpen?'休息中':cafeService?'制作咖啡':milo&&atCafe(milo,'counter')?'营业 · 等待顾客':'Milo 前往咖啡馆'};
+      const st=cafeService?orderStage(cafeService):null;
+      const available=!!milo&&atCafe(milo,'counter');
+      return {open:cafeOpen,served:cafeServed,completed:cafeCompleted,waiting:people.filter(p=>p.cafePhase==='waiting'||p.cafePhase==='brewing').length,customer:active?.id.slice(CORE_PREFIX.length)??'',phase:!cafeOpen?'休息中':!available?'Milo 前往咖啡馆':st?STAGE_LABEL[st.stage]:cleanRemaining>0?STAGE_LABEL.clean:'营业 · 等待顾客',drink:cafeService?MENU[cafeService.drink].label:'',progress:st?.total??0,stageProgress:st?.progress??0,revenue:cafeRevenue,requested:people.filter(p=>p.cafeRequest).length,counts:{...cafeCounts}};
+    },
+    requestCoffee(id,drink){
+      const p=people.find(q=>q.id===id);
+      if(!cafeOpen||!now||!p||!routineOf(id)||id===CORE_PREFIX+'Milo'||p.leaving||p.cafePhase||p.cafeRequest||p.goal?.cafeStop||!Object.hasOwn(MENU,drink))return false;
+      if(!coreGoal(p,now,'order'))return false;
+      p.cafeRequest=drink;p.cafeRequestAt=now.seconds;
+      if(p.mode==='home'||p.mode==='linger'||p.mode==='visit'||p.mode==='wait')p.timer=Math.min(p.timer,0);
+      return true;
     },
     ashore(x, y, z, heading, look) {
       if (!nav) return null;
