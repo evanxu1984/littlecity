@@ -299,7 +299,7 @@ const landmarkButtons = landmarkSites.map(site=>{
   Object.assign(pin.style,{position:'absolute',width:'8px',height:'8px',bottom:'-4px',left:'calc(50% - 4px)',background:site.color,transform:'rotate(45deg)',borderRadius:'1px'});
   el.append(name,sub,pin);
   el.addEventListener('pointerdown',e=>e.stopPropagation());
-  el.addEventListener('click',e=>{e.stopPropagation();view.setCamera({target:[site.x,1.5,site.z],zoom:Math.max(7,view.getCamera().zoom),pitch:29});});
+  el.addEventListener('click',e=>{e.stopPropagation();view.setCamera({target:[site.x,1.5,site.z],zoom:Math.max(7,view.getCamera().zoom),pitch:29});openVenue(site.name);});
   landmarkLayer.append(el); return el;
 });
 const landmarkToggle=document.createElement('button');
@@ -366,7 +366,7 @@ function updateCastPanel():void{
  const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile);
  let status='等待居民生成';
  if(p){
-   status=p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
+   status=p.outdoorStage?'Whizwave · '+(crowdOf(view.stage)?.outdoor?.phase??'户外活动'):p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
    if(followingCast&&p.visible&&!p.inCloud)view.setCamera({target:[p.x,p.y/.8+.35,p.z]});
  }
  const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status;
@@ -423,7 +423,7 @@ const rustleFeedback=document.createElement('div');rustleFeedback.setAttribute('
 for(const el of [rustleGuest,rustleDrink,rustleInvite])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #d4c1a9',borderRadius:'6px',padding:'4px',color:'#5d4634',background:'#fffaf0',font:'12px system-ui'});
 rustleInvite.addEventListener('click',()=>{const drink=rustleDrink.value as import('@/life/people/rustle').Drink;const ok=crowdOf(view.stage)?.requestCoffee?.(rustleGuest.value,drink);rustleFeedback.textContent=ok?'已安排，居民将在当前活动结束后前来。':'暂时无法安排：咖啡馆休息、居民已有订单或道路不通。';});
 rustleBody.append(rustleStatus,rustleProgress,rustleGuest,rustleDrink,rustleInvite,rustleFeedback);
-rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[21.4,1.5,22.8],zoom:8.5,pitch:35});});
+rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;labBody.hidden=true;outdoorBody.hidden=true;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[21.4,1.5,22.8],zoom:8.5,pitch:35});});
 rustlePanel.append(rustleTitle,rustleBody);landmarkLayer.append(rustlePanel);
 let rustleText='';
 function updateRustle():void{
@@ -444,7 +444,7 @@ const labResearch=document.createElement('button'),labDispatch=document.createEl
 labResearch.textContent='安排新研发';labDispatch.textContent='派机器人去 Rustle';labTrack.textContent='查看机器人位置';
 for(const el of [labResearch,labDispatch,labTrack]){el.type='button';Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #a9c4ce',borderRadius:'6px',padding:'5px',color:'#385469',background:'#f0f8fa',font:'12px system-ui'});}
 const labFeedback=document.createElement('div');labFeedback.setAttribute('aria-live','polite');
-labTitle.addEventListener('click',()=>{labBody.hidden=!labBody.hidden;rustleBody.hidden=true;followingCast=false;if(!labBody.hidden)view.setCamera({target:[20,1.5,19.2],zoom:8.5,pitch:35});});
+labTitle.addEventListener('click',()=>{labBody.hidden=!labBody.hidden;rustleBody.hidden=true;outdoorBody.hidden=true;followingCast=false;if(!labBody.hidden)view.setCamera({target:[20,1.5,19.2],zoom:8.5,pitch:35});});
 labResearch.addEventListener('click',()=>{labFeedback.textContent=crowdOf(view.stage)?.requestResearch?.()?'研发已安排，等待 Nini 到岗。':'暂时无法开始，请等待当前任务结束、机器人归位。';});
 labDispatch.addEventListener('click',()=>{labFeedback.textContent=crowdOf(view.stage)?.dispatchRobot?.()?'已规划去程与返程，开始巡检。':'尚未就绪、任务进行中或没有可通行路线。';});
 labTrack.addEventListener('click',()=>{const r=crowdOf(view.stage)?.lab?.robot;if(r?.visible){followingCast=false;view.setCamera({target:[r.x,r.y/.8+.2,r.z],zoom:9,pitch:35});}});
@@ -452,13 +452,46 @@ labBody.append(labStatus,labProgress,labResearch,labDispatch,labTrack,labFeedbac
 let labText='';
 function updateLab():void{
  const lab=crowdOf(view.stage)?.lab;if(!lab)return;
- labPanel.style.top=rustleBody.hidden?'max(165px, 25vh)':'max(380px, 52vh)';
- if(!rustleBody.hidden&&!labBody.hidden)labBody.hidden=true;
+
  const text=lab.phase+'\n研发完成 '+lab.projects+' 次\n机器人：'+lab.robot.status+'\n巡检 '+lab.trips+' 次';
  if(text!==labText){labText=text;labStatus.textContent=text;}
  labProgress.value=lab.progress;labResearch.disabled=!lab.open||lab.queued;labDispatch.disabled=!lab.open||!lab.ready||lab.queued||lab.robot.moving;labTrack.disabled=!lab.robot.visible;
 }
+const outdoorPanel=document.createElement('section');
+Object.assign(outdoorPanel.style,{padding:'8px 10px',background:'#f3f7e9ee',color:'#3d5e4b',borderRadius:'11px',boxShadow:'0 2px 8px #0002',font:'12px/1.45 system-ui',pointerEvents:'auto'});
+const outdoorTitle=document.createElement('button');outdoorTitle.type='button';outdoorTitle.textContent='🌿 Whizwave';
+Object.assign(outdoorTitle.style,{border:'0',background:'transparent',padding:0,color:'#336b58',font:'600 12px system-ui',cursor:'pointer'});
+const outdoorBody=document.createElement('div');outdoorBody.hidden=true;
+const outdoorStatus=document.createElement('div');outdoorStatus.style.whiteSpace='pre-line';
+const outdoorProgress=document.createElement('progress');outdoorProgress.max=1;outdoorProgress.style.width='100%';outdoorProgress.style.accentColor='#67967d';
+const outdoorGuest=document.createElement('select');outdoorGuest.setAttribute('aria-label','露营同行居民');
+for(const name of ['Nini','Pip','Lumi']){const o=document.createElement('option');o.value=name;o.textContent=name;outdoorGuest.append(o);}
+const outdoorInvite=document.createElement('button'),outdoorCancel=document.createElement('button'),outdoorCamp=document.createElement('button');
+outdoorInvite.textContent='邀请一起露营';outdoorCancel.textContent='取消活动';outdoorCamp.textContent='查看滨水营地';
+for(const el of [outdoorGuest,outdoorInvite,outdoorCancel,outdoorCamp])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #b5c6ad',borderRadius:'6px',padding:'5px',color:'#3d5e4b',background:'#f3f7e9',font:'12px system-ui'});
+for(const el of [outdoorInvite,outdoorCancel,outdoorCamp])el.type='button';
+const outdoorFeedback=document.createElement('div');outdoorFeedback.setAttribute('aria-live','polite');
+outdoorTitle.addEventListener('click',()=>{outdoorBody.hidden=!outdoorBody.hidden;rustleBody.hidden=true;labBody.hidden=true;followingCast=false;if(!outdoorBody.hidden)view.setCamera({target:[27,1.5,26],zoom:8.5,pitch:35});});
+outdoorInvite.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as import('@/life/people/whizwave').Guest);outdoorFeedback.textContent=ok?'已安排，等待两位居民到营地集合。':'暂时无法安排：居民忙碌、天色已晚或道路不通。';});
+outdoorCancel.addEventListener('click',()=>{outdoorFeedback.textContent=crowdOf(view.stage)?.cancelOuting?.()?'活动已取消。':'当前没有活动。';});
+outdoorCamp.addEventListener('click',()=>{followingCast=false;view.setCamera({target:[29,1.35,28.4],zoom:8.5,pitch:35});});
+outdoorBody.append(outdoorStatus,outdoorProgress,outdoorGuest,outdoorInvite,outdoorCancel,outdoorCamp,outdoorFeedback);outdoorPanel.append(outdoorTitle,outdoorBody);
+const venueStack=document.createElement('div');Object.assign(venueStack.style,{position:'absolute',right:'12px',top:'max(125px, 19vh)',maxHeight:'min(61vh, 460px)',width:'165px',maxWidth:'40vw',display:'flex',flexDirection:'column',gap:'6px',overflowY:'auto',pointerEvents:'auto'});
+for(const panel of [rustlePanel,labPanel,outdoorPanel]){Object.assign(panel.style,{position:'relative',top:'auto',right:'auto',maxWidth:'none',flexShrink:'0'});venueStack.append(panel);}
+landmarkLayer.append(venueStack);
+function openVenue(name:string):void{
+ if(!['Rustle','AI Creative Lab','WHIZWAVE'].includes(name))return;
+ rustleBody.hidden=name!=='Rustle';labBody.hidden=name!=='AI Creative Lab';outdoorBody.hidden=name!=='WHIZWAVE';followingCast=false;
+}
+let outdoorText='';
+function updateOutdoor():void{
+ const o=crowdOf(view.stage)?.outdoor;if(!o)return;
+ const text=o.phase+'\n装备套装 '+o.prepared+' · 露营 '+o.outings+' 次'+(o.guest?'\nKiki & '+o.guest+' · 已到 '+o.arrived+'/2':'');
+ if(text!==outdoorText){outdoorText=text;outdoorStatus.textContent=text;}
+ outdoorProgress.value=Math.min(1,Math.max(0,o.progress));outdoorInvite.disabled=!o.open||!!o.guest;outdoorCancel.disabled=!o.guest;outdoorGuest.disabled=!!o.guest;
+}
 function render(): void {
+  updateOutdoor();
   updateLab();
   updateRustle();
   updateCastPanel();
@@ -481,7 +514,7 @@ ui = createInterface({
     if(best){selectCast(best,false);return;}
     if(pick?.hit==='block'){
       const site=landmarkSites.find(s=>Math.abs(s.x-pick.point[0])<=1.1&&Math.abs(s.z-pick.point[2])<=1.1);
-      if(site){followingCast=false;view.setCamera({target:[site.x,1.5,site.z],zoom:Math.max(7,view.getCamera().zoom),pitch:29});if(site.name==='Rustle'){rustleBody.hidden=false;labBody.hidden=true;}else if(site.name==='AI Creative Lab'){labBody.hidden=false;rustleBody.hidden=true;}}
+      if(site){followingCast=false;view.setCamera({target:[site.x,1.5,site.z],zoom:Math.max(7,view.getCamera().zoom),pitch:29});openVenue(site.name);}
     }
   },
   language: {
