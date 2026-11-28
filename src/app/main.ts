@@ -35,6 +35,7 @@ import { crowdOf } from '@/life/doors/table';
 import { CORE_CAST, coreProfileOf, type CoreProfile } from '@/parts/people/person';
 import { CORE_ROUTINES } from '@/life/people/animal-routines';
 import { TOYS,type Toy } from '@/life/people/studio';
+import { PHOTO_SITES,type PhotoSite,type PhotoRecord } from '@/life/people/photography';
 import { mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { applyCalendar } from '@/life/season';
@@ -367,7 +368,7 @@ function updateCastPanel():void{
  const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile);
  let status='等待居民生成';
  if(p){
-   status=p.studioStage?'Studio · '+(crowdOf(view.stage)?.studio?.phase??'制作中'):p.outdoorStage?'Whizwave · '+(crowdOf(view.stage)?.outdoor?.phase??'户外活动'):p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
+   status=p.photoStage?'Lumi · '+({frame:'取景',focus:'对焦',shoot:'拍摄'}[p.photoStage]):p.studioStage?'Studio · '+(crowdOf(view.stage)?.studio?.phase??'制作中'):p.outdoorStage?'Whizwave · '+(crowdOf(view.stage)?.outdoor?.phase??'户外活动'):p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
    if(followingCast&&p.visible&&!p.inCloud)view.setCamera({target:[p.x,p.y/.8+.35,p.z]});
  }
  const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status;
@@ -424,7 +425,7 @@ const rustleFeedback=document.createElement('div');rustleFeedback.setAttribute('
 for(const el of [rustleGuest,rustleDrink,rustleInvite])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #d4c1a9',borderRadius:'6px',padding:'4px',color:'#5d4634',background:'#fffaf0',font:'12px system-ui'});
 rustleInvite.addEventListener('click',()=>{const drink=rustleDrink.value as import('@/life/people/rustle').Drink;const ok=crowdOf(view.stage)?.requestCoffee?.(rustleGuest.value,drink);rustleFeedback.textContent=ok?'已安排，居民将在当前活动结束后前来。':'暂时无法安排：咖啡馆休息、居民已有订单或道路不通。';});
 rustleBody.append(rustleStatus,rustleProgress,rustleGuest,rustleDrink,rustleInvite,rustleFeedback);
-rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;labBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[21.4,1.5,22.8],zoom:8.5,pitch:35});});
+rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;photoBody.hidden=true;labBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[21.4,1.5,22.8],zoom:8.5,pitch:35});});
 rustlePanel.append(rustleTitle,rustleBody);landmarkLayer.append(rustlePanel);
 let rustleText='';
 function updateRustle():void{
@@ -445,7 +446,7 @@ const labResearch=document.createElement('button'),labDispatch=document.createEl
 labResearch.textContent='安排新研发';labDispatch.textContent='派机器人去 Rustle';labTrack.textContent='查看机器人位置';
 for(const el of [labResearch,labDispatch,labTrack]){el.type='button';Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #a9c4ce',borderRadius:'6px',padding:'5px',color:'#385469',background:'#f0f8fa',font:'12px system-ui'});}
 const labFeedback=document.createElement('div');labFeedback.setAttribute('aria-live','polite');
-labTitle.addEventListener('click',()=>{labBody.hidden=!labBody.hidden;rustleBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!labBody.hidden)view.setCamera({target:[20,1.5,19.2],zoom:8.5,pitch:35});});
+labTitle.addEventListener('click',()=>{labBody.hidden=!labBody.hidden;photoBody.hidden=true;rustleBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!labBody.hidden)view.setCamera({target:[20,1.5,19.2],zoom:8.5,pitch:35});});
 labResearch.addEventListener('click',()=>{labFeedback.textContent=crowdOf(view.stage)?.requestResearch?.()?'研发已安排，等待 Nini 到岗。':'暂时无法开始，请等待当前任务结束、机器人归位。';});
 labDispatch.addEventListener('click',()=>{labFeedback.textContent=crowdOf(view.stage)?.dispatchRobot?.()?'已规划去程与返程，开始巡检。':'尚未就绪、任务进行中或没有可通行路线。';});
 labTrack.addEventListener('click',()=>{const r=crowdOf(view.stage)?.lab?.robot;if(r?.visible){followingCast=false;view.setCamera({target:[r.x,r.y/.8+.2,r.z],zoom:9,pitch:35});}});
@@ -472,7 +473,7 @@ outdoorInvite.textContent='邀请一起露营';outdoorCancel.textContent='取消
 for(const el of [outdoorGuest,outdoorInvite,outdoorCancel,outdoorCamp])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #b5c6ad',borderRadius:'6px',padding:'5px',color:'#3d5e4b',background:'#f3f7e9',font:'12px system-ui'});
 for(const el of [outdoorInvite,outdoorCancel,outdoorCamp])el.type='button';
 const outdoorFeedback=document.createElement('div');outdoorFeedback.setAttribute('aria-live','polite');
-outdoorTitle.addEventListener('click',()=>{outdoorBody.hidden=!outdoorBody.hidden;rustleBody.hidden=true;labBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!outdoorBody.hidden)view.setCamera({target:[27,1.5,26],zoom:8.5,pitch:35});});
+outdoorTitle.addEventListener('click',()=>{outdoorBody.hidden=!outdoorBody.hidden;photoBody.hidden=true;rustleBody.hidden=true;labBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!outdoorBody.hidden)view.setCamera({target:[27,1.5,26],zoom:8.5,pitch:35});});
 outdoorInvite.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as import('@/life/people/whizwave').Guest);outdoorFeedback.textContent=ok?'已安排，等待两位居民到营地集合。':'暂时无法安排：居民忙碌、天色已晚或道路不通。';});
 outdoorCancel.addEventListener('click',()=>{outdoorFeedback.textContent=crowdOf(view.stage)?.cancelOuting?.()?'活动已取消。':'当前没有活动。';});
 outdoorCamp.addEventListener('click',()=>{followingCast=false;view.setCamera({target:[29,1.35,28.4],zoom:8.5,pitch:35});});
@@ -489,15 +490,81 @@ for(const [id,t] of Object.entries(TOYS)){const o=document.createElement('option
 const studioOrder=document.createElement('button');studioOrder.type='button';studioOrder.textContent='委托制作';
 for(const el of [studioSelect,studioOrder])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #c9b7d2',borderRadius:'6px',padding:'5px',color:'#654c72',background:'#f5eff8',font:'12px system-ui'});
 const studioFeedback=document.createElement('div');studioFeedback.setAttribute('aria-live','polite');
-studioTitle.addEventListener('click',()=>{studioBody.hidden=!studioBody.hidden;rustleBody.hidden=true;labBody.hidden=true;outdoorBody.hidden=true;followingCast=false;if(!studioBody.hidden)view.setCamera({target:[24,1.5,20.1],zoom:8.5,pitch:35});});
+studioTitle.addEventListener('click',()=>{studioBody.hidden=!studioBody.hidden;photoBody.hidden=true;rustleBody.hidden=true;labBody.hidden=true;outdoorBody.hidden=true;followingCast=false;if(!studioBody.hidden)view.setCamera({target:[24,1.5,20.1],zoom:8.5,pitch:35});});
 studioOrder.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.commissionToy?.(studioSelect.value as Toy);studioFeedback.textContent=ok?'已加入委托队列，等待 Pip 制作。':'暂时无法接单：休息中或队列已满。';});
 studioBody.append(studioStatus,studioProgress,studioSelect,studioOrder,studioFeedback);studioPanel.append(studioTitle,studioBody);
+const photoPanel=document.createElement('section');
+Object.assign(photoPanel.style,{padding:'8px 10px',background:'#faf3f5ee',color:'#76566d',borderRadius:'11px',boxShadow:'0 2px 8px #0002',font:'12px/1.45 system-ui',pointerEvents:'auto'});
+const photoTitle=document.createElement('button');photoTitle.type='button';photoTitle.textContent='📷 Lumi 相册';
+Object.assign(photoTitle.style,{border:'0',background:'transparent',padding:0,color:'#76566d',font:'600 12px system-ui',cursor:'pointer'});
+const photoBody=document.createElement('div');photoBody.hidden=true;
+const photoStatus=document.createElement('div');photoStatus.style.whiteSpace='pre-line';
+const photoProgress=document.createElement('progress');photoProgress.max=1;photoProgress.value=0;photoProgress.style.width='100%';photoProgress.style.accentColor='#b58ca9';
+const photoSelect=document.createElement('select');photoSelect.setAttribute('aria-label','摄影取景地点');
+for(const [id,site] of Object.entries(PHOTO_SITES)){const o=document.createElement('option');o.value=id;o.textContent=site.label;photoSelect.append(o);}
+const photoRequest=document.createElement('button');photoRequest.type='button';photoRequest.textContent='委托拍摄';
+Object.assign(photoRequest.style,{width:'100%',marginTop:'5px',border:'1px solid #dbc6d4',borderRadius:'6px',padding:'5px',color:'#76566d',background:'#fff8fc',font:'12px system-ui'});
+Object.assign(photoSelect.style,{width:'100%',marginTop:'5px',border:'1px solid #dbc6d4',borderRadius:'6px',padding:'5px',color:'#76566d',background:'#fff8fc',font:'12px system-ui'});
+const photoFeedback=document.createElement('div');photoFeedback.setAttribute('aria-live','polite');
+const photoList=document.createElement('div');Object.assign(photoList.style,{display:'flex',flexDirection:'column',gap:'8px',marginTop:'8px'});
+photoTitle.addEventListener('click',()=>{photoBody.hidden=!photoBody.hidden;rustleBody.hidden=true;labBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;});
+photoRequest.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestPhoto?.(photoSelect.value as PhotoSite);photoFeedback.textContent=ok?'拍摄已安排，Lumi 将前往取景点。':'暂时无法安排：Lumi 忙碌、道路不通或夜间休息。';});
+photoBody.append(photoStatus,photoProgress,photoSelect,photoRequest,photoFeedback,photoList);photoPanel.append(photoTitle,photoBody);
+// Photos are captured from a temporary orbit viewpoint and the player's camera is restored before display.
+const photoImages=new Map<number,string|null>();let photoOwner:ReturnType<typeof crowdOf>|undefined;
+let albumKey='';
+function captureAlbum():void{
+ if(scn?.name!=='animal-town-v4')return;
+ const crowd=crowdOf(view.stage);
+ if(photoOwner!==crowd){photoOwner=crowd;photoImages.clear();albumKey='';}
+ const journal=crowd?.photography;if(!journal)return;
+ const ids=new Set(journal.records.map(r=>r.id));for(const id of photoImages.keys())if(!ids.has(id))photoImages.delete(id);
+ const latest=journal.records[0];if(!latest||photoImages.has(latest.id))return;
+ if(view.getEyeCamera()){photoImages.set(latest.id,null);return;}
+ const site=PHOTO_SITES[latest.site],old=view.getCamera();
+ let pic:string|null=null;
+ try{view.setCamera({target:[site.tx,1.35,site.tz],yaw:site.yaw,pitch:29,zoom:8.5});pic=townPicture(canvas,()=>view.render(signals),640);}
+ catch{pic=null;}
+ finally{view.setCamera(old);}
+ photoImages.set(latest.id,pic);albumKey='';
+}
+function postcard(record:PhotoRecord,url:string):void{
+ const img=new Image();
+ img.onload=()=>{
+   const c=document.createElement('canvas');c.width=960;c.height=720;const g=c.getContext('2d');if(!g)return;
+   g.fillStyle='#fff9ef';g.fillRect(0,0,c.width,c.height);g.drawImage(img,24,24,912,570);
+   g.fillStyle='#67516a';g.font='600 30px system-ui';g.fillText('Animal Town · '+record.title,30,637);
+   g.font='18px system-ui';g.fillText(record.detail.slice(0,43),30,669);g.font='15px system-ui';g.fillText('Lumi · '+record.light+' · #'+record.id,30,697);
+   c.toBlob(blob=>{if(blob)download(blob,'animal-town-postcard-'+record.id+'.jpg');},'image/jpeg',.9);
+ };
+ img.onerror=()=>{photoFeedback.textContent='照片无法读取。';};img.src=url;
+}
+function updatePhotoAlbum():void{
+ const s=crowdOf(view.stage)?.photography;if(!s)return;
+ const stages={frame:'取景',focus:'对焦',shoot:'拍摄'};
+ const t=(s.stage?stages[s.stage]:s.target?'前往取景点':s.open?'寻找灵感':'夜间休息')+(s.target?' · '+PHOTO_SITES[s.target].label:'')+'\n累计记录 '+s.count+' 张';
+ if(photoStatus.textContent!==t)photoStatus.textContent=t;
+ photoProgress.value=s.progress;photoRequest.disabled=!s.open||!!s.target;
+ if(photoBody.hidden)return;
+ const key=s.records.map(r=>r.id+':'+(photoImages.get(r.id)?1:0)).join(',');
+ if(key===albumKey)return;albumKey=key;photoList.replaceChildren();
+ for(const r of s.records){
+   const item=document.createElement('div');Object.assign(item.style,{border:'1px solid #e4d5db',borderRadius:'7px',padding:'5px',background:'#fffafc'});
+   const h=document.createElement('div');h.textContent=r.title+' · '+r.light;h.style.fontWeight='600';item.append(h);
+   const url=photoImages.get(r.id);
+   if(url){const img=document.createElement('img');img.src=url;img.alt=r.title+' 拍摄画面';Object.assign(img.style,{width:'100%',borderRadius:'4px',display:'block',marginTop:'4px'});item.append(img);}
+   const note=document.createElement('div');note.textContent=r.detail+(url?'':'（仅文字记录）');item.append(note);
+   const go=document.createElement('button');go.type='button';go.textContent='查看取景点';go.addEventListener('click',()=>{const site=PHOTO_SITES[r.site];followingCast=false;view.setCamera({target:[site.tx,1.35,site.tz],yaw:site.yaw,pitch:29,zoom:8.5});});item.append(go);
+   if(url){const save=document.createElement('button');save.type='button';save.textContent='导出明信片';save.addEventListener('click',()=>postcard(r,url));item.append(save);}
+   photoList.append(item);
+ }
+}
 const venueStack=document.createElement('div');Object.assign(venueStack.style,{position:'absolute',right:'12px',top:'max(125px, 19vh)',maxHeight:'min(61vh, 460px)',width:'165px',maxWidth:'40vw',display:'flex',flexDirection:'column',gap:'6px',overflowY:'auto',pointerEvents:'auto'});
-for(const panel of [rustlePanel,labPanel,outdoorPanel,studioPanel]){Object.assign(panel.style,{position:'relative',top:'auto',right:'auto',maxWidth:'none',flexShrink:'0'});venueStack.append(panel);}
+for(const panel of [rustlePanel,labPanel,outdoorPanel,studioPanel,photoPanel]){Object.assign(panel.style,{position:'relative',top:'auto',right:'auto',maxWidth:'none',flexShrink:'0'});venueStack.append(panel);}
 landmarkLayer.append(venueStack);
 function openVenue(name:string):void{
  if(!['Rustle','AI Creative Lab','WHIZWAVE','Studio'].includes(name))return;
- rustleBody.hidden=name!=='Rustle';labBody.hidden=name!=='AI Creative Lab';outdoorBody.hidden=name!=='WHIZWAVE';studioBody.hidden=name!=='Studio';followingCast=false;
+ rustleBody.hidden=name!=='Rustle';labBody.hidden=name!=='AI Creative Lab';outdoorBody.hidden=name!=='WHIZWAVE';studioBody.hidden=name!=='Studio';photoBody.hidden=true;followingCast=false;
 }
 let outdoorText='';
 function updateOutdoor():void{
@@ -519,7 +586,9 @@ function render(): void {
   updateLab();
   updateRustle();
   updateCastPanel();
+  captureAlbum();
   view.render(signals);
+  updatePhotoAlbum();
   updateLandmarks();
   updateCastLabels();
 }
