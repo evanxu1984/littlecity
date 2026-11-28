@@ -57,6 +57,8 @@ import { setKindNames, t, type Lang } from '@/i18n';
 export interface InterfaceHost {
   view: TownView;
   game: Game;
+  /** Read-only tap handler for the living-town mode. */
+  observe?(x:number,y:number,pick:Pick|null):void;
   /**
    * The time-of-day control (the signals driver). Added by Seasons: `phase`, `glide` and `scrub` (the
    * slider eases the clock instead of jumping it); without them the slider holds parts at once.
@@ -430,6 +432,7 @@ export function createInterface(host: InterfaceHost): Interface {
 
   const menu = createMenu({
     growTown(kind) {
+      if(isAnimalTown){feedback.toast('动物小镇保留固定规划，不能随机重建。');return;}
       track('town_grown', { new_island: false, kind: kind ?? 'any' });
       // On the island there is: the dice choose a different kind each time, so asking again is worth it.
       if (!kind) return grow(shown);
@@ -438,6 +441,7 @@ export function createInterface(host: InterfaceHost): Interface {
       if (plan) grow(shown, plan);
     },
     growNewIsland(kind, signal) {
+      if(isAnimalTown){feedback.toast('动物小镇保留固定规划。');return;}
       track('town_grown', { new_island: true, kind: kind ?? 'any' });
       if (!kind) {
         leaveForNewIsland();
@@ -457,6 +461,7 @@ export function createInterface(host: InterfaceHost): Interface {
     // A town to leave: anything built, or ground reshaped (what My towns counts as a town worth keeping).
     hasTown: () => (game.world.terrainEdits?.size ?? 0) > 0 || !onlyStartingTrees(game.world, game.terrain),
     newIsland(kind, signal) {
+      if(isAnimalTown){feedback.toast('动物小镇保留固定规划。');return;}
       track('new_island', { kind: kind ?? 'any' });
       if (!kind) return leaveForNewIsland();
       return inSlices(findIsland(kind, searchStart()), signal).then((found) => {
@@ -464,14 +469,14 @@ export function createInterface(host: InterfaceHost): Interface {
       });
     },
     ...(host.language ? { language: host.language } : {}),
-    ...(towns ? { myTowns: () => void towns.open() } : {}),
+    ...(towns && !isAnimalTown ? { myTowns: () => void towns.open() } : {}),
     shareLink: () => void share(),
     postcard: () => void postcard(),
     downloadTown: () => {
       track('town_downloaded');
       downloadTown(game.world);
     },
-    openTownFile: (file) => void openFile(file),
+    openTownFile: (file) => {if(!isAnimalTown)void openFile(file);else feedback.toast('此场景不支持替换整座小镇。');},
     sound: () => sound,
     setSound(on) {
       sound = on;
@@ -489,6 +494,7 @@ export function createInterface(host: InterfaceHost): Interface {
     setSoundVolume: (v) => void writeVolume(SOUND_VOLUME_KEY, SOUND_VOLUME_EVENT, v),
     raiders: () => raidsOf(view.stage).auto,
     setRaiders(on) {
+      if(isAnimalTown)return;
       raidsOf(view.stage).auto = on;
       try {
         localStorage.setItem(RAIDERS_KEY, on ? 'on' : 'off');
@@ -511,7 +517,7 @@ export function createInterface(host: InterfaceHost): Interface {
   });
   try {
     // Raiders come on their own unless switched off (never in a town's first minutes: src/style/raid.ts).
-    raidsOf(view.stage).auto = localStorage.getItem(RAIDERS_KEY) !== 'off';
+    raidsOf(view.stage).auto = !isAnimalTown && localStorage.getItem(RAIDERS_KEY) !== 'off';
   } catch {
     // Default: on.
   }
@@ -1123,7 +1129,8 @@ export function createInterface(host: InterfaceHost): Interface {
 
   const sink: GestureSink = {
     use(x, y) {
-      if (!buildUnlocked || dismissing) return;
+      if(dismissing)return;
+      if(!buildUnlocked){host.observe?.(x,y,look(x,y)?.pick??null);return;}
       if (growth.active) return growth.skip();
       if (copying) return copyAt(x, y);
       if (tray.state.idle) return; // just looking: a click does nothing
@@ -1366,6 +1373,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const onDrop = (e: DragEvent): void => {
     const file = e.dataTransfer?.files[0];
     if (!file) return;
+    if(isAnimalTown){e.preventDefault();return;}
     e.preventDefault();
     void openFile(file);
   };
