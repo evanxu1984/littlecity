@@ -1879,7 +1879,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     requestPhoto(site){
       const lumi=people.find(p=>p.id===CORE_PREFIX+'Lumi');
       if(!now||!lumi||lumi.leaving||lumi.cafePhase||lumi.cafeRequest||outdoor.snapshot().guest==='Lumi'||!Object.hasOwn(PHOTO_SITES,site)||!coreGoal(lumi,now,undefined,false,site)||!photography.request(site))return false;
-      if(lumi.mode==='home'||lumi.mode==='linger'||lumi.mode==='visit'||lumi.mode==='wait')lumi.timer=Math.min(lumi.timer,0);
+      if(!lumi.photoStage&&(lumi.mode==='home'||lumi.mode==='linger'||lumi.mode==='visit'||lumi.mode==='wait'))lumi.timer=Math.min(lumi.timer,0);
       return true;
     },
     get studio(){return studio.snapshot();},
@@ -2184,7 +2184,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(pip){pip.studioStage=toy.stage;pip.studioProgress=toy.stageProgress;pip.studioToy=toy.order??undefined;if(toy.stage&&atStudio)pip.timer=Math.max(pip.timer,2);}
       const lumi=people.find(p=>p.id===CORE_PREFIX+'Lumi');
       const atPhoto=lumi?.visible&&lumi.mode==='linger'?lumi.goal?.photoSite:undefined;
-      if(atPhoto&&!photography.pending())photography.assign(atPhoto);
+      if(atPhoto&&!photography.snapshot().activeTarget)photography.assign(atPhoto);
       const before=photography.snapshot().count;
       photography.step(dt,time.isDay||time.isDawn,atPhoto,time.seconds,time.isDawn?'晨光':'日间',site=>{
         const near=(p:Person)=>p.visible&&Math.hypot(p.x-PHOTO_SITES[site].tx,p.z-PHOTO_SITES[site].tz)<3;
