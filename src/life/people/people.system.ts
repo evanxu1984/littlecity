@@ -702,6 +702,10 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     const x=(gripOverride[0]+leftGrip[0])/2,y=(gripOverride[1]+leftGrip[1])/2,z=(gripOverride[2]+leftGrip[2])/2;
     const m=[c,0,-s,0,0,scale,0,0,s,0,c,0,x,y+.010*scale,z,1];
     d.photoCamera??=stage.spawnMesh(photoCameraMesh(),m);d.photoCamera.setMatrix(m);d.photoCamera.setVisible(true);
+  }else if(d.look.core==='Lumi'){
+    const m=new Float32Array(world.subarray(0,16));
+    for(let i=0;i<3;i++)m[12+i]=m[12+i]!+m[4+i]!*.175+m[8+i]!*.074;
+    d.photoCamera??=stage.spawnMesh(photoCameraMesh(),m);d.photoCamera.setMatrix(m);d.photoCamera.setVisible(true);
   }else if(d.photoCamera){d.photoCamera.release();d.photoCamera=null;}
   // The outer curve of the handle is locked to the animated paw's real centre.
   if(coffee||brew==='handoff'){
