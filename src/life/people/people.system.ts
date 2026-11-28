@@ -28,6 +28,7 @@ import { MENU, type Drink, type BrewStage } from './rustle';
 import type { LabStage,LabSnapshot } from './ai-lab';
 import type { OutdoorStage } from './whizwave';
 import { TOYS,type Toy,type StudioStage,type StudioSnapshot } from './studio';
+import type { PhotoStage } from './photography';
 import { createLivingTown, type LivingTown } from '../town';
 import { seasonOf, weatherOf } from '../season';
 import { restingMesh } from '@/parts/people/loads';
@@ -197,6 +198,7 @@ function drawArt(a: ScuffleArt, s: Scuffle, seconds: number): void {
 
 interface Drawn {
   cafeCup?: InstanceHandle | null;
+  photoCamera?: InstanceHandle|null;
   cafeCupDrink?: Drink;
   brewProp?: {kind:string;handle:InstanceHandle}|null;
   brewFx?: InstanceHandle|null;
@@ -512,6 +514,34 @@ function updateStudioArt(state:State,stage:LifeStage,status:StudioSnapshot|undef
  if(state.studioPrototype&&(!visible||state.studioPrototype.id!==id)){state.studioPrototype.handle.release();state.studioPrototype=undefined;}
  if(visible&&order&&!state.studioPrototype){const m=[1,0,0,0,0,1,0,0,0,0,1,0,23.50,1.173,20.11,1];state.studioPrototype={id,handle:stage.spawnMesh(collectibleMesh(order,clay),m)};}
 }
+let cameraModel:MeshData|undefined;
+function photoCameraMesh():MeshData{
+ if(cameraModel)return cameraModel;
+ const b=new MeshBuilder({ink:'lumi-camera'});
+ b.setColor('#41434d').box([-.041,-.025,-.020],[.041,.025,.020]);
+ b.setColor('#8b929c').box([-.041,.017,-.020],[.041,.027,.020]);
+ b.setColor('#2f3541').box([-.014,.027,-.013],[.014,.035,.013]);
+ b.setColor('#b4c3ce').box([.023,.026,-.009],[.035,.032,.009]);
+ // Stepped concentric lens barrel, oriented toward the subject.
+ const lens=(r:number,z0:number,z1:number,c:string)=>{
+   b.setColor(c);
+   for(let i=0;i<20;i++){
+     const a=i*Math.PI/10,k=(i+1)*Math.PI/10,x=Math.cos(a)*r,y=Math.sin(a)*r,u=Math.cos(k)*r,v=Math.sin(k)*r;
+     b.quad([x,y,z0],[u,v,z0],[u,v,z1],[x,y,z1]);
+     b.tri([0,0,z1],[x,y,z1],[u,v,z1]);
+   }
+ };
+ lens(.025,.019,.038,'#383c47');lens(.021,.038,.049,'#8b9da9');lens(.016,.049,.051,'#304c62');
+ b.setColor('#8cc5d1').box([-.005,.003,.051],[.003,.008,.053]);
+ cameraModel=b.build();return cameraModel;
+}
+function photoPose(pose:ReturnType<typeof poseOf>,stage:PhotoStage,t:number):void{
+ const raise=Math.min(1,t*3.2),sway=stage==='frame'?Math.sin(t*Math.PI*4)*.04:0;
+ pose.lean=.025;pose.twist=sway;
+ pose.armR=1.15+.62*raise;pose.armL=1.12+.62*raise;
+ pose.outR=-.10;pose.outL=-.10;
+ if(stage==='shoot'){pose.armR+=.02*Math.sin(t*Math.PI*10);}
+}
 function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): void {
   // At the water or the map's edge people climb up into view or step down out of it; elsewhere they fade.
   const edge = p.edgeX !== 0 || p.edgeZ !== 0;
@@ -527,6 +557,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.askew = null;
     d.finery?.setVisible(false);
     d.cafeCup?.setVisible(false);
+    d.photoCamera?.setVisible(false);
     d.brewProp?.handle.setVisible(false);d.brewFx?.setVisible(false);
     if(d.face)for(const h of Object.values(d.face))h.setVisible(false);
     for(const arm of d.jointArms??[])for(const h of Object.values(arm))h.setVisible(false);
@@ -572,6 +603,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   const labWork=!tumble&&d.look.core==='Nini'&&p.mode==='linger'&&p.goal?.labWork?p.labStage:undefined;
   const outdoorWork=!tumble&&p.mode==='linger'&&p.goal?.outdoorStop?p.outdoorStage:undefined;
   const studioWork=!tumble&&d.look.core==='Pip'&&p.mode==='linger'&&p.goal?.studioWork?p.studioStage:undefined;
+  const photoWork=!tumble&&d.look.core==='Lumi'&&p.mode==='linger'&&p.goal?.photoSite?p.photoStage:undefined;
   // Work takes precedence over incidental poses, umbrella and other handheld props.
   // L26: a strong gust, and a hand goes to the hat.
   if (gust && d.look.hat !== 'none' && (walking || name === 'stand')) {
@@ -580,15 +612,15 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   }
   // Hands on what they hold (hands.ts): the thing is placed, then the arms are posed onto it.
   // Seasons: in the rain, an umbrella for anyone walking or standing about with their hands free.
-  const tool = tumble || holdingCoffee || brew || labWork || outdoorWork || studioWork ? null :
+  const tool = tumble || holdingCoffee || brew || labWork || outdoorWork || studioWork || photoWork ? null :
     toolOf(p, name) ??
     (sky.rain > 0.25 && !p.load && rand(0, p.id, 'umbrella') < 0.75 && (walking || name === 'stand' || name === 'look' || name === 'chat')
       ? UMBRELLAS[Math.floor(rand(0, p.id, 'umbrella-colour') * UMBRELLAS.length)]!
       : null);
   // A load is in the hands whatever the pose (a cheer, a turn to look, a flinch): only the scythe leaves them, to mow.
-  const holding = !holdingCoffee && !brew && !labWork && !outdoorWork && !studioWork && p.load !== null && name !== 'mow';
+  const holding = !holdingCoffee && !brew && !labWork && !outdoorWork && !studioWork && !photoWork && p.load !== null && name !== 'mow';
   const longTool = applyHold(pose, d.rig, {
-    tool: tool ?? (walking && !tumble && !holdingCoffee && !brew && !labWork && !outdoorWork && !studioWork && p.carrying && !p.load ? (p.work?.job === 'baker' ? 'tray' : 'sack') : null),
+    tool: tool ?? (walking && !tumble && !holdingCoffee && !brew && !labWork && !outdoorWork && !studioWork && !photoWork && p.carrying && !p.load ? (p.work?.job === 'baker' ? 'tray' : 'sack') : null),
     load: holding ? p.load : null,
     hold: holding ? HOLD_OF[p.load!] : null,
     anchor: holding ? holdAnchor(p.load!) : null,
@@ -600,6 +632,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   if(labWork)labPose(pose,labWork,p.labProgress??0);
   if(outdoorWork)outdoorPose(pose,outdoorWork,p.outdoorProgress??0,d.look.core==='Kiki');
   if(studioWork)studioPose(pose,studioWork,p.studioProgress??0);
+  if(photoWork)photoPose(pose,photoWork,p.photoProgress??0);
   const sitting = name === 'sit' && p.seat >= 0;
   const scale = d.look.scale * (edge ? 1 : 0.35 + 0.65 * p.fade) * (tumble?.grow ?? 1) * (p.raider ? raiderScale() : 1);
   const away = edge ? 1 - p.fade : 0;
@@ -640,7 +673,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.shown = false; // place it now
   }
   // An errand's load: in the hands, at the body's frame (a scythe off the shoulder and in the hands while mowing).
-  const load = name === 'mow'||holdingCoffee||brew||labWork||outdoorWork||studioWork ? null : p.load;
+  const load = name === 'mow'||holdingCoffee||brew||labWork||outdoorWork||studioWork||photoWork ? null : p.load;
   if (d.load && d.load.kind !== load) {
     d.load.handle.release();
     d.load = null;
@@ -650,20 +683,26 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.shown = false;
   }
   // Use articulated sleeves only for supported free-hand motions; keep native tool and load rig intact.
-  const jointed=!!d.jointArms&&!tumble&&!tool&&!holding&&!longTool&&(!p.carrying||holdingCoffee||brew||labWork||outdoorWork||studioWork)&&(!gust||!!brew||!!labWork||!!outdoorWork||!!studioWork);
-  let gripOverride:[number,number,number]|undefined;
+  const jointed=!!d.jointArms&&!tumble&&!tool&&!holding&&!longTool&&(!p.carrying||holdingCoffee||brew||labWork||outdoorWork||studioWork||photoWork)&&(!gust||!!brew||!!labWork||!!outdoorWork||!!studioWork||!!photoWork);
+  let gripOverride:[number,number,number]|undefined,leftGrip:[number,number,number]|undefined;
   if(d.jointArms){
-    const brewing=!!brew||!!labWork||!!outdoorWork||!!studioWork;
+    const brewing=!!brew||!!labWork||!!outdoorWork||!!studioWork||!!photoWork;
     for(let i=0;i<2;i++){
       const h=d.jointArms[i]!;
       for(const part of Object.values(h))part.setVisible(jointed);
       if(jointed){const offset=(3+i)*16;
         const a=articulatedArm(world.subarray(offset,offset+16),armAngles(d.look,name,p.poseTime,i===0?-1:1,coffee?.sip??null,brewing));
         h.upper.setMatrix(a.upper);h.fore.setMatrix(a.fore);h.paw.setMatrix(a.paw);
-        if(i===1)gripOverride=a.grip;
+        if(i===1)gripOverride=a.grip;else leftGrip=a.grip;
       }
     }
   }
+  if(photoWork&&gripOverride&&leftGrip){
+    const c=Math.cos(p.heading)*scale,s=Math.sin(p.heading)*scale;
+    const x=(gripOverride[0]+leftGrip[0])/2,y=(gripOverride[1]+leftGrip[1])/2,z=(gripOverride[2]+leftGrip[2])/2;
+    const m=[c,0,-s,0,0,scale,0,0,s,0,c,0,x,y+.010*scale,z,1];
+    d.photoCamera??=stage.spawnMesh(photoCameraMesh(),m);d.photoCamera.setMatrix(m);d.photoCamera.setVisible(true);
+  }else if(d.photoCamera){d.photoCamera.release();d.photoCamera=null;}
   // The outer curve of the handle is locked to the animated paw's real centre.
   if(coffee||brew==='handoff'){
     const drink=(brew==='handoff'?p.brewDrink:p.cafeDrink)??'americano';
@@ -828,7 +867,7 @@ export default defineSystem<State>({
           d?.load?.handle.release();
           d?.askew?.release();
           d?.finery?.release();
-          d?.cafeCup?.release();
+          d?.cafeCup?.release();d?.photoCamera?.release();
           d?.brewProp?.handle.release();d?.brewFx?.release();
           if(d?.face)for(const h of Object.values(d.face))h.release();
           for(const arm of d?.jointArms??[])for(const h of Object.values(arm))h.release();
@@ -979,7 +1018,7 @@ export default defineSystem<State>({
       d.load?.handle.release();
       d.askew?.release();
       d.finery?.release();
-      d.cafeCup?.release();
+      d.cafeCup?.release();d.photoCamera?.release();
       d.brewProp?.handle.release();d.brewFx?.release();
       if(d.face)for(const h of Object.values(d.face))h.release();
       for(const arm of d.jointArms??[])for(const h of Object.values(arm))h.release();
