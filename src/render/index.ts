@@ -745,6 +745,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
   const partOutputs = new Map<string, PartOutput>();
   const spawnOutputs = new Map<string, PartOutput>();
   let shape: ShapePlan | null = null;
+  let landmarkInterior=0;
   let dressing: DressingPlan | null = null;
   let layout: Layout | null = null;
   const anchorFrames = new Map<string, Mat4Like>();
@@ -926,7 +927,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const old = structures.get(s.id);
     const t = performance.now();
     const out = generators.build(s, next, parts);
-    out.mesh = landmarkMesh(s, next, out.mesh);
+    out.mesh = landmarkMesh(s, next, out.mesh,landmarkInterior);
     spent.generators += performance.now() - t;
     spent.structures++;
     spent.vertices += out.mesh.position.length / 3;
@@ -1421,6 +1422,18 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     },
 
     getCamera: () => ({ ...goal, target: [...goal.target] as [number, number, number] }),
+    setLandmarkInterior(style) {
+      const next=Number.isInteger(style)&&style>=7&&style<=10?style:0;
+      if(next===landmarkInterior)return;
+      const old=landmarkInterior;landmarkInterior=next;
+      if(!shape)return;
+      const t0=beginRebuild();
+      for(const s of shape.structures.values()){
+        const st=shape.world.blocks.get(s.cells[0]!)?.style;
+        if(s.kind==='house'&&st&&(st===old||st===next))buildStructure(s,shape);
+      }
+      rebuildLayout();endRebuild(t0);
+    },
     setCamera(p) {
       goal = clampPose(
         {
