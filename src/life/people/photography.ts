@@ -11,7 +11,7 @@ export const PHOTO_SITES:Record<PhotoSite,{label:string;x:number;z:number;tx:num
 };
 const ORDER:PhotoSite[]=['square','rustle','lab','studio','camp','waterfront'];
 export interface PhotoRecord {id:number;site:PhotoSite;title:string;detail:string;seconds:number;light:string;}
-export interface PhotoSnapshot {open:boolean;target:PhotoSite|null;stage?:PhotoStage;progress:number;count:number;records:PhotoRecord[];}
+export interface PhotoSnapshot {open:boolean;target:PhotoSite|null;activeTarget:PhotoSite|null;queued:PhotoSite|null;stage?:PhotoStage;progress:number;count:number;records:PhotoRecord[];}
 export function createPhotoJournal(){
  let open=false,target:PhotoSite|null=null,requested:PhotoSite|null=null,elapsed=0,count=0,working=false,cursor=0;
  const records:PhotoRecord[]=[];
@@ -28,6 +28,6 @@ export function createPhotoJournal(){
      cursor++;target=null;elapsed=0;working=false;
    }
  }
- function snapshot():PhotoSnapshot{return {open,target:requested??target,stage:working?elapsed<1.5?'frame':elapsed<3?'focus':'shoot':undefined,progress:working?elapsed/4:0,count,records:records.slice()};}
- return {step,snapshot,choose,assign,request(site:PhotoSite){if(!open||!Object.hasOwn(PHOTO_SITES,site)||requested||target)return false;requested=site;return true;},pending(){return requested??target;}};
+ function snapshot():PhotoSnapshot{return {open,target:target??requested,activeTarget:target,queued:requested,stage:working?elapsed<1.5?'frame':elapsed<3?'focus':'shoot':undefined,progress:working?elapsed/4:0,count,records:records.slice()};}
+ return {step,snapshot,choose,assign,request(site:PhotoSite){if(!open||!Object.hasOwn(PHOTO_SITES,site)||requested||target===site)return false;requested=site;return true;},pending(){return requested??target;}};
 }
