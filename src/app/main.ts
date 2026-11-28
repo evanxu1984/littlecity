@@ -36,6 +36,7 @@ import { CORE_CAST, coreProfileOf, type CoreProfile } from '@/parts/people/perso
 import { CORE_ROUTINES } from '@/life/people/animal-routines';
 import { TOYS,type Toy } from '@/life/people/studio';
 import { PHOTO_SITES,type PhotoSite,type PhotoRecord } from '@/life/people/photography';
+import { PERSONALITY } from '@/life/people/social';
 import { mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { applyCalendar } from '@/life/season';
@@ -371,7 +372,12 @@ function updateCastPanel():void{
    status=p.photoStage?'Lumi · '+({frame:'取景',focus:'对焦',shoot:'拍摄'}[p.photoStage]):p.studioStage?'Studio · '+(crowdOf(view.stage)?.studio?.phase??'制作中'):p.outdoorStage?'Whizwave · '+(crowdOf(view.stage)?.outdoor?.phase??'户外活动'):p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
    if(followingCast&&p.visible&&!p.inCloud)view.setCamera({target:[p.x,p.y/.8+.35,p.z]});
  }
- const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status;
+ const social=crowdOf(view.stage)?.social;
+ const bonds=social?.bonds.filter(b=>b.a===profile.name||b.b===profile.name).sort((a,b)=>b.affinity-a.affinity)??[];
+ const labels={chat:'聊天',coffee:'咖啡相聚',outing:'共同露营'};
+ const recent=social?.memories.filter(m=>m.a===profile.name||m.b===profile.name).slice(0,3)??[];
+ const relationship='\n\n性格：'+PERSONALITY[profile.name]+'\n人际关系\n'+bonds.map(b=>(b.a===profile.name?b.b:b.a)+' · '+b.affinity+'/100 · '+b.interactions+' 次互动').join('\n')+(recent.length?'\n\n最近互动\n'+recent.map(m=>(m.a===profile.name?m.b:m.a)+' · '+labels[m.kind]).join('\n'):'\n暂无互动记录');
+ const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status+relationship;
  const state=body+'|'+followingCast;
  if(lastCastStatus!==state){castDetails.textContent=body;castFollow.textContent=followingCast?'停止跟随':'跟随角色';lastCastStatus=state;}
 }
@@ -573,9 +579,8 @@ type SheetPage='menu'|'cast'|'rustle'|'lab'|'outdoor'|'studio'|'photo';
 const pages:Record<Exclude<SheetPage,'menu'>,{panel:HTMLElement;body:HTMLElement;label:string}>={cast:{panel:castPanel,body:castBody,label:'小镇居民'},rustle:{panel:rustlePanel,body:rustleBody,label:'Rustle 咖啡馆'},lab:{panel:labPanel,body:labBody,label:'AI 创意实验室'},outdoor:{panel:outdoorPanel,body:outdoorBody,label:'Whizwave'},studio:{panel:studioPanel,body:studioBody,label:'潮玩工坊'},photo:{panel:photoPanel,body:photoBody,label:'Lumi 相册'}};
 for(const {panel} of Object.values(pages)){Object.assign(panel.style,{position:'relative',top:'auto',right:'auto',left:'auto',width:'auto',maxWidth:'none',boxShadow:'none',padding:'0',background:'transparent'});content.append(panel);}
 for(const h of [castHeader,rustleTitle,labTitle,outdoorTitle,studioTitle,photoTitle])h.style.display='none';
-let sheetPage:SheetPage='menu';
 function showTownSheet(page:SheetPage):void{
- sheetPage=page;townSheet.hidden=false;townBall.setAttribute('aria-expanded','true');townBall.textContent='×';
+ townSheet.hidden=false;townBall.setAttribute('aria-expanded','true');townBall.textContent='×';
  sheetTitle.textContent=page==='menu'?'Animal Town':pages[page].label;sheetBack.hidden=page==='menu';
  menuGrid.style.display=page==='menu'?'grid':'none';content.hidden=page==='menu';
  for(const [id,p] of Object.entries(pages)){p.panel.hidden=id!==page;p.body.hidden=id!==page;}
