@@ -32,6 +32,7 @@ import { MENU, STAGE_LABEL, advanceOrder, orderStage, preferredDrink, type Drink
 import { createLab, type LabSnapshot, type LabStage } from './ai-lab';
 import { createOutdoor,CAMP_HOST,CAMP_GUEST,type OutdoorSnapshot,type OutdoorStage,type Guest } from './whizwave';
 import { createStudio,type StudioSnapshot,type StudioStage,type Toy } from './studio';
+import {createPhotoJournal,PHOTO_SITES,type PhotoSite,type PhotoStage,type PhotoSnapshot} from './photography';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
@@ -99,6 +100,7 @@ export interface Goal {
   labWork?: boolean;
   outdoorStop?: 'shop'|'camp';
   studioWork?: boolean;
+  photoSite?: PhotoSite;
 }
 
 export interface Person {
@@ -117,6 +119,8 @@ export interface Person {
   studioStage?: StudioStage;
   studioProgress?: number;
   studioToy?: Toy;
+  photoStage?: PhotoStage;
+  photoProgress?: number;
   readonly id: string;
   home: StructureId;
   readonly index: number;
@@ -318,6 +322,8 @@ export interface Crowd {
   cancelOuting?():boolean;
   readonly studio?: StudioSnapshot;
   commissionToy?(toy:Toy):boolean;
+  readonly photography?: PhotoSnapshot;
+  requestPhoto?(site:PhotoSite):boolean;
   readonly people: readonly Person[];
   readonly nav: NavGraph | null;
   readonly router: Router | null;
@@ -758,7 +764,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
-  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio();
+  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal();
   let cafeService:BrewOrder|null=null,cleanRemaining=0;
   let cafeServed=0,cafeCompleted=0,cafeOpen=false,cafeRevenue=0;
   const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
@@ -810,7 +816,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(milo.pose!==pose){milo.pose=pose;milo.poseTime=0;}
     }
   };
-  const coreGoal = (p:Person, time:TimeSignal, override?:Goal['cafeStop'],campOverride=false):Goal|null => {
+  const coreGoal = (p:Person, time:TimeSignal, override?:Goal['cafeStop'],campOverride=false,photoOverride?:PhotoSite):Goal|null => {
     const routine=routineOf(p.id);
     if(!routine||!nav||p.node<0||(!time.isDay&&!time.isDawn))return null;
     const outing=outdoor.snapshot();
@@ -818,8 +824,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     const labPriority=!camping&&p.id===CORE_PREFIX+'Nini'&&lab.snapshot().queued&&!p.cafeRequest;
     const st=studio.snapshot();
     const studioPriority=!camping&&p.id===CORE_PREFIX+'Pip'&&!!(st.order||st.queued)&&!p.cafeRequest;
-    const cafeStop=camping?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!studioPriority&&!time.isDawn&&p.trips%4===2))?'order':undefined);
-    const stop:TownStop = camping?{label:'Whizwave 滨水营地',...(p.id===CORE_PREFIX+'Kiki'?CAMP_HOST:CAMP_GUEST)}:cafeStop==='counter'?{label:'Rustle 咖啡操作台',x:20.5,z:22.5}:
+    const takingPhoto=!camping&&!override&&!p.cafeRequest&&p.id===CORE_PREFIX+'Lumi'&&(!!photoOverride||!!photography.pending()||time.isDawn||p.trips%4!==2);
+    const photoSite=takingPhoto?(photoOverride??photography.choose()):undefined;
+    const cafeStop=camping||photoSite?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!studioPriority&&!time.isDawn&&p.trips%4===2))?'order':undefined);
+    const stop:TownStop = photoSite?PHOTO_SITES[photoSite]:camping?{label:'Whizwave 滨水营地',...(p.id===CORE_PREFIX+'Kiki'?CAMP_HOST:CAMP_GUEST)}:cafeStop==='counter'?{label:'Rustle 咖啡操作台',x:20.5,z:22.5}:
       cafeStop==='order'?{label:'Rustle 点单区',x:21.5,z:22.5}:
       cafeStop==='seat'?{label:'Rustle 露台座位',x:22.5,z:22.5}:
       labPriority||studioPriority||time.isDawn||p.trips%4<2?routine.work:routine.hobby;
@@ -835,8 +843,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     }
     if(best<0||score>4)return null;
     const c=nodeCentre(nav,best);
-    if((cafeStop||labWork||shopWork||camping||studioWork)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
-    return {kind:'haunt',node:best,haunt:null,door:null,spot:studioWork?{x:c.x,z:c.z-.20}:shopWork?{x:c.x,z:c.z-.20}:camping?{x:c.x,z:c.z}:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork||shopWork||studioWork?Math.PI:camping?(p.id===CORE_PREFIX+'Kiki'?Math.PI/2:-Math.PI/2):NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork||shopWork||camping||studioWork?'stand':'look',linger:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{}),...(studioWork?{studioWork:true}:{}),...(camping?{outdoorStop:'camp' as const}:shopWork?{outdoorStop:'shop' as const}:{})};
+    if((cafeStop||labWork||shopWork||camping||studioWork||photoSite)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
+    return {kind:'haunt',node:best,haunt:null,door:null,spot:photoSite?{x:c.x,z:c.z}:studioWork?{x:c.x,z:c.z-.20}:shopWork?{x:c.x,z:c.z-.20}:camping?{x:c.x,z:c.z}:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:photoSite?Math.atan2(PHOTO_SITES[photoSite].tx-c.x,PHOTO_SITES[photoSite].tz-c.z):cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork||shopWork||studioWork?Math.PI:camping?(p.id===CORE_PREFIX+'Kiki'?Math.PI/2:-Math.PI/2):NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork||shopWork||camping||studioWork||photoSite?'stand':'look',linger:photoSite?6:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{}),...(studioWork?{studioWork:true}:{}),...(photoSite?{photoSite}:{}),...(camping?{outdoorStop:'camp' as const}:shopWork?{outdoorStop:'shop' as const}:{})};
   };
   const nextGoal = (p: Person, time: TimeSignal, fromHome: boolean): Goal | null => {
     p.trips++;
@@ -846,7 +854,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(!time.isDay&&!time.isDawn){clearCoffee(p);p.cafeRequest=undefined;return fromHome?null:homeGoal(p);}
       if(p.cafePhase==='ready'){const seat=coreGoal(p,time,'seat');if(seat)return seat;clearCoffee(p);}
       if(p.cafePhase==='waiting'||p.cafePhase==='brewing')clearCoffee(p);
-      const goal=coreGoal(p,time);if(goal)return goal;
+      const goal=coreGoal(p,time);if(goal){if(goal.photoSite)photography.assign(goal.photoSite);return goal;}
     }
     // The town's chains first: an errand under way goes on; a new one may be offered.
     const e = opts.errands?.next(p, time);
@@ -1867,6 +1875,13 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
 
   const crowd: Crowd = {
+    get photography(){return photography.snapshot();},
+    requestPhoto(site){
+      const lumi=people.find(p=>p.id===CORE_PREFIX+'Lumi');
+      if(!now||!lumi||lumi.leaving||lumi.cafePhase||lumi.cafeRequest||outdoor.snapshot().guest==='Lumi'||!Object.hasOwn(PHOTO_SITES,site)||!coreGoal(lumi,now,undefined,false,site)||!photography.request(site))return false;
+      if(lumi.mode==='home'||lumi.mode==='linger'||lumi.mode==='visit'||lumi.mode==='wait')lumi.timer=Math.min(lumi.timer,0);
+      return true;
+    },
     get studio(){return studio.snapshot();},
     commissionToy(toy){
       const pip=people.find(p=>p.id===CORE_PREFIX+'Pip');
@@ -2167,6 +2182,22 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       studio.step(dt,studioPresent&&(time.isDay||time.isDawn),atStudio);
       const toy=studio.snapshot();
       if(pip){pip.studioStage=toy.stage;pip.studioProgress=toy.stageProgress;pip.studioToy=toy.order??undefined;if(toy.stage&&atStudio)pip.timer=Math.max(pip.timer,2);}
+      const lumi=people.find(p=>p.id===CORE_PREFIX+'Lumi');
+      const atPhoto=lumi?.visible&&lumi.mode==='linger'?lumi.goal?.photoSite:undefined;
+      if(atPhoto&&!photography.pending())photography.assign(atPhoto);
+      const before=photography.snapshot().count;
+      photography.step(dt,time.isDay||time.isDawn,atPhoto,time.seconds,time.isDawn?'晨光':'日间',site=>{
+        const near=(p:Person)=>p.visible&&Math.hypot(p.x-PHOTO_SITES[site].tx,p.z-PHOTO_SITES[site].tz)<3;
+        if(site==='rustle'){const barista=people.find(p=>p.id===CORE_PREFIX+'Milo'&&near(p)&&p.brewStage);const customer=people.find(p=>near(p)&&p.cafePhase==='drinking');if(barista&&customer)return 'Milo 正在制作咖啡，'+customer.id.slice(CORE_PREFIX.length)+' 在露台喝咖啡。';if(barista)return 'Milo 正在制作咖啡。';if(customer)return customer.id.slice(CORE_PREFIX.length)+' 在露台喝咖啡。';}
+        if(site==='lab'&&nini&&near(nini)&&nini.labStage)return 'Nini 正在'+lab.snapshot().phase+'。';
+        if(site==='studio'&&pip&&near(pip)&&pip.studioStage)return 'Pip 正在'+studio.snapshot().phase+'。';
+        if(site==='camp'&&outing.active&&kiki&&near(kiki)&&guest&&near(guest))return 'Kiki 和 '+outing.guest+' 正在'+outing.phase+'。';
+        const robot=lab.snapshot().robot;if(robot.visible&&Math.hypot(robot.x-PHOTO_SITES[site].tx,robot.z-PHOTO_SITES[site].tz)<3&&robot.moving)return '服务机器人经过取景区域。';
+        const names=people.filter(p=>p!==lumi&&near(p)&&routineOf(p.id)).map(p=>p.id.slice(CORE_PREFIX.length));
+        return names.length?'取景区域内有 '+names.join('、')+'。':'记录小镇此刻的景色。';
+      });
+      const photo=photography.snapshot();
+      if(lumi){lumi.photoStage=photo.stage;lumi.photoProgress=photo.progress;if(photo.stage)lumi.timer=Math.max(lumi.timer,2);if(photo.count!==before){lumi.timer=0;if(lumi.goal)lumi.goal.photoSite=undefined;}}
       let plans = Math.max(1, Math.round(PEOPLE.plansPerFrame));
       const n = people.length;
       for (let i = 0; i < n; i++) {
