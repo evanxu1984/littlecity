@@ -410,15 +410,28 @@ const rustlePanel=document.createElement('section');
 Object.assign(rustlePanel.style,{position:'absolute',right:'12px',top:'max(125px, 19vh)',padding:'8px 10px',background:'#fffaf0ee',color:'#5d4634',borderRadius:'11px',boxShadow:'0 2px 8px #0002',font:'12px/1.45 system-ui',pointerEvents:'auto',maxWidth:'170px'});
 const rustleTitle=document.createElement('button');rustleTitle.type='button';rustleTitle.textContent='☕ Rustle Coffee';
 Object.assign(rustleTitle.style,{border:'0',background:'transparent',padding:0,color:'#795039',font:'600 12px system-ui',cursor:'pointer'});
-const rustleBody=document.createElement('div');rustleBody.hidden=true;rustleBody.style.whiteSpace='pre-line';
+const rustleBody=document.createElement('div');rustleBody.hidden=true;
+const rustleStatus=document.createElement('div');rustleStatus.style.whiteSpace='pre-line';
+const rustleProgress=document.createElement('progress');rustleProgress.max=1;rustleProgress.value=0;rustleProgress.style.width='100%';rustleProgress.style.accentColor='#a5764f';
+const rustleGuest=document.createElement('select');rustleGuest.setAttribute('aria-label','邀请居民');
+for(const name of ['Nini','Kiki','Pip','Lumi']){const o=document.createElement('option');o.value='animal-town:'+name;o.textContent=name;rustleGuest.append(o);}
+const rustleDrink=document.createElement('select');rustleDrink.setAttribute('aria-label','咖啡种类');
+for(const [id,label] of [['espresso','浓缩 · 12'],['americano','美式 · 16'],['latte','拿铁 · 22'],['cappuccino','卡布奇诺 · 24']]){const o=document.createElement('option');o.value=id!;o.textContent=label!;rustleDrink.append(o);}
+rustleDrink.value='latte';
+const rustleInvite=document.createElement('button');rustleInvite.type='button';rustleInvite.textContent='请居民喝咖啡';
+const rustleFeedback=document.createElement('div');rustleFeedback.setAttribute('aria-live','polite');rustleFeedback.style.color='#806447';
+for(const el of [rustleGuest,rustleDrink,rustleInvite])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #d4c1a9',borderRadius:'6px',padding:'4px',color:'#5d4634',background:'#fffaf0',font:'12px system-ui'});
+rustleInvite.addEventListener('click',()=>{const drink=rustleDrink.value as import('@/life/people/rustle').Drink;const ok=crowdOf(view.stage)?.requestCoffee?.(rustleGuest.value,drink);rustleFeedback.textContent=ok?'已安排，居民将在当前活动结束后前来。':'暂时无法安排：咖啡馆休息、居民已有订单或道路不通。';});
+rustleBody.append(rustleStatus,rustleProgress,rustleGuest,rustleDrink,rustleInvite,rustleFeedback);
 rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[21.4,1.5,22.8],zoom:8.5,pitch:35});});
 rustlePanel.append(rustleTitle,rustleBody);landmarkLayer.append(rustlePanel);
 let rustleText='';
 function updateRustle():void{
  const cafe=crowdOf(view.stage)?.cafe;
  if(!cafe)return;
- const text=cafe.phase+(cafe.customer?' · '+cafe.customer:'')+'\n等候 '+cafe.waiting+' 位 · 已出杯 '+cafe.served+'\n完成消费 '+cafe.completed+' 次';
- if(text!==rustleText){rustleText=text;rustleBody.textContent=text;}
+ const text=cafe.phase+(cafe.customer?' · '+cafe.customer:'')+(cafe.drink?'\n'+cafe.drink:'')+'\n等候 '+cafe.waiting+' 位 · 邀请 '+cafe.requested+'\n已出杯 '+cafe.served+' · 完成 '+cafe.completed+'\n累计营收 '+cafe.revenue+' 小镇币';
+ if(text!==rustleText){rustleText=text;rustleStatus.textContent=text;}
+ rustleProgress.hidden=!cafe.drink;rustleProgress.value=cafe.progress;rustleInvite.disabled=!cafe.open;
 }
 function render(): void {
   updateRustle();
