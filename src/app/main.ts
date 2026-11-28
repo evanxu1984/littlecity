@@ -542,9 +542,9 @@ function postcard(record:PhotoRecord,url:string):void{
 function updatePhotoAlbum():void{
  const s=crowdOf(view.stage)?.photography;if(!s)return;
  const stages={frame:'取景',focus:'对焦',shoot:'拍摄'};
- const t=(s.stage?stages[s.stage]:s.target?'前往取景点':s.open?'寻找灵感':'夜间休息')+(s.target?' · '+PHOTO_SITES[s.target].label:'')+'\n累计记录 '+s.count+' 张';
+ const t=(s.stage?stages[s.stage]:s.target?'前往取景点':s.open?'寻找灵感':'夜间休息')+(s.target?' · '+PHOTO_SITES[s.target].label:'')+(s.queued&&s.queued!==s.target?'\n等候委托 '+PHOTO_SITES[s.queued].label:'')+'\n累计记录 '+s.count+' 张';
  if(photoStatus.textContent!==t)photoStatus.textContent=t;
- photoProgress.value=s.progress;photoRequest.disabled=!s.open||!!s.target;
+ photoProgress.value=s.progress;photoRequest.disabled=!s.open||!!s.queued;
  if(photoBody.hidden)return;
  const key=s.records.map(r=>r.id+':'+(photoImages.get(r.id)?1:0)).join(',');
  if(key===albumKey)return;albumKey=key;photoList.replaceChildren();
