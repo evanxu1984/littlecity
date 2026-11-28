@@ -31,6 +31,7 @@ import { CORE_ROUTINES, CORE_PREFIX, routineOf, type TownStop } from './animal-r
 import { MENU, STAGE_LABEL, advanceOrder, orderStage, preferredDrink, type Drink, type BrewStage, type BrewOrder } from './rustle';
 import { createLab, type LabSnapshot, type LabStage } from './ai-lab';
 import { createOutdoor,CAMP_HOST,CAMP_GUEST,type OutdoorSnapshot,type OutdoorStage,type Guest } from './whizwave';
+import { createStudio,type StudioSnapshot,type StudioStage,type Toy } from './studio';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
@@ -97,6 +98,7 @@ export interface Goal {
   cafeStop?: 'counter'|'order'|'seat';
   labWork?: boolean;
   outdoorStop?: 'shop'|'camp';
+  studioWork?: boolean;
 }
 
 export interface Person {
@@ -112,6 +114,9 @@ export interface Person {
   labProgress?: number;
   outdoorStage?: OutdoorStage;
   outdoorProgress?: number;
+  studioStage?: StudioStage;
+  studioProgress?: number;
+  studioToy?: Toy;
   readonly id: string;
   home: StructureId;
   readonly index: number;
@@ -311,6 +316,8 @@ export interface Crowd {
   readonly outdoor?: OutdoorSnapshot;
   requestOuting?(guest:Guest):boolean;
   cancelOuting?():boolean;
+  readonly studio?: StudioSnapshot;
+  commissionToy?(toy:Toy):boolean;
   readonly people: readonly Person[];
   readonly nav: NavGraph | null;
   readonly router: Router | null;
@@ -751,7 +758,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
-  const lab=createLab(),outdoor=createOutdoor();
+  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio();
   let cafeService:BrewOrder|null=null,cleanRemaining=0;
   let cafeServed=0,cafeCompleted=0,cafeOpen=false,cafeRevenue=0;
   const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
@@ -809,11 +816,14 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     const outing=outdoor.snapshot();
     const camping=campOverride||(!override&&!p.cafeRequest&&!!outing.guest&&(p.id===CORE_PREFIX+'Kiki'||p.id===CORE_PREFIX+outing.guest));
     const labPriority=!camping&&p.id===CORE_PREFIX+'Nini'&&lab.snapshot().queued&&!p.cafeRequest;
-    const cafeStop=camping?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!time.isDawn&&p.trips%4===2))?'order':undefined);
+    const st=studio.snapshot();
+    const studioPriority=!camping&&p.id===CORE_PREFIX+'Pip'&&!!(st.order||st.queued)&&!p.cafeRequest;
+    const cafeStop=camping?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!studioPriority&&!time.isDawn&&p.trips%4===2))?'order':undefined);
     const stop:TownStop = camping?{label:'Whizwave 滨水营地',...(p.id===CORE_PREFIX+'Kiki'?CAMP_HOST:CAMP_GUEST)}:cafeStop==='counter'?{label:'Rustle 咖啡操作台',x:20.5,z:22.5}:
       cafeStop==='order'?{label:'Rustle 点单区',x:21.5,z:22.5}:
       cafeStop==='seat'?{label:'Rustle 露台座位',x:22.5,z:22.5}:
-      labPriority||time.isDawn||p.trips%4<2?routine.work:routine.hobby;
+      labPriority||studioPriority||time.isDawn||p.trips%4<2?routine.work:routine.hobby;
+    const studioWork=!camping&&!cafeStop&&p.id===CORE_PREFIX+'Pip'&&stop===routine.work;
     const labWork=!cafeStop&&p.id===CORE_PREFIX+'Nini'&&stop===routine.work;
     const shopWork=!camping&&!cafeStop&&p.id===CORE_PREFIX+'Kiki'&&stop===routine.work;
     let best=-1,score=Infinity;
@@ -825,8 +835,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     }
     if(best<0||score>4)return null;
     const c=nodeCentre(nav,best);
-    if((cafeStop||labWork||shopWork||camping)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
-    return {kind:'haunt',node:best,haunt:null,door:null,spot:shopWork?{x:c.x,z:c.z-.20}:camping?{x:c.x,z:c.z}:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork||shopWork?Math.PI:camping?(p.id===CORE_PREFIX+'Kiki'?Math.PI/2:-Math.PI/2):NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork||shopWork||camping?'stand':'look',linger:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{}),...(camping?{outdoorStop:'camp' as const}:shopWork?{outdoorStop:'shop' as const}:{})};
+    if((cafeStop||labWork||shopWork||camping||studioWork)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
+    return {kind:'haunt',node:best,haunt:null,door:null,spot:studioWork?{x:c.x,z:c.z-.20}:shopWork?{x:c.x,z:c.z-.20}:camping?{x:c.x,z:c.z}:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork||shopWork||studioWork?Math.PI:camping?(p.id===CORE_PREFIX+'Kiki'?Math.PI/2:-Math.PI/2):NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork||shopWork||camping||studioWork?'stand':'look',linger:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{}),...(studioWork?{studioWork:true}:{}),...(camping?{outdoorStop:'camp' as const}:shopWork?{outdoorStop:'shop' as const}:{})};
   };
   const nextGoal = (p: Person, time: TimeSignal, fromHome: boolean): Goal | null => {
     p.trips++;
@@ -1857,6 +1867,13 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
 
   const crowd: Crowd = {
+    get studio(){return studio.snapshot();},
+    commissionToy(toy){
+      const pip=people.find(p=>p.id===CORE_PREFIX+'Pip');
+      if(!pip||pip.leaving||!studio.request(toy))return false;
+      if(!pip.cafePhase&&!pip.cafeRequest&&!pip.outdoorStage&&!pip.goal?.cafeStop&&!pip.goal?.outdoorStop&&(pip.mode==='home'||pip.mode==='linger'||pip.mode==='visit'||pip.mode==='wait'))pip.timer=Math.min(pip.timer,0);
+      return true;
+    },
     get outdoor(){return outdoor.snapshot();},
     requestOuting(guest){
       if(!now||!(now.isDay||now.isDawn)||!['Nini','Pip','Lumi'].includes(guest))return false;
@@ -2144,6 +2161,11 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(kiki&&atShop&&!outing.guest){kiki.outdoorStage=outing.stage;kiki.outdoorProgress=outing.progress;}
       if(outing.guest){for(const p of [kiki,guest])if(p&&atCamp(p)){p.timer=Math.max(p.timer,2);p.outdoorStage=outing.active?outing.stage:undefined;p.outdoorProgress=outing.progress;}}
       else if(prior.guest){for(const p of [kiki,guest])if(p&&atCamp(p))p.timer=0;}
+      const pip=people.find(p=>p.id===CORE_PREFIX+'Pip');
+      const atStudio=!!pip&&pip.visible&&pip.mode==='linger'&&!!pip.goal?.studioWork;
+      studio.step(dt,time.isDay||time.isDawn,atStudio);
+      const toy=studio.snapshot();
+      if(pip){pip.studioStage=toy.stage;pip.studioProgress=toy.stageProgress;pip.studioToy=toy.order??undefined;if(toy.stage&&atStudio)pip.timer=Math.max(pip.timer,2);}
       let plans = Math.max(1, Math.round(PEOPLE.plansPerFrame));
       const n = people.length;
       for (let i = 0; i < n; i++) {
