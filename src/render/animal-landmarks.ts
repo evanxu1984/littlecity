@@ -119,10 +119,10 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData):Mes
    // Spare parts drawers at the bench side.
    for(let j=0;j<3;j++){box('#84a5b0',wx+.34,y0+.07+j*.087,wz,.14,.075,.21);box('#e0e8e9',wx+.34,y0+.095+j*.087,wz+.111,.065,.012,.014);}
    // Robot charging dock sits off the pedestrian centerline, with a gentle blue guide ring.
-   round('#d4e4e3',x0+.5,y0+.008,z1+.10,.22,.028);
-   round('#83b9c4',x0+.5,y0+.036,z1+.10,.15,.014);
-   box('#678f9e',x0+.5,y0+.026,z1+.025,.16,.17,.09);
-   box('#b4e5df',x0+.5,y0+.152,z1+.077,.09,.026,.012);
+   round('#d4e4e3',x0+.5,y0+.003,z1+.50,.21,.014);
+   round('#83b9c4',x0+.5,y0+.017,z1+.50,.15,.008);
+   box('#678f9e',x0+.5,y0+.026,z1+.21,.16,.17,.09);
+   box('#b4e5df',x0+.5,y0+.152,z1+.262,.09,.026,.012);
 
  }else{
    // Original toy bear sculpture: rounded head, ears and eyes, lavender entry.
