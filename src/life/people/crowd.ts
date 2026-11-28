@@ -27,6 +27,7 @@
 
 import { columnIndex, DIR4, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey, type Dir4 } from '@/core/grid';
 import { hash, rand } from '@/core/rand';
+import { CORE_ROUTINES, CORE_PREFIX, routineOf, type TownStop } from './animal-routines';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
@@ -88,6 +89,8 @@ export interface Goal {
   seat: number;
   /** An errand's step (kind 'errand'). */
   errand?: ErrandStep;
+  coreStop?: string;
+  coreCell?: CellKey;
 }
 
 export interface Person {
@@ -721,9 +724,29 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
+  const coreGoal = (p:Person, time:TimeSignal):Goal|null => {
+    const routine=routineOf(p.id);
+    if(!routine||!nav||p.node<0||(!time.isDay&&!time.isDawn))return null;
+    const stop:TownStop = time.isDawn || p.trips%4<2 ? routine.work :
+      p.trips%4===2 ? {label:'Rustle 咖啡馆',x:21.5,z:22.5} : routine.hobby;
+    let best=-1,score=Infinity;
+    for(let i=0;i<nav.nodes.length;i++){
+      const n=nav.nodes[i]!;
+      if(nav.part[i]!==nav.part[p.node]||!['path','plaza','garden','grass'].includes(n.surface)||keyY(n.cell)!==1)continue;
+      const c=nodeCentre(nav,i),d=Math.hypot(c.x-stop.x,c.z-stop.z)+(n.surface==='grass'?.35:0);
+      if(d<score){best=i;score=d;}
+    }
+    if(best<0||score>4)return null;
+    const c=nodeCentre(nav,best);
+    return {kind:'haunt',node:best,haunt:null,door:null,spot:freeSpot(p,best,{x:c.x,z:c.z}),face:NaN,pose:'look',linger:stop===routine.work?22:12,seat:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell};
+  };
   const nextGoal = (p: Person, time: TimeSignal, fromHome: boolean): Goal | null => {
     p.trips++;
     if (p.leaving) return leaveGoal(p);
+    if(routineOf(p.id)){
+      if(!time.isDay&&!time.isDawn)return fromHome?null:homeGoal(p);
+      const goal=coreGoal(p,time);if(goal)return goal;
+    }
     // The town's chains first: an errand under way goes on; a new one may be offered.
     const e = opts.errands?.next(p, time);
     if (e) {
@@ -1516,7 +1539,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   /** Gives every job to one resident: whoever lives at the workplace, else whoever lives nearest. Those who have one keep it. */
   const assignJobs = (): void => {
-    const free = (p: Person): boolean => p.mode !== 'gone' && !p.shutIn && !p.child && !p.leaving;
+    const free = (p: Person): boolean => p.mode !== 'gone' && !p.shutIn && !p.child && !p.leaving && !routineOf(p.id);
     for (const p of people) p.work = null;
     for (const j of jobs) {
       if (j.worker && free(j.worker) && !j.worker.work) j.worker.work = j;
@@ -1549,6 +1572,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   /** Points a goal at the new graph's nodes, doors and haunts. False if what it was for is gone. */
   const refreshGoal = (p: Person, g: Goal): boolean => {
+    if(g.coreCell!==undefined){const node=nav!.nodeAt.get(g.coreCell);if(node===undefined)return false;g.node=node;return true;}
     if (g.kind === 'home') {
       const door = homeDoor(p);
       if (!door) return false;
@@ -1621,6 +1645,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if (!door) return;
     standAt(p, door.node);
     p.timer = PEOPLE.homeMin + rand(p.seed, 'first-stay') * (PEOPLE.homeMax - PEOPLE.homeMin);
+    if(routineOf(p.id) && (time.isDay||time.isDawn)){
+      const goal=coreGoal(p,time);if(goal&&startWalk(p,goal))return;
+    }
     if (mustBeHome(p, time) && !time.isDusk) return;
     const k = rand(p.seed, 'first');
     const share = time.isDusk ? 0.55 : time.isDay ? 0.78 : p.owl ? 1 : 0.3;
@@ -1824,9 +1851,21 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       // Those who can never leave their house (resident/indoors) are kept, at home, and are not counted.
       const wanted = new Map<string, { home: StructureId; index: number; look: number; child: boolean; indoors: boolean }>();
       let walkers = 0;
+      const animalTown=typeof location!=='undefined'&&new URLSearchParams(location.search).get('scenario')==='animal-town-v4';
+      if(animalTown){
+        for(const [name,routine] of Object.entries(CORE_ROUTINES)){
+          const preferred=shape.structureAt.get(key(routine.home.x,1,routine.home.z));
+          const home=preferred!==undefined&&usableDoors(nav,preferred).length?preferred:
+            [...shape.structures.values()].find(s=>s.kind==='house'&&usableDoors(nav!,s.id).length)?.id;
+          if(home===undefined)continue;
+          const id=CORE_PREFIX+name;
+          wanted.set(id,{home,index:walkers,look:hash(seed,id),child:false,indoors:false});
+          walkers++;
+        }
+      }
       for (const a of dressing.actors) {
         if (a.type !== 'resident' || a.home === undefined) continue;
-        if (a.variant !== 'indoors' && walkers++ >= cap) continue;
+        if (a.variant !== 'indoors' && walkers++ >= (animalTown?Math.min(cap,7):cap)) continue;
         const params = (a.params ?? {}) as { index?: number; look?: number };
         wanted.set(a.id, { home: a.home, index: params.index ?? 0, look: params.look ?? 0, child: a.variant === 'child', indoors: a.variant === 'indoors' });
       }
