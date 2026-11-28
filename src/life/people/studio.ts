@@ -22,7 +22,7 @@ export function createStudio(){
  }
  function snapshot():StudioSnapshot{
    const s=STUDIO_STEPS[index]!,done=STUDIO_STEPS.slice(0,index).reduce((a,b)=>a+b.seconds,0);
-   return {open,phase:!open?'休息中':!order?'待接单':working?s.label:'等待 Pip 到岗',stage:working&&order?s.stage:undefined,progress:order?(done+elapsed)/18:0,stageProgress:order?elapsed/s.seconds:0,order,queued:queue.length,completed,counts:{...counts},last};
+   return {open,phase:!open?'休息中':!order?(queue.length?'委托等待中':'待接单'):working?s.label:'等待 Pip 到岗',stage:working&&order?s.stage:undefined,progress:order?(done+elapsed)/18:0,stageProgress:order?elapsed/s.seconds:0,order,queued:queue.length,completed,counts:{...counts},last};
  }
  return {step,snapshot,request(toy:Toy){if(!open||!Object.hasOwn(TOYS,toy)||queue.length>=3)return false;queue.push(toy);return true;}};
 }
