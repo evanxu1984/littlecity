@@ -366,7 +366,7 @@ function updateCastPanel():void{
  const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile);
  let status='等待居民生成';
  if(p){
-   status=p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
+   status=p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
    if(followingCast&&p.visible&&!p.inCloud)view.setCamera({target:[p.x,p.y/.8+.35,p.z]});
  }
  const body=profile.name+' · '+profile.role+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status;
@@ -405,7 +405,23 @@ function updateCastLabels():void{
    el.style.left=x+'px';el.style.top=yy+'px';placed.push({x,y:yy,w,h});
  }
 }
+// Compact Rustle counter: driven by the actual simulation, not an independent timer.
+const rustlePanel=document.createElement('section');
+Object.assign(rustlePanel.style,{position:'absolute',right:'12px',top:'max(125px, 19vh)',padding:'8px 10px',background:'#fffaf0ee',color:'#5d4634',borderRadius:'11px',boxShadow:'0 2px 8px #0002',font:'12px/1.45 system-ui',pointerEvents:'auto',maxWidth:'170px'});
+const rustleTitle=document.createElement('button');rustleTitle.type='button';rustleTitle.textContent='☕ Rustle Coffee';
+Object.assign(rustleTitle.style,{border:'0',background:'transparent',padding:0,color:'#795039',font:'600 12px system-ui',cursor:'pointer'});
+const rustleBody=document.createElement('div');rustleBody.hidden=true;rustleBody.style.whiteSpace='pre-line';
+rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[21.4,1.5,22.8],zoom:8.5,pitch:35});});
+rustlePanel.append(rustleTitle,rustleBody);landmarkLayer.append(rustlePanel);
+let rustleText='';
+function updateRustle():void{
+ const cafe=crowdOf(view.stage)?.cafe;
+ if(!cafe)return;
+ const text=cafe.phase+(cafe.customer?' · '+cafe.customer:'')+'\n等候 '+cafe.waiting+' 位 · 已出杯 '+cafe.served+'\n完成消费 '+cafe.completed+' 次';
+ if(text!==rustleText){rustleText=text;rustleBody.textContent=text;}
+}
 function render(): void {
+  updateRustle();
   updateCastPanel();
   view.render(signals);
   updateLandmarks();
