@@ -15,7 +15,7 @@ import type { Mat4Like } from '@/core/mat4';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SignalsDriver } from '@/life/api';
 import type { MeshData } from '@/gen/mesh';
 import { bubbleMesh, kiteMesh, lineMesh, TOOL_PIECE, toolMesh, UMBRELLAS, type Tool } from '@/parts/people/extras';
-import { buildPerson, DESIGN_HEIGHT, lookOf, PIECES, rigOf, type Look, type Rig } from '@/parts/people/person';
+import { buildPerson, DESIGN_HEIGHT, lookOf, PIECES, rigOf, CORE_CAST, coreLook, bindCoreProfile, coreProfileOf, type Look, type Rig } from '@/parts/people/person';
 import { poseOf, rigMatrices, sitDrop } from '@/parts/people/pose';
 import type { NavDoor } from '@/resolve/plan';
 import { PEOPLE, PERSON } from '@/style/people';
@@ -526,6 +526,8 @@ export default defineSystem<State>({
   order: 20,
   create(ctx) {
     const drawn = new Map<Person, Drawn>();
+    const animalTown = typeof location !== 'undefined' && new URLSearchParams(location.search).get('scenario') === 'animal-town-v4';
+    const identityById = new Map<string,typeof CORE_CAST[number]>();
     const doorAt = (door: NavDoor): { x: number; z: number } | null => {
       if (door.socket === undefined || door.dir === undefined) return null;
       const m = ctx.stage.socket(door.socket);
@@ -574,7 +576,13 @@ export default defineSystem<State>({
           if (what === 'start') scaresOf(ctx.stage).add(s.cell, 3, false, ctx.signals.time.seconds);
         },
         added(p) {
-          const look = lookOf(p.look, p.child);
+          let look = lookOf(p.look, p.child);
+          if (animalTown && !p.shutIn && !p.ashore && !p.raider) {
+            const inUse = new Set([...drawn.keys()].map(coreProfileOf).filter(Boolean));
+            const previous = identityById.get(p.id);
+            const profile = previous && !inUse.has(previous) ? previous : CORE_CAST.find(c => !inUse.has(c));
+            if(profile){ identityById.set(p.id,profile); bindCoreProfile(p,profile); look=coreLook(look,profile); }
+          }
           drawn.set(p, { look, rig: rigOf(look), handles: null, shown: false, last: new Float32Array(96), bubble: null, kite: null, tool: null, load: null, base: look, costume: null, askew: null, stroke: 0 });
         },
         removed(p) {
