@@ -102,6 +102,28 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData):Mes
    for(const dx of [-.82,.82])box('#e4f0f0',cx+dx,y0,z1+.06,.12,.69,.18);
    box('#e4f0f0',cx,y0+.66,z1+.06,1.75,.11,.18);
    sign('AI LAB','#356b81',y0+.78);
+   // Open-air workbench at the south wall; Nini works from the adjacent path cell.
+   const wx=x1-.5,wz=z1+.075;
+   box('#c9dfe4',wx,y0+.01,wz,.88,.025,.18);
+   for(const dx of [-.30,.30])box('#789aa3',wx+dx,y0+.03,wz,.075,.33,.20);
+   box('#dbe7e6',wx,y0+.36,wz,.83,.045,.25);
+   // Dual screen workstation, keyboard, status lines and circuit boards.
+   box('#536d7e',wx-.15,y0+.405,wz-.035,.08,.13,.065);
+   box('#465d70',wx-.15,y0+.51,wz-.035,.36,.24,.036);
+   box('#203b4e',wx-.15,y0+.529,wz-.009,.316,.204,.009);
+   for(let i=0;i<5;i++)box(i%2?'#8ed4b7':'#93bde5',wx-.22+i*.009,y0+.55+i*.031,wz+.001,.12+(i%3)*.035,.011,.008);
+   box('#9eafb7',wx-.14,y0+.407,wz+.078,.29,.016,.10);
+   for(let j=0;j<3;j++)for(let i=0;i<8;i++)box('#eef3ef',wx-.26+i*.033,y0+.424,wz+.043+j*.027,.025,.006,.018);
+   box('#56887c',wx+.22,y0+.408,wz+.015,.20,.022,.16);
+   for(const dx of [-.04,.04])box('#334b50',wx+.22+dx,y0+.431,wz+.012,.046,.025,.055);
+   // Spare parts drawers at the bench side.
+   for(let j=0;j<3;j++){box('#84a5b0',wx+.34,y0+.07+j*.087,wz,.14,.075,.21);box('#e0e8e9',wx+.34,y0+.095+j*.087,wz+.111,.065,.012,.014);}
+   // Robot charging dock sits off the pedestrian centerline, with a gentle blue guide ring.
+   round('#d4e4e3',x0+.5,y0+.008,z1+.10,.22,.028);
+   round('#83b9c4',x0+.5,y0+.036,z1+.10,.15,.014);
+   box('#678f9e',x0+.5,y0+.026,z1+.025,.16,.17,.09);
+   box('#b4e5df',x0+.5,y0+.152,z1+.077,.09,.026,.012);
+
  }else{
    // Original toy bear sculpture: rounded head, ears and eyes, lavender entry.
    const ball=(color:string,x:number,y:number,z:number,r:number)=>{b.setColor(color).setInk(color);b.translate(x,y,z);b.lathe(Array.from({length:13},(_,i)=>[Math.sin(i*Math.PI/12)*r,(1-Math.cos(i*Math.PI/12))*r] as const),{segments:20});b.translate(-x,-y,-z);};
