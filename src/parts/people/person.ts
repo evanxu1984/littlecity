@@ -119,13 +119,15 @@ export interface Rig {
   arm: number;
 }
 
+/** Authored adult character styling: not applied to random residents or costumes. */
+function feminine(look:Look):boolean{return look.core==='Nini'||look.core==='Kiki'||look.core==='Lumi';}
 export function rigOf(look: Look): Rig {
   const head = PERSON.head * (look.child ? 1.12 : 1);
   return {
     hipY: 0.128,
     hipX: 0.031 * look.girth,
     shoulderY: 0.25,
-    shoulderX: 0.064 * look.girth,
+    shoulderX: 0.064 * look.girth * (feminine(look)?.92:look.core==='Milo'?1.05:1),
     headY: DESIGN_HEIGHT - PERSON.head,
     head,
     leg: 0.128,
@@ -176,12 +178,30 @@ function arm(b: MeshBuilder, look: Look, rig: Rig): void {
 
 function body(b: MeshBuilder, look: Look, rig: Rig, splitHead=false): void {
   const g = look.girth;
-  const segs = 10;
+  const segs = look.core?20:10;
   b.setInk('body').setPattern(PATTERN.none);
   // The torso: a bean, a little flatter front to back than side to side; smooth along its profile as
   // well as round it, so it shades in soft bands instead of rings.
   b.at(scaling(g, 1, 0.8), () => {
-    if (look.dress) {
+    if (feminine(look)) {
+      // Individual fitted silhouettes: rounded bust, defined waist and gentle hip flare.
+      const kiki=look.core==='Kiki',nini=look.core==='Nini';
+      const hem=kiki?.064:nini?.080:.076;
+      b.setColor(look.bottom);
+      smoothLathe(b,[[0,.098],[.051,.103],[hem,.125],[.065,.145],[.047,.168]],{segments:segs,crease:1.2});
+      b.setColor(look.top);
+      smoothLathe(b,[[.065,.142],[.049,.169],[.046,.188],[.059,.218],[.060,.239],[.047,.257],[.030,.282],[0,.29]],{segments:segs,crease:1.2});
+      // A continuous, clothed upper-body contour, without exaggerated anatomical detail.
+      b.setColor(look.top);
+      smoothBall(b,0,.222,.027,.052,.035,.044,16,8);
+      if(!kiki){
+        // Nini wears a short tailored tunic; Lumi a longer belted coat, with leggings.
+        const y=nini?.112:.087;
+        smoothLathe(b,[[0,y],[hem,y+.006],[hem*.94,y+.021],[.058,.149],[.047,.169]],{segments:segs,crease:1.2});
+      }
+      b.setColor(kiki?'#354c3e':nini?'#627e9c':'#66546f');
+      smoothLathe(b,[[.049,.169],[.049,.179]],{segments:segs,crease:1.2});
+    } else if (look.dress) {
       b.setColor(look.top);
       smoothLathe(b, [[0, 0.062], [0.082, 0.066], [0.074, 0.12], [0.056, 0.2], [0.05, 0.25], [0.03, 0.283], [0, 0.29]], { segments: segs, crease: 1.2 });
     } else {
@@ -282,15 +302,22 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig, split=false): void {
     ball(.10,.89,.37,.30,.14,.22,'#f6e9df');
     // Small blue enamel hair clip.
     ball(-.52,.77,.58,.16,.055,.07,'#6f96b7');
+    ball(-.81,.30,-.12,.26,.52,.30,'#e9d9cd');
+    ball(.81,.30,-.12,.26,.52,.30,'#e9d9cd');
   }else if(look.core==='Kiki'){
     ball(-.35,.76,.48,.32,.19,.25,'#777d8c');
     ball(.06,.81,.39,.30,.16,.24,'#aeb1bd');
+    ball(-.73,.42,-.12,.29,.43,.32,'#777d8c');
   }else if(look.core==='Pip'){
     ball(-.20,.83,.38,.38,.20,.24,'#bd8858');
     ball(.19,.90,.35,.28,.17,.25,'#d8aa76');
   }else if(look.core==='Lumi'){
     ball(-.28,.80,.43,.40,.20,.25,'#c9753e');
     ball(.17,.91,.26,.35,.19,.27,'#e49855');
+    // Side-swept long fur locks follow the independent head, down to the neck.
+    ball(-.86,.09,-.21,.25,.78,.34,'#c9753e');
+    ball(.78,-.02,-.24,.24,.68,.30,'#dc884b');
+    ball(-.73,.73,.22,.15,.075,.095,'#bca0ce');
   }
   for (const side of [-1,1]) {
     const rabbit = species === 'rabbit', pointed = species === 'cat' || species === 'fox';
@@ -304,7 +331,7 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig, split=false): void {
       b.at(translation(ex*r,y+(ey-eh*0.55)*r,0), () => smoothLathe(b, [[0,0],[r*0.35,0],[r*0.24,r*eh],[0,r*eh*1.9]], { segments: 6, crease: 1.2 }));
     } else ball(ex,ey,0, rabbit ? 0.25 : 0.34,eh,0.24,fur);
     if(species!=='dog') ball(ex,ey,0.18,rabbit ? 0.13 : 0.18,eh*0.68,0.09,'#d6a69a');
-    const eyeH=look.core==='Nini'?.157:look.core==='Kiki'?.115:look.core==='Lumi'?.142:.13;
+    const eyeH=look.core==='Nini'?.175:look.core==='Kiki'?.135:look.core==='Lumi'?.16:.13;
     const eyeW=look.core==='Kiki'?.134:look.core==='Milo'?.095:.105;
     if(!split){ball(side*.43,.10,.91,eyeW,eyeH,.075,'#302a29');
     ball(side*.46,.15,.97,.028,.035,.025,'#fff8ed');}
@@ -313,7 +340,16 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig, split=false): void {
     }else if(look.core==='Lumi'){
       ball(side*.54,.22,.93,.08,.035,.045,'#50392f');
     }
-    if(look.core==='Nini'||look.core==='Pip')ball(side*.67,-.17,.82,.13,.067,.039,look.core==='Nini'?'#e9bdb6':'#ca926c');
+    if(feminine(look)){
+      const blush=look.core==='Nini'?'#e8b9b5':look.core==='Kiki'?'#bd9ca3':'#e9aa81';
+      ball(side*.65,-.18,.79,.145,.073,.044,blush);
+      if(look.core==='Lumi'){
+        // Small gold studs below the ears, not at the moving eye.
+        ball(side*.89,.62,.31,.077,.077,.058,'#e4bd78');
+      }else if(look.core==='Kiki'){
+        ball(side*.87,.54,.35,.066,.066,.048,'#cad0c9');
+      }
+    }else if(look.core==='Pip')ball(side*.67,-.17,.82,.13,.067,.039,'#ca926c');
   }
   const capy = species === 'capybara';
   ball(0,-0.34,0.81,capy ? 0.64 : 0.48,capy ? 0.36 : 0.31,capy ? 0.52 : 0.32,cream);
@@ -349,13 +385,17 @@ function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
  }else if(look.core==='Nini'){
    if(!splitHead)coreGlasses(b,look);
    rect('#eaf5f5',.024,.20,.046,.025,.032,.01);
-   rect('#6c88a7',0,.238,.041,.046,.018,.014);
+   rect('#6c88a7',0,.238,.047,.046,.018,.014);
+   rect('#e0edf3',0,.177,.055,.010,.062,.008);
+   for(const yy of [.188,.211,.234])rect('#e4edf1',0,yy,.060,.008,.008,.008);
  }else if(look.core==='Kiki'){
    rect('#344e40',0,.15,-.068,.091,.10,.055);
    rect('#dbbc79',0,.184,-.10,.072,.025,.009);
    for(const x of [-.035,.035])rect('#344e40',x,.17,.043,.013,.09,.012);
    rect('#d2b47c',0,.236,.044,.063,.019,.013);
    rect('#d2b47c',.032,.214,.046,.022,.025,.011);
+   rect('#b3c6a8',0,.174,.057,.008,.077,.009);
+   for(const x of [-.034,.034])rect('#405a46',x,.155,.045,.023,.015,.010);
  }else if(look.core==='Pip'){
    rect('#627c9d',0,.14,.05,.085,.068,.014);
    for(const x of [-.029,.029])rect('#627c9d',x,.20,.042,.014,.064,.014);
@@ -367,6 +407,11 @@ function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
    rect('#b8c2cc',0,.156,.084,.037,.033,.023);
    rect('#374f63',0,.163,.1,.022,.020,.008);
    rect('#e2c5b9',0,.242,.040,.052,.017,.012);
+   // Layered scarf and coat belt, camera remains unobstructed.
+   b.setColor('#d5b9ca').setInk('scarf');
+   smoothBall(b,-.023,.254,.036,.049,.015,.022,14,6);
+   smoothBall(b,.027,.235,.049,.015,.030,.011,12,6);
+   rect('#c9a978',0,.173,.053,.022,.014,.009);
  }
 }
 
@@ -385,11 +430,24 @@ export function buildCoreFace(look:Look,ink:number|string):{head:MeshData;eyes:M
  const rig=rigOf(look),r=rig.head,y=rig.headY;
  const head=new MeshBuilder({ink});animalHead(head,look,rig,true);coreGlasses(head,look);
  const eyes=new MeshBuilder({ink});eyes.setInk('eyes').setPattern(PATTERN.none);
- const eh=look.core==='Nini'?.157:look.core==='Kiki'?.115:look.core==='Lumi'?.142:.13;
+ const eh=look.core==='Nini'?.175:look.core==='Kiki'?.135:look.core==='Lumi'?.16:.13;
  const ew=look.core==='Kiki'?.134:look.core==='Milo'?.095:.105;
  for(const side of [-1,1]){
    eyes.setColor('#302a29');smoothBall(eyes,side*.43*r,y+.10*r,.91*r,ew*r,eh*r,.075*r,12,6);
    eyes.setColor('#fff8ed');smoothBall(eyes,side*.46*r,y+.15*r,.97*r,.028*r,.035*r,.025*r,8,4);
+   if(feminine(look)){
+     // Upper eye contour and two tapered lashes are part of the blinking eye mesh.
+     eyes.setColor('#44343b');
+     for(let j=0;j<6;j++){
+       const t=j/5,x=side*(.43+ew*(t-.5)*2),yy=.10+eh*Math.sqrt(Math.max(0,1-(2*t-1)**2));
+       smoothBall(eyes,x*r,y+yy*r,.962*r,.033*r,.023*r,.027*r,8,4);
+     }
+     for(let j=0;j<2;j++)for(let k=0;k<4;k++){
+       const t=k/3,x=side*(.43+ew*.8+.035*j+.085*t),yy=.10+eh*.63+.035*j+.065*t;
+       const size=(.025-.013*t)*r;
+       smoothBall(eyes,x*r,y+yy*r,.962*r,size,size,.020*r,8,4);
+     }
+   }
  }
  const smile=new MeshBuilder({ink});smile.setInk('smile').setColor('#62463b');
  for(let i=0;i<9;i++){
