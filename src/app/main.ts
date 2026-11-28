@@ -579,6 +579,18 @@ type SheetPage='menu'|'cast'|'rustle'|'lab'|'outdoor'|'studio'|'photo';
 const pages:Record<Exclude<SheetPage,'menu'>,{panel:HTMLElement;body:HTMLElement;label:string}>={cast:{panel:castPanel,body:castBody,label:'小镇居民'},rustle:{panel:rustlePanel,body:rustleBody,label:'Rustle 咖啡馆'},lab:{panel:labPanel,body:labBody,label:'AI 创意实验室'},outdoor:{panel:outdoorPanel,body:outdoorBody,label:'Whizwave'},studio:{panel:studioPanel,body:studioBody,label:'潮玩工坊'},photo:{panel:photoPanel,body:photoBody,label:'Lumi 相册'}};
 for(const {panel} of Object.values(pages)){Object.assign(panel.style,{position:'relative',top:'auto',right:'auto',left:'auto',width:'auto',maxWidth:'none',boxShadow:'none',padding:'0',background:'transparent'});content.append(panel);}
 for(const h of [castHeader,rustleTitle,labTitle,outdoorTitle,studioTitle,photoTitle])h.style.display='none';
+let interiorStyle=0;
+const interiorButtons=new Map<number,HTMLButtonElement>();
+function setInterior(style:number):void{
+ interiorStyle=style;view.setLandmarkInterior?.(style);
+ for(const [id,b] of interiorButtons)b.textContent=id===style?'恢复屋顶':'查看室内 · 隐藏屋顶';
+}
+for(const [page,style,x,z] of [['rustle',7,21,24],['lab',9,20,18.5],['outdoor',8,27,25.5],['studio',10,24,19.5]] as const){
+ const b=document.createElement('button');b.type='button';b.textContent='查看室内 · 隐藏屋顶';
+ Object.assign(b.style,{width:'100%',padding:'8px',marginBottom:'8px',border:'1px solid #d8dfd2',borderRadius:'8px',background:'#edf3ea',color:'#345345'});
+ b.addEventListener('click',()=>{const next=interiorStyle===style?0:style;setInterior(next);if(next){followingCast=false;view.setCamera({target:[x,1.35,z],zoom:9,pitch:65});closeTownSheet();}});
+ pages[page].body.prepend(b);interiorButtons.set(style,b);
+}
 function showTownSheet(page:SheetPage):void{
  townSheet.hidden=false;townBall.setAttribute('aria-expanded','true');townBall.textContent='×';
  sheetTitle.textContent=page==='menu'?'Animal Town':pages[page].label;sheetBack.hidden=page==='menu';
@@ -597,8 +609,9 @@ menuButton('🌿 户外生活',()=>{openVenue('WHIZWAVE');view.setCamera({target
 menuButton('🧸 潮玩工坊',()=>{openVenue('Studio');view.setCamera({target:[24,1.5,20.1],zoom:8.5,pitch:35});});
 menuButton('📷 小镇相册',()=>showTownSheet('photo'));
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
-menuButton('全景观察',()=>{followingCast=false;view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
-menuButton('设置 / 编辑',()=>{ui?.el.dispatchEvent(new Event('animal-town:tools'));closeTownSheet();});
+menuButton('全景观察',()=>{setInterior(0);followingCast=false;view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
+menuButton('恢复建筑屋顶',()=>{setInterior(0);closeTownSheet();});
+menuButton('设置 / 编辑',()=>{setInterior(0);ui?.el.dispatchEvent(new Event('animal-town:tools'));closeTownSheet();});
 for(const b of [sheetBack,sheetClose])Object.assign(b.style,{background:'transparent',border:'0',color:'#345345',font:'600 16px system-ui',padding:'5px',cursor:'pointer'});
 sheetBack.addEventListener('click',()=>showTownSheet('menu'));sheetClose.addEventListener('click',closeTownSheet);
 townBall.addEventListener('click',()=>{if(townSheet.hidden)showTownSheet('menu');else closeTownSheet();});
