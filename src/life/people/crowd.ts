@@ -816,7 +816,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if(best<0||score>4)return null;
     const c=nodeCentre(nav,best);
     if((cafeStop||labWork)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
-    return {kind:'haunt',node:best,haunt:null,door:null,spot:cafeStop==='seat'||cafeStop==='counter'||labWork?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork?Math.PI:NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork?'stand':'look',linger:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{})};
+    return {kind:'haunt',node:best,haunt:null,door:null,spot:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork?Math.PI:NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork?'stand':'look',linger:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{})};
   };
   const nextGoal = (p: Person, time: TimeSignal, fromHome: boolean): Goal | null => {
     p.trips++;
