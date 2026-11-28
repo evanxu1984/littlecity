@@ -26,18 +26,18 @@ export type HatStyle = 'none' | 'straw' | 'cap' | 'bobble' | 'helmet';
 
 export type AnimalSpecies = 'bear' | 'rabbit' | 'cat' | 'fox' | 'capybara' | 'dog';
 export const CORE_CAST = [
-  {name:'Milo',species:'bear',fur:'#a77b57',top:'#089092',bottom:'#54463b',role:'咖啡师',color:'#087d7d',girth:1.16},
-  {name:'Nini',species:'rabbit',fur:'#f6e9df',top:'#84accd',bottom:'#566b87',role:'AI 工程师',color:'#537fa8',girth:.94},
-  {name:'Kiki',species:'cat',fur:'#9a9da9',top:'#64855b',bottom:'#3c5147',role:'户外店主',color:'#527553',girth:1.02},
-  {name:'Pip',species:'dog',fur:'#d8aa76',top:'#e1ad48',bottom:'#627c9d',role:'潮玩设计师',color:'#b17b2d',girth:1.10},
-  {name:'Lumi',species:'fox',fur:'#dc884b',top:'#8b77a6',bottom:'#554963',role:'摄影师',color:'#8b638d',girth:.96},
+  {name:'Milo',gender:'male',height:.69,species:'bear',fur:'#a77b57',top:'#089092',bottom:'#54463b',role:'咖啡师',color:'#087d7d',girth:1.16},
+  {name:'Nini',gender:'female',height:.64,species:'rabbit',fur:'#f6e9df',top:'#84accd',bottom:'#566b87',role:'AI 工程师',color:'#537fa8',girth:.94},
+  {name:'Kiki',gender:'female',height:.66,species:'cat',fur:'#9a9da9',top:'#64855b',bottom:'#3c5147',role:'户外店主',color:'#527553',girth:1.02},
+  {name:'Pip',gender:'male',height:.65,species:'dog',fur:'#d8aa76',top:'#e1ad48',bottom:'#627c9d',role:'潮玩设计师',color:'#b17b2d',girth:1.10},
+  {name:'Lumi',gender:'female',height:.68,species:'fox',fur:'#dc884b',top:'#8b77a6',bottom:'#554963',role:'摄影师',color:'#8b638d',girth:.96},
 ] as const;
 export type CoreProfile = typeof CORE_CAST[number];
 const castByResident = new WeakMap<object,CoreProfile>();
 export function coreProfileOf(resident:object):CoreProfile|undefined { return castByResident.get(resident); }
 export function bindCoreProfile(resident:object,profile:CoreProfile):void { castByResident.set(resident,profile); }
 export function coreLook(base:Look,profile:CoreProfile):Look {
- return {...base,core:profile.name,species:profile.species,skin:profile.fur,top:profile.top,bottom:profile.bottom,hat:'none',dress:false,child:false,scale:.67/DESIGN_HEIGHT,girth:profile.girth};
+ return {...base,core:profile.name,species:profile.species,skin:profile.fur,top:profile.top,bottom:profile.bottom,hat:'none',dress:false,child:false,scale:profile.height/DESIGN_HEIGHT,girth:profile.girth};
 }
 
 export interface Look {
@@ -269,7 +269,28 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig): void {
   };
   const fur = look.skin, cream = species === 'fox' ? '#f8e4ca' : '#e8c6a5';
   b.setInk('head').setPattern(PATTERN.none);
-  ball(0,0,0,1.10,0.98,0.98,fur);
+  // Authored silhouettes, not a generic male/female shape multiplier.
+  const shape=look.core==='Milo'?[1.16,1.00,1.03]:look.core==='Nini'?[1.04,1.02,.96]:look.core==='Kiki'?[1.08,.93,.96]:look.core==='Pip'?[1.15,.97,1.00]:look.core==='Lumi'?[1.03,1.04,1.00]:[1.10,.98,.98];
+  ball(0,0,0,shape[0]!,shape[1]!,shape[2]!,fur);
+  // Distinct hair/fur silhouettes visible from the orbit camera.
+  if(look.core==='Milo'){
+    ball(-.18,.91,.18,.32,.16,.32,'#9d704c');
+    ball(.14,.98,.13,.25,.16,.27,'#a77b57');
+  }else if(look.core==='Nini'){
+    ball(-.22,.82,.43,.40,.17,.24,'#eee0d6');
+    ball(.10,.89,.37,.30,.14,.22,'#f6e9df');
+    // Small blue enamel hair clip.
+    ball(-.52,.77,.58,.16,.055,.07,'#6f96b7');
+  }else if(look.core==='Kiki'){
+    ball(-.35,.76,.48,.32,.19,.25,'#777d8c');
+    ball(.06,.81,.39,.30,.16,.24,'#aeb1bd');
+  }else if(look.core==='Pip'){
+    ball(-.20,.83,.38,.38,.20,.24,'#bd8858');
+    ball(.19,.90,.35,.28,.17,.25,'#d8aa76');
+  }else if(look.core==='Lumi'){
+    ball(-.28,.80,.43,.40,.20,.25,'#c9753e');
+    ball(.17,.91,.26,.35,.19,.27,'#e49855');
+  }
   for (const side of [-1,1]) {
     const rabbit = species === 'rabbit', pointed = species === 'cat' || species === 'fox';
     const ex = side*(rabbit ? 0.48 : 0.76);
@@ -282,8 +303,16 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig): void {
       b.at(translation(ex*r,y+(ey-eh*0.55)*r,0), () => smoothLathe(b, [[0,0],[r*0.35,0],[r*0.24,r*eh],[0,r*eh*1.9]], { segments: 6, crease: 1.2 }));
     } else ball(ex,ey,0, rabbit ? 0.25 : 0.34,eh,0.24,fur);
     if(species!=='dog') ball(ex,ey,0.18,rabbit ? 0.13 : 0.18,eh*0.68,0.09,'#d6a69a');
-    ball(side*0.43,0.10,0.89,0.105,0.13,0.075,'#302a29');
-    ball(side*0.46,0.15,0.95,0.028,0.035,0.025,'#fff8ed');
+    const eyeH=look.core==='Nini'?.157:look.core==='Kiki'?.115:look.core==='Lumi'?.142:.13;
+    const eyeW=look.core==='Kiki'?.134:look.core==='Milo'?.095:.105;
+    ball(side*.43,.10,.91,eyeW,eyeH,.075,'#302a29');
+    ball(side*.46,.15,.97,.028,.035,.025,'#fff8ed');
+    if(look.core==='Milo'||look.core==='Pip'){
+      ball(side*.44,.33,.88,.17,.041,.047,look.core==='Milo'?'#805b3d':'#986a44');
+    }else if(look.core==='Lumi'){
+      ball(side*.54,.22,.93,.08,.035,.045,'#50392f');
+    }
+    if(look.core==='Nini'||look.core==='Pip')ball(side*.67,-.17,.82,.13,.067,.039,look.core==='Nini'?'#e9bdb6':'#ca926c');
   }
   const capy = species === 'capybara';
   ball(0,-0.34,0.81,capy ? 0.64 : 0.48,capy ? 0.36 : 0.31,capy ? 0.52 : 0.32,cream);
@@ -319,19 +348,24 @@ function coreAccessories(b:MeshBuilder,look:Look):void {
    }
    rect('#455b76',0,y,z,.032,.006,.013);
    rect('#eaf5f5',.024,.20,.046,.025,.032,.01);
+   rect('#6c88a7',0,.238,.041,.046,.018,.014);
  }else if(look.core==='Kiki'){
    rect('#344e40',0,.15,-.068,.091,.10,.055);
    rect('#dbbc79',0,.184,-.10,.072,.025,.009);
    for(const x of [-.035,.035])rect('#344e40',x,.17,.043,.013,.09,.012);
+   rect('#d2b47c',0,.236,.044,.063,.019,.013);
+   rect('#d2b47c',.032,.214,.046,.022,.025,.011);
  }else if(look.core==='Pip'){
    rect('#627c9d',0,.14,.05,.085,.068,.014);
    for(const x of [-.029,.029])rect('#627c9d',x,.20,.042,.014,.064,.014);
    rect('#f4dca0',0,.164,.061,.038,.024,.008);
+   rect('#47617b',.044,.145,.044,.022,.042,.015);
  }else if(look.core==='Lumi'){
    for(const x of [-.032,.032])rect('#3a323d',x,.19,.047,.009,.08,.01);
    rect('#34343d',0,.15,.061,.075,.046,.035);
    rect('#b8c2cc',0,.156,.084,.037,.033,.023);
    rect('#374f63',0,.163,.1,.022,.020,.008);
+   rect('#e2c5b9',0,.242,.040,.052,.017,.012);
  }
 }
 
