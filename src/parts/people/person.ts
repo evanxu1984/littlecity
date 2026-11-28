@@ -459,9 +459,7 @@ function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
    rect('#47617b',.044,.145,.044,.022,.042,.015);
  }else if(look.core==='Lumi'){
    for(const x of [-.032,.032])for(let j=0;j<8;j++)rect('#3a323d',x,.19+j*.010,.047,.009,.011,.01);
-   rect('#34343d',0,.15,.061,.075,.046,.035);
-   rect('#b8c2cc',0,.156,.084,.037,.033,.023);
-   rect('#374f63',0,.163,.1,.022,.020,.008);
+   // Camera geometry is rendered as a separate prop on the neck strap or in the paws.
    rect('#e2c5b9',0,.242,.040,.052,.017,.012);
    // Layered scarf and coat belt, camera remains unobstructed.
    b.setColor('#d5b9ca').setInk('scarf');
