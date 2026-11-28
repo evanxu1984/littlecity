@@ -171,6 +171,21 @@ function leg(b: MeshBuilder, look: Look, rig: Rig): void {
   }
 }
 
+/** Three independent sleeve and paw meshes, with rounded overlapping joint ends. */
+export function buildArticulatedArm(look:Look,ink:number|string):{upper:MeshData;fore:MeshData;paw:MeshData}{
+  const upper=new MeshBuilder({ink}),fore=new MeshBuilder({ink}),paw=new MeshBuilder({ink});
+  const r=feminine(look)?.019:.018;
+  upper.setInk('sleeve').setColor(look.top).setPattern(PATTERN.none);
+  smoothLathe(upper,[[0,-.055],[r*.72,-.053],[r,-.046],[r*1.03,-.018],[r*.86,.004],[0,.009]],{segments:16,crease:1.2});
+  fore.setInk('sleeve').setColor(look.top).setPattern(PATTERN.none);
+  smoothLathe(fore,[[0,-.039],[r*.70,-.037],[r*.89,-.026],[r,-.008],[r*.76,.007],[0,.010]],{segments:16,crease:1.2});
+  fore.setColor(feminine(look)?(look.core==='Kiki'?'#d6d3b8':look.core==='Nini'?'#e4eef4':'#e3cfdc'):look.top);
+  smoothLathe(fore,[[r*.76,-.037],[r*.85,-.034],[r*.85,-.029]],{segments:16,crease:1.2});
+  paw.setInk('paw').setColor(look.skin).setPattern(PATTERN.none);
+  smoothBall(paw,0,-.0125,0,.018,.017,.019,14,8);
+  return {upper:upper.build(),fore:fore.build(),paw:paw.build()};
+}
+
 function arm(b: MeshBuilder, look: Look, rig: Rig): void {
   const w = 0.03, d = 0.036, len = rig.arm, hand = 0.03;
   b.setInk('body').setPattern(PATTERN.none);
