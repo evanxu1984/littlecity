@@ -1,0 +1,33 @@
+// Lumi's local photo journal. Records are created only after reaching an authored viewpoint.
+export type PhotoSite='square'|'waterfront'|'rustle'|'lab'|'studio'|'camp';
+export type PhotoStage='frame'|'focus'|'shoot';
+export const PHOTO_SITES:Record<PhotoSite,{label:string;x:number;z:number;tx:number;tz:number;yaw:number}> = {
+ square:{label:'中央广场',x:24.5,z:23.5,tx:25, tz:22.5,yaw:0},
+ waterfront:{label:'滨水花园',x:29.5,z:26.5,tx:30,tz:27.5,yaw:210},
+ rustle:{label:'Rustle 咖啡馆',x:23.5,z:22.5,tx:21.5,tz:22.7,yaw:90},
+ lab:{label:'AI Creative Lab',x:21.5,z:19.5,tx:20.1,tz:19.4,yaw:90},
+ studio:{label:'Studio 潮玩工坊',x:25.5,z:20.5,tx:24,tz:20.1,yaw:90},
+ camp:{label:'Whizwave 滨水营地',x:27.5,z:27.5,tx:29,tz:28.4,yaw:260}
+};
+const ORDER:PhotoSite[]=['square','rustle','lab','studio','camp','waterfront'];
+export interface PhotoRecord {id:number;site:PhotoSite;title:string;detail:string;seconds:number;light:string;}
+export interface PhotoSnapshot {open:boolean;target:PhotoSite|null;stage?:PhotoStage;progress:number;count:number;records:PhotoRecord[];}
+export function createPhotoJournal(){
+ let open=false,target:PhotoSite|null=null,requested:PhotoSite|null=null,elapsed=0,count=0,working=false,cursor=0;
+ const records:PhotoRecord[]=[];
+ function choose(preferred?:PhotoSite):PhotoSite{return requested??target??preferred??ORDER[cursor%ORDER.length]!;}
+ function assign(site:PhotoSite){if(target!==site){target=site;elapsed=0;}if(requested===site)requested=null;}
+ function step(dt:number,day:boolean,atSite:PhotoSite|undefined,seconds:number,light:string,observe:(site:PhotoSite)=>string){
+   open=day;working=day&&!!target&&atSite===target;
+   if(!day){target=null;requested=null;elapsed=0;return;}
+   if(!working){elapsed=0;return;}
+   elapsed+=Math.max(0,dt);
+   if(elapsed>=4&&target){const site=target;
+     records.unshift({id:++count,site,title:PHOTO_SITES[site].label,detail:observe(site),seconds,light});
+     if(records.length>24)records.pop();
+     cursor++;target=null;elapsed=0;working=false;
+   }
+ }
+ function snapshot():PhotoSnapshot{return {open,target:requested??target,stage:working?elapsed<1.5?'frame':elapsed<3?'focus':'shoot':undefined,progress:working?elapsed/4:0,count,records:records.slice()};}
+ return {step,snapshot,choose,assign,request(site:PhotoSite){if(!open||!Object.hasOwn(PHOTO_SITES,site)||requested||target)return false;requested=site;return true;},pending(){return requested??target;}};
+}
