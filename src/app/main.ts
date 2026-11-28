@@ -275,8 +275,61 @@ function homeCamera(): CameraPose {
 }
 view.setCamera(scenarioCamera ?? homeCamera());
 
+// Animal Town: camera-anchored bilingual landmark wayfinding.
+const landmarkSites = [
+  { name:'Rustle', sub:'咖啡馆', x:21,z:24, color:'#8b5437', floor:1 },
+  { name:'WHIZWAVE', sub:'户外生活', x:27,z:25.5, color:'#336b58', floor:1 },
+  { name:'AI Creative Lab', sub:'AI 创意实验室', x:20,z:18.5, color:'#375f85', floor:1 },
+  { name:'Studio', sub:'潮玩工坊', x:24,z:19.5, color:'#825c91', floor:1 },
+] as const;
+const landmarkLayer = document.createElement('div');
+landmarkLayer.setAttribute('aria-label','Animal Town landmarks');
+Object.assign(landmarkLayer.style,{position:'fixed',inset:'0',zIndex:'8',pointerEvents:'none',overflow:'hidden'});
+const landmarkButtons = landmarkSites.map(site=>{
+  const el=document.createElement('button');
+  el.type='button'; el.setAttribute('aria-label',site.name+' '+site.sub);
+  Object.assign(el.style,{position:'absolute',display:'none',transform:'translate(-50%,-100%)',pointerEvents:'auto',border:'1px solid rgba(255,255,255,.85)',borderRadius:'8px',padding:'5px 9px',background:site.color,color:'#fff',boxShadow:'0 2px 7px #0003',font:'600 12px/1.15 system-ui,sans-serif',textAlign:'center',whiteSpace:'nowrap',cursor:'pointer'});
+  const name=document.createElement('span'); name.textContent=site.name;
+  const sub=document.createElement('span'); sub.textContent=site.sub;
+  Object.assign(sub.style,{display:'block',font:'10px/1.4 system-ui,sans-serif',opacity:'.9'});
+  const pin=document.createElement('span');
+  Object.assign(pin.style,{position:'absolute',width:'8px',height:'8px',bottom:'-4px',left:'calc(50% - 4px)',background:site.color,transform:'rotate(45deg)',borderRadius:'1px'});
+  el.append(name,sub,pin);
+  el.addEventListener('pointerdown',e=>e.stopPropagation());
+  el.addEventListener('click',e=>{e.stopPropagation();view.setCamera({target:[site.x,1.5,site.z],zoom:Math.max(7,view.getCamera().zoom),pitch:29});});
+  landmarkLayer.append(el); return el;
+});
+const landmarkToggle=document.createElement('button');
+landmarkToggle.type='button';landmarkToggle.textContent='地标 · ON';
+Object.assign(landmarkToggle.style,{position:'absolute',right:'14px',top:'max(90px, 13vh)',pointerEvents:'auto',border:'1px solid #ffffff99',borderRadius:'18px',background:'#31493ee6',color:'white',padding:'7px 12px',font:'600 12px system-ui',cursor:'pointer'});
+let landmarksOn=params.get('labels')!=='0';
+landmarkToggle.textContent=landmarksOn?'地标 · ON':'地标 · OFF';
+landmarkToggle.addEventListener('click',()=>{landmarksOn=!landmarksOn;landmarkToggle.textContent=landmarksOn?'地标 · ON':'地标 · OFF';});
+landmarkLayer.append(landmarkToggle);document.body.append(landmarkLayer);
+function updateLandmarks():void{
+  const active=scn?.name==='animal-town-v4' && !view.getEyeCamera() && view.started?.()!==false;
+  landmarkLayer.style.display=active?'block':'none'; if(!active)return;
+  const rect=canvas.getBoundingClientRect();
+  const placed:{x:number,y:number,w:number,h:number}[]=[];
+  for(let i=0;i<landmarkSites.length;i++){
+    const site=landmarkSites[i]!,el=landmarkButtons[i]!;
+    const [sx,sy]=view.worldToScreen([site.x,2.75,site.z]);
+    const x=sx+rect.left,y=sy+rect.top;
+    if(!landmarksOn || x<45||x>innerWidth-45||y<55||y>innerHeight-70){el.style.display='none';continue;}
+    el.style.display='block';
+    const w=el.offsetWidth,h=el.offsetHeight;
+    let yy=y;
+    for(let pass=0;pass<placed.length+1;pass++){
+      const collision=placed.find(p=>Math.abs(p.x-x)<(p.w+w)/2+5 && yy>p.y-p.h-5 && yy-h<p.y+5);
+      if(!collision)break;yy=collision.y-collision.h-7;
+    }
+    if(yy-h<8){el.style.display='none';continue;}
+    el.style.left=x+'px';el.style.top=yy+'px';placed.push({x,y:yy,w,h});
+  }
+}
 function render(): void {
   view.render(signals);
+  updateLandmarks();
 }
 
 ui = createInterface({
