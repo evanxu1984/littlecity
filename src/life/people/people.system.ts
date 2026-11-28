@@ -351,8 +351,17 @@ let rustleCup:MeshData|undefined;
 function cupMesh():MeshData{
  if(rustleCup)return rustleCup;
  const b=new MeshBuilder();
- b.setColor('#fff2d9').setInk('cup').lathe([[.022,0],[.025,.055],[.029,.06]],{segments:12,capBottom:true});
- b.setColor('#6b4130').setInk('coffee').lathe([[0,.055],[.024,.055]],{segments:12});
+ // Closed solid ceramic base, outer wall, rounded rim and inner wall, with actual liquid surface.
+ b.setColor('#fff5e6').setInk('cup').lathe([[0,0],[.027,0],[.033,.009],[.035,.057],[.034,.064],[.028,.064],[.027,.057],[.025,.015],[0,.015]],{segments:24});
+ b.setColor('#70442d').setInk('coffee').lathe([[.027,.053],[0,.053]],{segments:24});
+ b.setColor('#bc895e').setInk('coffee crema').lathe([[.015,.0535],[0,.0535]],{segments:20});
+ // A full curved handle, facing the palm: torus swept in the X/Y plane.
+ b.setColor('#fff5e6').setInk('handle');
+ const handle=(u:number,v:number):[number,number,number]=>[-.042-(.021+.005*Math.cos(v))*Math.cos(u),.033+(.021+.005*Math.cos(v))*Math.sin(u),.005*Math.sin(v)];
+ for(let i=0;i<24;i++)for(let j=0;j<8;j++){
+   const u=i*Math.PI/12,u1=(i+1)*Math.PI/12,v=j*Math.PI/4,v1=(j+1)*Math.PI/4;
+   b.quad(handle(u,v),handle(u,v1),handle(u1,v1),handle(u1,v));
+ }
  return rustleCup=b.build();
 }
 function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
@@ -403,7 +412,10 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
   const walking = !tumble?.pose && (name === 'walk' || name === 'run' || name === 'panic');
   const pose = tumble?.pose ? { ...tumble.pose } : poseOf(name, walking ? p.stride : p.poseTime, p.rank);
   const drinking=p.cafePhase==='drinking'&&!tumble;
-  if(drinking){pose.armR=1.15+.40*Math.sin(p.poseTime*1.6);pose.outR=.12;}
+  const holdingCoffee=!tumble&&(drinking||p.cafePhase==='ready');
+  const cycle=p.poseTime%3.6;
+  const sip=drinking?Math.max(0,Math.min(1,(cycle-.45)/.65,(2.5-cycle)/.65)):0;
+  if(holdingCoffee){pose.armR=1.02+1.02*sip;pose.outR=.32-.21*sip;}
   // L26: a strong gust, and a hand goes to the hat.
   if (gust && d.look.hat !== 'none' && (walking || name === 'stand')) {
     pose.armR = 2.95;
@@ -475,11 +487,19 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
     d.shown = false;
   }
   // Coffee cup follows the right-hand transform, rather than floating over the seat.
-  if(drinking){
+  if(holdingCoffee){
     const m=new Float32Array(world.subarray(64,80));
-    m[12]=m[12]!-m[4]!*d.rig.arm;m[13]=m[13]!-m[5]!*d.rig.arm;m[14]=m[14]!-m[6]!*d.rig.arm;
-    // Keep the cup upright in world space.
-    m[0]=scale;m[1]=0;m[2]=0;m[4]=0;m[5]=scale;m[6]=0;m[8]=0;m[9]=0;m[10]=scale;
+    const c=Math.cos(p.heading),s=Math.sin(p.heading);
+    // Keep the mug body beyond the palm and clear of the torso; handle is on the inward side.
+    const side=.055*scale,forward=.035*scale;
+    m[12]=m[12]!-m[4]!*d.rig.arm+c*side+s*forward;
+    m[13]=m[13]!-m[5]!*d.rig.arm+.012*scale;
+    m[14]=m[14]!-m[6]!*d.rig.arm-s*side+c*forward;
+    const mugScale=scale*1.18;
+    const tilt=-.16*sip,ct=Math.cos(tilt),st=Math.sin(tilt);
+    m[0]=c*mugScale;m[1]=0;m[2]=-s*mugScale;
+    m[4]=s*st*mugScale;m[5]=ct*mugScale;m[6]=c*st*mugScale;
+    m[8]=s*ct*mugScale;m[9]=-st*mugScale;m[10]=c*ct*mugScale;
     if(!d.cafeCup)d.cafeCup=stage.spawnMesh(cupMesh(),m);
     d.cafeCup.setMatrix(m);d.cafeCup.setVisible(true);
   }else if(d.cafeCup){d.cafeCup.release();d.cafeCup=null;}
