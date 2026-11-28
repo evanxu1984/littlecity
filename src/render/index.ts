@@ -68,6 +68,7 @@ import { SLOT_AIR, SLOT_LIFTED, SLOT_WIDTH, SlotTable } from './slots';
 import { buildTerrainColumns } from '@/gen/terrain/terrain.gen';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
+import { landmarkMesh } from './animal-landmarks';
 import { eyeFrame, type EyeFrame } from './eyecam';
 
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
@@ -925,6 +926,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
     const old = structures.get(s.id);
     const t = performance.now();
     const out = generators.build(s, next, parts);
+    out.mesh = landmarkMesh(s, next, out.mesh);
     spent.generators += performance.now() - t;
     spent.structures++;
     spent.vertices += out.mesh.position.length / 3;
