@@ -41,10 +41,41 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData):Mes
    box('#d4b68c',cx,y0+.006,terrace,1.96,.025,.96);
    box('#9b795a',x0+.88,y0+.025,terrace,.20,.39,.66);
    box('#e5caa5',x0+.88,y0+.415,terrace,.27,.055,.71);
-   // Espresso machine and two cups on the counter.
-   box('#e6e4dc',x0+.88,y0+.47,terrace-.16,.21,.19,.27);
-   box('#41413f',x0+.88,y0+.53,terrace-.005,.19,.05,.035);
-   round('#fff2d9',x0+.88,y0+.47,terrace+.19,.044,.065);
+   // Detailed two-group espresso machine; front faces the barista (negative X).
+   const mx=x0+.90,my=y0+.47,mz=terrace-.12;
+   box('#263e3b',mx,my,mz,.29,.035,.46); // base
+   box('#a3aeb0',mx+.09,my+.035,mz,.095,.29,.44); // rear housing
+   for(const side of [-1,1])box('#e5e8e4',mx,my+.035,mz+side*.21,.26,.27,.045);
+   box('#b8c6c8',mx-.01,my+.245,mz,.29,.075,.46); // upper boiler
+   box('#3e514e',mx-.16,my+.263,mz,.026,.036,.40); // front control fascia
+   // Double group heads, protruding portafilters and white cups on the drip tray.
+   box('#8e9d9e',mx-.055,my+.04,mz,.19,.024,.38);
+   for(let i=0;i<7;i++)box('#445653',mx-.06,my+.064,mz-.15+i*.05,.16,.008,.009);
+   for(const dz of [-.09,.09]){
+     round('#667b7c',mx-.09,my+.175,mz+dz,.045,.075);
+     round('#d8dede',mx-.09,my+.16,mz+dz,.052,.025);
+     box('#303d38',mx-.17,my+.163,mz+dz,.12,.025,.026);
+     round('#9eadae',mx-.09,my+.125,mz+dz,.012,.035);
+     const cupX=mx-.09,cupY=my+.073,cupZ=mz+dz;
+     b.setColor('#f9f3df').setInk('espresso cup');
+     b.translate(cupX,cupY,cupZ);b.lathe([[0,0],[.024,0],[.032,.014],[.033,.047],[.027,.047],[.026,.014],[0,.014]],{segments:16});b.translate(-cupX,-cupY,-cupZ);
+     box('#dbe1d9',mx-.179,my+.271,mz+dz,.012,.018,.018);
+     box('#77948a',mx-.179,my+.293,mz+dz,.012,.012,.025);
+   }
+   // Steam wand, steam knob and pressure gauge.
+   round('#c6d2d2',mx-.08,my+.085,mz+.166,.011,.13);
+   box('#d1d9d8',mx-.115,my+.085,mz+.166,.07,.014,.014);
+   box('#3d4a46',mx-.174,my+.242,mz+.17,.037,.045,.042);
+   box('#efede3',mx-.177,my+.277,mz,.012,.028,.032);
+   // Cup warmer on top, ceramic cups and a bean grinder.
+   for(let i=0;i<3;i++)round('#f6ecda',mx+.025,my+.32,mz-.14+i*.14,.036,.055);
+   const gx=mx,gz=terrace+.245;
+   box('#425653',gx,my,gz,.18,.035,.17);
+   box('#526361',gx,my+.035,gz,.12,.14,.13);
+   round('#aebfbd',gx,my+.175,gz,.068,.025);
+   round('#83634a',gx,my+.20,gz,.065,.105);
+   round('#283b37',gx,my+.305,gz,.074,.018);
+   round('#f6ecda',gx-.065,my+.035,gz-.06,.027,.05);
    // A café chair and small table, with an umbrella offset from the seating node.
    const sx=x1+.5,sz=terrace;
    box('#a87951',sx,y0+.18,sz,.24,.04,.24);
