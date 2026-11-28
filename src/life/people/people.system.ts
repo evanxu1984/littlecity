@@ -26,6 +26,7 @@ import { setOccupied } from '../dusk/occupancy';
 import { type Crowd, type Person } from './crowd';
 import { MENU, type Drink, type BrewStage } from './rustle';
 import type { LabStage,LabSnapshot } from './ai-lab';
+import type { OutdoorStage } from './whizwave';
 import { createLivingTown, type LivingTown } from '../town';
 import { seasonOf, weatherOf } from '../season';
 import { restingMesh } from '@/parts/people/loads';
@@ -451,6 +452,17 @@ function labPose(pose:ReturnType<typeof poseOf>,stage:LabStage,t:number):void{
  case 'test':pose.armR=.65+.55*Math.max(0,v);pose.armL=.48;break;
  }
 }
+function outdoorPose(pose:ReturnType<typeof poseOf>,stage:OutdoorStage,t:number,host:boolean):void{
+ const wave=Math.sin(t*Math.PI*12);
+ pose.lean=.07;pose.twist=0;pose.outL=.15;pose.outR=.15;
+ switch(stage){
+ case 'stock':pose.armR=1.13+.18*wave;pose.armL=.77;pose.twist=.14;break;
+ case 'inspect':pose.armR=1.34;pose.armL=1.15;pose.lean=.15+.02*wave;break;
+ case 'pack':pose.armR=1.12+.20*wave;pose.armL=1.12-.20*wave;pose.lean=.12;break;
+ case 'camp':pose.armR=(host?1.2:1.05)+.24*wave;pose.armL=.8-.15*wave;pose.lean=.18;break;
+ case 'relax':pose.armR=.42+.18*wave;pose.armL=.35;pose.lean=.01;pose.twist=.07*wave;break;
+ }
+}
 function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): void {
   // At the water or the map's edge people climb up into view or step down out of it; elsewhere they fade.
   const edge = p.edgeX !== 0 || p.edgeZ !== 0;
@@ -509,6 +521,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   const holdingCoffee=!tumble&&(drinking||p.cafePhase==='ready');
   const brew=!tumble&&d.look.core==='Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?p.brewStage:undefined;
   const labWork=!tumble&&d.look.core==='Nini'&&p.mode==='linger'&&p.goal?.labWork?p.labStage:undefined;
+  const outdoorWork=!tumble&&p.mode==='linger'&&p.goal?.outdoorStop?p.outdoorStage:undefined;
   // Work takes precedence over incidental poses, umbrella and other handheld props.
   // L26: a strong gust, and a hand goes to the hat.
   if (gust && d.look.hat !== 'none' && (walking || name === 'stand')) {
@@ -517,15 +530,15 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   }
   // Hands on what they hold (hands.ts): the thing is placed, then the arms are posed onto it.
   // Seasons: in the rain, an umbrella for anyone walking or standing about with their hands free.
-  const tool = tumble || holdingCoffee || brew || labWork ? null :
+  const tool = tumble || holdingCoffee || brew || labWork || outdoorWork ? null :
     toolOf(p, name) ??
     (sky.rain > 0.25 && !p.load && rand(0, p.id, 'umbrella') < 0.75 && (walking || name === 'stand' || name === 'look' || name === 'chat')
       ? UMBRELLAS[Math.floor(rand(0, p.id, 'umbrella-colour') * UMBRELLAS.length)]!
       : null);
   // A load is in the hands whatever the pose (a cheer, a turn to look, a flinch): only the scythe leaves them, to mow.
-  const holding = !holdingCoffee && !brew && !labWork && p.load !== null && name !== 'mow';
+  const holding = !holdingCoffee && !brew && !labWork && !outdoorWork && p.load !== null && name !== 'mow';
   const longTool = applyHold(pose, d.rig, {
-    tool: tool ?? (walking && !tumble && !holdingCoffee && !brew && !labWork && p.carrying && !p.load ? (p.work?.job === 'baker' ? 'tray' : 'sack') : null),
+    tool: tool ?? (walking && !tumble && !holdingCoffee && !brew && !labWork && !outdoorWork && p.carrying && !p.load ? (p.work?.job === 'baker' ? 'tray' : 'sack') : null),
     load: holding ? p.load : null,
     hold: holding ? HOLD_OF[p.load!] : null,
     anchor: holding ? holdAnchor(p.load!) : null,
@@ -535,6 +548,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   const coffee=holdingCoffee?coffeeGesture(pose,d.look,p.poseTime,drinking):null;
   if(brew)brewPose(pose,brew,p.brewProgress??0);
   if(labWork)labPose(pose,labWork,p.labProgress??0);
+  if(outdoorWork)outdoorPose(pose,outdoorWork,p.outdoorProgress??0,d.look.core==='Kiki');
   const sitting = name === 'sit' && p.seat >= 0;
   const scale = d.look.scale * (edge ? 1 : 0.35 + 0.65 * p.fade) * (tumble?.grow ?? 1) * (p.raider ? raiderScale() : 1);
   const away = edge ? 1 - p.fade : 0;
@@ -575,7 +589,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.shown = false; // place it now
   }
   // An errand's load: in the hands, at the body's frame (a scythe off the shoulder and in the hands while mowing).
-  const load = name === 'mow'||holdingCoffee||brew||labWork ? null : p.load;
+  const load = name === 'mow'||holdingCoffee||brew||labWork||outdoorWork ? null : p.load;
   if (d.load && d.load.kind !== load) {
     d.load.handle.release();
     d.load = null;
@@ -585,10 +599,10 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.shown = false;
   }
   // Use articulated sleeves only for supported free-hand motions; keep native tool and load rig intact.
-  const jointed=!!d.jointArms&&!tumble&&!tool&&!holding&&!longTool&&(!p.carrying||holdingCoffee||brew||labWork)&&(!gust||!!brew||!!labWork);
+  const jointed=!!d.jointArms&&!tumble&&!tool&&!holding&&!longTool&&(!p.carrying||holdingCoffee||brew||labWork||outdoorWork)&&(!gust||!!brew||!!labWork||!!outdoorWork);
   let gripOverride:[number,number,number]|undefined;
   if(d.jointArms){
-    const brewing=!!brew||!!labWork;
+    const brewing=!!brew||!!labWork||!!outdoorWork;
     for(let i=0;i<2;i++){
       const h=d.jointArms[i]!;
       for(const part of Object.values(h))part.setVisible(jointed);
