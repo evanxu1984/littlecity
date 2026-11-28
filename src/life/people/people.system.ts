@@ -15,7 +15,7 @@ import type { Mat4Like } from '@/core/mat4';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SignalsDriver } from '@/life/api';
 import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { bubbleMesh, kiteMesh, lineMesh, TOOL_PIECE, toolMesh, UMBRELLAS, type Tool } from '@/parts/people/extras';
-import { buildPerson, buildCoreFace, DESIGN_HEIGHT, lookOf, PIECES, rigOf, CORE_CAST, coreLook, bindCoreProfile, type Look, type Rig } from '@/parts/people/person';
+import { buildPerson, buildCoreFace, buildArticulatedArm, DESIGN_HEIGHT, lookOf, PIECES, rigOf, CORE_CAST, coreLook, bindCoreProfile, type Look, type Rig } from '@/parts/people/person';
 import { poseOf, rigMatrices, sitDrop } from '@/parts/people/pose';
 import type { NavDoor } from '@/resolve/plan';
 import { PEOPLE, PERSON } from '@/style/people';
@@ -37,6 +37,7 @@ import { beachLook, beachMesh, isBeachWear } from '@/parts/people/beachwear';
 import { applyHold } from '@/parts/people/hands';
 import { coffeeGesture, coffeeGripMatrix } from '@/parts/people/coffee-grip';
 import { coreMotion,faceMotion,faceMatrices } from '@/parts/people/core-motion';
+import { articulatedArm,armAngles } from '@/parts/people/articulated-arm';
 import { barbarianLook, barbarianMesh, isBarbarian, raiderGear } from '@/parts/people/barbarian';
 import type { Load } from './errand';
 import { scaresOf } from '../birds/scare';
@@ -193,6 +194,7 @@ function drawArt(a: ScuffleArt, s: Scuffle, seconds: number): void {
 interface Drawn {
   cafeCup?: InstanceHandle | null;
   face?: {head:InstanceHandle;eyes:InstanceHandle;smile:InstanceHandle}|null;
+  jointArms?: {upper:InstanceHandle;fore:InstanceHandle;paw:InstanceHandle}[]|null;
   look: Look;
   rig: Rig;
   handles: InstanceHandle[] | null;
@@ -383,6 +385,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.finery?.setVisible(false);
     d.cafeCup?.setVisible(false);
     if(d.face)for(const h of Object.values(d.face))h.setVisible(false);
+    for(const arm of d.jointArms??[])for(const h of Object.values(arm))h.setVisible(false);
     return;
   }
   // Seasons: each puts on (or takes off) their winter things at their own point as it turns cold.
@@ -400,6 +403,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     if (d.handles) for (const h of d.handles) h.release();
     d.handles = null;
     if(d.face)for(const h of Object.values(d.face))h.release();d.face=null;
+    for(const arm of d.jointArms??[])for(const h of Object.values(arm))h.release();d.jointArms=null;
     d.finery?.release();
     d.finery = null;
   }
@@ -408,6 +412,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     const meshes = buildPerson(d.look, p.id, !!d.look.core);
     d.handles = PIECES.map((piece) => stage.spawnMesh(meshes[piece], IDENTITY));
     if(d.look.core){const face=buildCoreFace(d.look,p.id);d.face={head:stage.spawnMesh(face.head,IDENTITY),eyes:stage.spawnMesh(face.eyes,IDENTITY),smile:stage.spawnMesh(face.smile,IDENTITY)};}
+    if(d.look.core){const arm=buildArticulatedArm(d.look,p.id);d.jointArms=[0,1].map(()=>({upper:stage.spawnMesh(arm.upper,IDENTITY),fore:stage.spawnMesh(arm.fore,IDENTITY),paw:stage.spawnMesh(arm.paw,IDENTITY)}));}
     // L57: their wedding finery, over the figure.
     const extra = isFinery(p.costume) ? fineryMesh(d.look, d.rig, p.costume, p.id) : isBeachWear(p.costume) ? beachMesh(d.look, d.rig, p.costume, p.id) : isBarbarian(p.costume) ? barbarianMesh(d.look, d.rig, p.costume, p.id) : null;
     d.finery = extra ? stage.spawnMesh(extra, IDENTITY) : null;
@@ -441,7 +446,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     anchor: holding ? holdAnchor(p.load!) : null,
   });
   if (holding && walking && HEAVY.has(p.load!)) pose.lean += 0.14;
-  if(!tumble)coreMotion(pose,d.look,seconds,walking,name==='stand'||name==='sit',holdingCoffee);
+  if(!tumble&&!tool&&!holding&&!longTool)coreMotion(pose,d.look,seconds,walking,name==='stand'||name==='sit',holdingCoffee);
   const coffee=holdingCoffee?coffeeGesture(pose,d.look,p.poseTime,drinking):null;
   const sitting = name === 'sit' && p.seat >= 0;
   const scale = d.look.scale * (edge ? 1 : 0.35 + 0.65 * p.fade) * (tumble?.grow ?? 1) * (p.raider ? raiderScale() : 1);
@@ -492,9 +497,24 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.load = { kind: load, handle: stage.spawnMesh(carriedMesh(load), world.subarray(0, 16)) };
     d.shown = false;
   }
+  // Use articulated sleeves only for supported free-hand motions; keep native tool and load rig intact.
+  const jointed=!!d.jointArms&&!tumble&&!tool&&!holding&&!longTool&&(!p.carrying||holdingCoffee)&&!gust;
+  let gripOverride:[number,number,number]|undefined;
+  if(d.jointArms){
+    const brewing=d.look.core==='Milo'&&name==='tend'&&p.goal?.cafeStop==='counter';
+    for(let i=0;i<2;i++){
+      const h=d.jointArms[i]!;
+      for(const part of Object.values(h))part.setVisible(jointed);
+      if(jointed){const offset=(3+i)*16;
+        const a=articulatedArm(world.subarray(offset,offset+16),armAngles(d.look,name,p.poseTime,i===0?-1:1,coffee?.sip??null,brewing));
+        h.upper.setMatrix(a.upper);h.fore.setMatrix(a.fore);h.paw.setMatrix(a.paw);
+        if(i===1)gripOverride=a.grip;
+      }
+    }
+  }
   // The outer curve of the handle is locked to the animated paw's real centre.
   if(coffee){
-    const m=coffeeGripMatrix(world.subarray(64,80),d.rig,p.heading,scale,coffee);
+    const m=coffeeGripMatrix(world.subarray(64,80),d.rig,p.heading,scale,coffee,gripOverride);
     if(!d.cafeCup)d.cafeCup=stage.spawnMesh(cupMesh(),m);
     d.cafeCup.setMatrix(m);d.cafeCup.setVisible(true);
   }else if(d.cafeCup){d.cafeCup.release();d.cafeCup=null;}
@@ -513,6 +533,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.finery?.setVisible(true);
     d.shown = true;
   }
+  if(d.jointArms){d.handles[3]!.setVisible(!jointed);d.handles[4]!.setVisible(!jointed);}
   if (same) return;
   d.last.set(world);
   for (let i = 0; i < 5; i++) d.handles[i]!.setMatrix(world.subarray(i * 16, i * 16 + 16));
@@ -637,6 +658,7 @@ export default defineSystem<State>({
           d?.finery?.release();
           d?.cafeCup?.release();
           if(d?.face)for(const h of Object.values(d.face))h.release();
+          for(const arm of d?.jointArms??[])for(const h of Object.values(arm))h.release();
           drawn.delete(p);
         },
       },
@@ -781,6 +803,7 @@ export default defineSystem<State>({
       d.finery?.release();
       d.cafeCup?.release();
       if(d.face)for(const h of Object.values(d.face))h.release();
+      for(const arm of d.jointArms??[])for(const h of Object.values(arm))h.release();
     }
     state.drawn.clear();
   },
