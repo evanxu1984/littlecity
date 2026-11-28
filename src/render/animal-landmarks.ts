@@ -88,12 +88,56 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData):Mes
    b.setColor('#089092').setInk('rustle umbrella');
    b.translate(sx+.32,y0+.90,sz-.15);b.lathe([[.31,0],[.21,.09],[0,.14]],{segments:12,capBottom:true});b.translate(-sx-.32,-y0-.90,-sz+.15);
  }else if(style===8){
-   // Mountain silhouette in three roof sculptures and deep green storefront canopy.
-   for(const [dx,h,c] of [[-.40,.42,'#5c8a6c'],[0,.76,'#315c48'],[.42,.48,'#7e9e74']] as const){
-     b.setColor(c).setInk(c);b.translate(cx+dx,roof-.06,cz);b.lathe([[.29,0],[0,h]],{segments:4,smooth:false,capBottom:true});b.translate(-cx-dx,-roof+.06,-cz);
-   }
+   // Flowing wave emblem: a continuous ribbon, rather than mountain peaks.
+   const ribbon=(color:string,offset:number)=>{
+     const p=(i:number,edge:number,depth:number):[number,number,number]=>{const t=i/24,x=cx-0.69+t*1.38;return [x,roof+.27+offset+.17*Math.sin(t*Math.PI*2-.65)+edge,z1+.045+depth];};
+     b.setColor(color).setInk(color);
+     for(let i=0;i<24;i++){b.quad(p(i,-.065,.04),p(i+1,-.065,.04),p(i+1,.065,.04),p(i,.065,.04));b.quad(p(i,.065,-.04),p(i+1,.065,-.04),p(i+1,-.065,-.04),p(i,-.065,-.04));b.quad(p(i,.065,.04),p(i+1,.065,.04),p(i+1,.065,-.04),p(i,.065,-.04));b.quad(p(i,-.065,-.04),p(i+1,-.065,-.04),p(i+1,-.065,.04),p(i,-.065,.04));}
+   };
+   for(const dx of [-.58,.58])box('#315d4c',cx+dx,roof-.05,z1+.045,.06,.22,.09);
+   ribbon('#34765f',0);ribbon('#8bb5a0',.17);
    box('#315d4c',cx,y0+.58,z1+.13,x1-x0-.12,.13,.32);
    sign('WHIZWAVE','#315d4c',y0+.73);
+   // Low outdoor display and work counter, adjacent to Kiki's navigation node.
+   const wx=x0+.50,wz=z1+.09;
+   box('#947e60',wx,y0+.02,wz,.68,.30,.22);
+   box('#e3ceb0',wx,y0+.32,wz,.77,.048,.29);
+   for(const [dx,c] of [[-.23,'#718b70'],[0,'#c5a775'],[.23,'#85a7ab']] as const){
+     box(c,wx+dx,y0+.368,wz,.14,.12,.13);
+     box('#e9e0ce',wx+dx,y0+.485,wz,.055,.035,.045);
+     box('#ded1b9',wx+dx,y0+.407,wz+.073,.105,.045,.016);
+   }
+   // Outdoor clothing rack: softly colored jackets, rolled sleeping mats and gear crates.
+   const rx=x1-.47,rz=z1+.13;
+   for(const dx of [-.30,.30])box('#766b55',rx+dx,y0+.012,rz,.045,.52,.08);
+   box('#766b55',rx,y0+.51,rz,.64,.035,.055);
+   for(const [dx,c] of [[-.21,'#b9c9b2'],[0,'#e0c4a0'],[.21,'#9bb7c3']] as const){
+     box(c,rx+dx,y0+.25,rz,.15,.24,.07);
+     for(const side of [-1,1])box(c,rx+dx+side*.085,y0+.28,rz,.045,.17,.065);
+     box('#ece2ca',rx+dx,y0+.465,rz,.07,.045,.073);
+   }
+   for(let i=0;i<3;i++)round(['#d7c4a0','#91a99a','#9db7ba'][i]!,rx-.20+i*.20,y0+.015,rz,.065,.17);
+   // Camp art belongs only to the authored Animal Town storefront, not other houses using style 8.
+   if(x0===26&&z0===25&&x1===28){
+     const tent=(x:number,z:number,c:string,side:string)=>{
+       const y=y0+.035,w=.39,d=.34,h=.43;
+       box('#d5c8ae',x,y0+.005,z,.86,.025,.76);
+       b.setColor(c).setInk('camp tent');
+       b.quad([x-w,y,z-d],[x-w,y,z+d],[x,y+h,z+d],[x,y+h,z-d]);
+       b.setColor(side).quad([x,y+h,z-d],[x,y+h,z+d],[x+w,y,z+d],[x+w,y,z-d]);
+       b.setColor('#d9d2b9').tri([x-w,y,z-d],[x,y+h,z-d],[x+w,y,z-d]);
+       b.setColor('#e6ddc4').tri([x+w,y,z+d],[x,y+h,z+d],[x-w,y,z+d]);
+       // Dark inset entrance and a narrow contrasting seam.
+       b.setColor('#52675b').tri([x-.16,y+.012,z-d-.005],[x,y+.29,z-d-.005],[x+.16,y+.012,z-d-.005]);
+       box('#f0dfb9',x,y+.013,z-d-.011,.018,.25,.013);
+     };
+     tent(28.5,29.5,'#9fb59b','#718c76');tent(29.5,29.5,'#dac5a2','#b99e78');
+     box('#dbba8d',29,y0+.01,28.65,.65,.025,.45);
+     for(const dx of [-.22,.22])box('#8e785a',29+dx,y0+.035,28.65,.065,.18,.10);
+     box('#c6a47a',29,y0+.22,28.65,.57,.04,.34);
+     for(const dx of [-.32,.32]){box('#aa916c',29+dx,y0+.015,28.65,.14,.115,.30);box('#dfc49a',29+dx,y0+.13,28.65,.20,.035,.38);}
+     round('#7b9485',29,y0+.26,28.65,.042,.084);round('#f4e8ce',29,y0+.344,28.65,.05,.014);
+   }
  }else if(style===9){
    // Rooftop blue solar array with grid, cylindrical antenna and white portal.
    box('#e6f2f4',cx,roof-.03,cz,1.35,.16,.66);
