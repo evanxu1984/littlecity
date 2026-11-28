@@ -34,6 +34,7 @@ import { createLife } from '@/life/runtime';
 import { crowdOf } from '@/life/doors/table';
 import { CORE_CAST, coreProfileOf, type CoreProfile } from '@/parts/people/person';
 import { CORE_ROUTINES } from '@/life/people/animal-routines';
+import { TOYS,type Toy } from '@/life/people/studio';
 import { mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { applyCalendar } from '@/life/season';
@@ -366,7 +367,7 @@ function updateCastPanel():void{
  const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile);
  let status='等待居民生成';
  if(p){
-   status=p.outdoorStage?'Whizwave · '+(crowdOf(view.stage)?.outdoor?.phase??'户外活动'):p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
+   status=p.studioStage?'Studio · '+(crowdOf(view.stage)?.studio?.phase??'制作中'):p.outdoorStage?'Whizwave · '+(crowdOf(view.stage)?.outdoor?.phase??'户外活动'):p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
    if(followingCast&&p.visible&&!p.inCloud)view.setCamera({target:[p.x,p.y/.8+.35,p.z]});
  }
  const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status;
@@ -423,7 +424,7 @@ const rustleFeedback=document.createElement('div');rustleFeedback.setAttribute('
 for(const el of [rustleGuest,rustleDrink,rustleInvite])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #d4c1a9',borderRadius:'6px',padding:'4px',color:'#5d4634',background:'#fffaf0',font:'12px system-ui'});
 rustleInvite.addEventListener('click',()=>{const drink=rustleDrink.value as import('@/life/people/rustle').Drink;const ok=crowdOf(view.stage)?.requestCoffee?.(rustleGuest.value,drink);rustleFeedback.textContent=ok?'已安排，居民将在当前活动结束后前来。':'暂时无法安排：咖啡馆休息、居民已有订单或道路不通。';});
 rustleBody.append(rustleStatus,rustleProgress,rustleGuest,rustleDrink,rustleInvite,rustleFeedback);
-rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;labBody.hidden=true;outdoorBody.hidden=true;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[21.4,1.5,22.8],zoom:8.5,pitch:35});});
+rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;labBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[21.4,1.5,22.8],zoom:8.5,pitch:35});});
 rustlePanel.append(rustleTitle,rustleBody);landmarkLayer.append(rustlePanel);
 let rustleText='';
 function updateRustle():void{
@@ -444,7 +445,7 @@ const labResearch=document.createElement('button'),labDispatch=document.createEl
 labResearch.textContent='安排新研发';labDispatch.textContent='派机器人去 Rustle';labTrack.textContent='查看机器人位置';
 for(const el of [labResearch,labDispatch,labTrack]){el.type='button';Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #a9c4ce',borderRadius:'6px',padding:'5px',color:'#385469',background:'#f0f8fa',font:'12px system-ui'});}
 const labFeedback=document.createElement('div');labFeedback.setAttribute('aria-live','polite');
-labTitle.addEventListener('click',()=>{labBody.hidden=!labBody.hidden;rustleBody.hidden=true;outdoorBody.hidden=true;followingCast=false;if(!labBody.hidden)view.setCamera({target:[20,1.5,19.2],zoom:8.5,pitch:35});});
+labTitle.addEventListener('click',()=>{labBody.hidden=!labBody.hidden;rustleBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!labBody.hidden)view.setCamera({target:[20,1.5,19.2],zoom:8.5,pitch:35});});
 labResearch.addEventListener('click',()=>{labFeedback.textContent=crowdOf(view.stage)?.requestResearch?.()?'研发已安排，等待 Nini 到岗。':'暂时无法开始，请等待当前任务结束、机器人归位。';});
 labDispatch.addEventListener('click',()=>{labFeedback.textContent=crowdOf(view.stage)?.dispatchRobot?.()?'已规划去程与返程，开始巡检。':'尚未就绪、任务进行中或没有可通行路线。';});
 labTrack.addEventListener('click',()=>{const r=crowdOf(view.stage)?.lab?.robot;if(r?.visible){followingCast=false;view.setCamera({target:[r.x,r.y/.8+.2,r.z],zoom:9,pitch:35});}});
@@ -471,17 +472,32 @@ outdoorInvite.textContent='邀请一起露营';outdoorCancel.textContent='取消
 for(const el of [outdoorGuest,outdoorInvite,outdoorCancel,outdoorCamp])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #b5c6ad',borderRadius:'6px',padding:'5px',color:'#3d5e4b',background:'#f3f7e9',font:'12px system-ui'});
 for(const el of [outdoorInvite,outdoorCancel,outdoorCamp])el.type='button';
 const outdoorFeedback=document.createElement('div');outdoorFeedback.setAttribute('aria-live','polite');
-outdoorTitle.addEventListener('click',()=>{outdoorBody.hidden=!outdoorBody.hidden;rustleBody.hidden=true;labBody.hidden=true;followingCast=false;if(!outdoorBody.hidden)view.setCamera({target:[27,1.5,26],zoom:8.5,pitch:35});});
+outdoorTitle.addEventListener('click',()=>{outdoorBody.hidden=!outdoorBody.hidden;rustleBody.hidden=true;labBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!outdoorBody.hidden)view.setCamera({target:[27,1.5,26],zoom:8.5,pitch:35});});
 outdoorInvite.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as import('@/life/people/whizwave').Guest);outdoorFeedback.textContent=ok?'已安排，等待两位居民到营地集合。':'暂时无法安排：居民忙碌、天色已晚或道路不通。';});
 outdoorCancel.addEventListener('click',()=>{outdoorFeedback.textContent=crowdOf(view.stage)?.cancelOuting?.()?'活动已取消。':'当前没有活动。';});
 outdoorCamp.addEventListener('click',()=>{followingCast=false;view.setCamera({target:[29,1.35,28.4],zoom:8.5,pitch:35});});
 outdoorBody.append(outdoorStatus,outdoorProgress,outdoorGuest,outdoorInvite,outdoorCancel,outdoorCamp,outdoorFeedback);outdoorPanel.append(outdoorTitle,outdoorBody);
+const studioPanel=document.createElement('section');
+Object.assign(studioPanel.style,{padding:'8px 10px',background:'#f5eff8ee',color:'#654c72',borderRadius:'11px',boxShadow:'0 2px 8px #0002',font:'12px/1.45 system-ui',pointerEvents:'auto'});
+const studioTitle=document.createElement('button');studioTitle.type='button';studioTitle.textContent='🧸 Studio';
+Object.assign(studioTitle.style,{border:'0',background:'transparent',padding:0,color:'#825c91',font:'600 12px system-ui',cursor:'pointer'});
+const studioBody=document.createElement('div');studioBody.hidden=true;
+const studioStatus=document.createElement('div');studioStatus.style.whiteSpace='pre-line';
+const studioProgress=document.createElement('progress');studioProgress.max=1;studioProgress.value=0;studioProgress.style.width='100%';studioProgress.style.accentColor='#a48cb4';
+const studioSelect=document.createElement('select');studioSelect.setAttribute('aria-label','选择潮玩款式');
+for(const [id,t] of Object.entries(TOYS)){const o=document.createElement('option');o.value=id;o.textContent=t.name;studioSelect.append(o);}
+const studioOrder=document.createElement('button');studioOrder.type='button';studioOrder.textContent='委托制作';
+for(const el of [studioSelect,studioOrder])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #c9b7d2',borderRadius:'6px',padding:'5px',color:'#654c72',background:'#f5eff8',font:'12px system-ui'});
+const studioFeedback=document.createElement('div');studioFeedback.setAttribute('aria-live','polite');
+studioTitle.addEventListener('click',()=>{studioBody.hidden=!studioBody.hidden;rustleBody.hidden=true;labBody.hidden=true;outdoorBody.hidden=true;followingCast=false;if(!studioBody.hidden)view.setCamera({target:[24,1.5,20.1],zoom:8.5,pitch:35});});
+studioOrder.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.commissionToy?.(studioSelect.value as Toy);studioFeedback.textContent=ok?'已加入委托队列，等待 Pip 制作。':'暂时无法接单：休息中或队列已满。';});
+studioBody.append(studioStatus,studioProgress,studioSelect,studioOrder,studioFeedback);studioPanel.append(studioTitle,studioBody);
 const venueStack=document.createElement('div');Object.assign(venueStack.style,{position:'absolute',right:'12px',top:'max(125px, 19vh)',maxHeight:'min(61vh, 460px)',width:'165px',maxWidth:'40vw',display:'flex',flexDirection:'column',gap:'6px',overflowY:'auto',pointerEvents:'auto'});
-for(const panel of [rustlePanel,labPanel,outdoorPanel]){Object.assign(panel.style,{position:'relative',top:'auto',right:'auto',maxWidth:'none',flexShrink:'0'});venueStack.append(panel);}
+for(const panel of [rustlePanel,labPanel,outdoorPanel,studioPanel]){Object.assign(panel.style,{position:'relative',top:'auto',right:'auto',maxWidth:'none',flexShrink:'0'});venueStack.append(panel);}
 landmarkLayer.append(venueStack);
 function openVenue(name:string):void{
- if(!['Rustle','AI Creative Lab','WHIZWAVE'].includes(name))return;
- rustleBody.hidden=name!=='Rustle';labBody.hidden=name!=='AI Creative Lab';outdoorBody.hidden=name!=='WHIZWAVE';followingCast=false;
+ if(!['Rustle','AI Creative Lab','WHIZWAVE','Studio'].includes(name))return;
+ rustleBody.hidden=name!=='Rustle';labBody.hidden=name!=='AI Creative Lab';outdoorBody.hidden=name!=='WHIZWAVE';studioBody.hidden=name!=='Studio';followingCast=false;
 }
 let outdoorText='';
 function updateOutdoor():void{
@@ -490,7 +506,15 @@ function updateOutdoor():void{
  if(text!==outdoorText){outdoorText=text;outdoorStatus.textContent=text;}
  outdoorProgress.value=Math.min(1,Math.max(0,o.progress));outdoorInvite.disabled=!o.open||!!o.guest;outdoorCancel.disabled=!o.guest;outdoorGuest.disabled=!!o.guest;
 }
+let studioText='';
+function updateStudio():void{
+ const s=crowdOf(view.stage)?.studio;if(!s)return;
+ const t=s.phase+(s.order?'\n'+TOYS[s.order].name:'')+'\n等候委托 '+s.queued+'/3 · 完成 '+s.completed+'\n'+Object.entries(s.counts).map(([id,n])=>TOYS[id as Toy].name+' × '+n).join('\n');
+ if(t!==studioText){studioText=t;studioStatus.textContent=t;}
+ studioProgress.value=s.progress;studioProgress.hidden=!s.order;studioOrder.disabled=!s.open||s.queued>=3;
+}
 function render(): void {
+  updateStudio();
   updateOutdoor();
   updateLab();
   updateRustle();
