@@ -257,7 +257,10 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig): void {
     const ex = side*(rabbit ? 0.48 : 0.76);
     const ey = rabbit ? 1.48 : pointed ? 0.92 : 0.74;
     const eh = rabbit ? 0.85 : pointed ? 0.53 : species === 'capybara' ? 0.23 : 0.37;
-    ball(ex,ey,0, rabbit ? 0.25 : 0.34,eh,0.24,fur);
+    if (pointed) {
+      b.setColor(fur);
+      b.at(translation(ex*r,y+(ey-eh*0.55)*r,0), () => smoothLathe(b, [[0,0],[r*0.35,0],[r*0.24,r*eh],[0,r*eh*1.9]], { segments: 6, crease: 1.2 }));
+    } else ball(ex,ey,0, rabbit ? 0.25 : 0.34,eh,0.24,fur);
     ball(ex,ey,0.18,rabbit ? 0.13 : 0.18,eh*0.68,0.09,'#d6a69a');
     ball(side*0.43,0.10,0.89,0.105,0.13,0.075,'#302a29');
     ball(side*0.46,0.15,0.95,0.028,0.035,0.025,'#fff8ed');
@@ -265,6 +268,12 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig): void {
   const capy = species === 'capybara';
   ball(0,-0.34,0.81,capy ? 0.64 : 0.48,capy ? 0.36 : 0.31,capy ? 0.52 : 0.32,cream);
   ball(0,-0.23,capy ? 1.28 : 1.11,0.15,0.095,0.09,'#49352e');
+  if (look.hat !== 'none') {
+    const crown = species === 'rabbit' ? 0.93 : 1.04;
+    ball(0,crown,-0.12,0.48,0.24,0.43,look.hatColor);
+    if (look.hat === 'cap') ball(0,crown-0.12,0.32,0.42,0.055,0.38,look.hatColor);
+    if (look.hat === 'bobble') ball(0,crown+0.28,-0.12,0.13,0.13,0.13,'#f7e9d7');
+  }
   b.setInk('body');
   if (species === 'fox' || species === 'cat') {
     ball(0,-2.0,-0.92,species === 'fox' ? 0.36 : 0.16,0.56,species === 'fox' ? 0.68 : 0.43,fur);
