@@ -286,6 +286,7 @@ export function createInterface(host: InterfaceHost): Interface {
   const root = el('div', { class: 'lc-ui', attrs: { 'data-ui': 'root' } });
   const isAnimalTown=new URLSearchParams(location.search).get('scenario')==='animal-town-v4';
   let buildUnlocked=!isAnimalTown;
+  let townTools=false;
   const tray = createTray({idle:isAnimalTown});
   const modeButton=document.createElement('button');
   modeButton.type='button';
@@ -295,6 +296,7 @@ export function createInterface(host: InterfaceHost): Interface {
     modeButton.setAttribute('aria-pressed',String(buildUnlocked));
     modeButton.style.bottom=buildUnlocked?'max(150px, 20vh)':'max(16px, env(safe-area-inset-bottom))';
     tray.el.style.display=buildUnlocked?'':'none';
+    if(isAnimalTown){root.classList.toggle('lc-town-quiet',!townTools&&!buildUnlocked);modeButton.style.display=townTools||buildUnlocked?'':'none';}
   };
   const markers = createMarkers(view);
   const feedback = createFeedback(root);
@@ -1415,6 +1417,13 @@ export function createInterface(host: InterfaceHost): Interface {
   });
   showStepper();
   if(isAnimalTown){
+    const quietStyle=document.createElement('style');quietStyle.textContent='.lc-ui.lc-town-quiet > .lc-corner,.lc-ui.lc-town-quiet > .lc-keys,.lc-ui.lc-town-quiet > .lc-coffee{display:none!important}.lc-ui[data-town-observer] > .lc-coffee{display:none!important}';
+    root.append(quietStyle);root.dataset.townObserver='1';
+    root.addEventListener('animal-town:tools',()=>{
+      townTools=!townTools;
+      if(!townTools){closeAll();openSky(false);}
+      updateBuildMode();
+    });
     updateBuildMode();
     root.append(modeButton);
     modeButton.addEventListener('click',()=>{
