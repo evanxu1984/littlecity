@@ -366,7 +366,7 @@ function updateCastPanel():void{
  const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile);
  let status='等待居民生成';
  if(p){
-   status=p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
+   status=p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
    if(followingCast&&p.visible&&!p.inCloud)view.setCamera({target:[p.x,p.y/.8+.35,p.z]});
  }
  const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status;
@@ -433,7 +433,33 @@ function updateRustle():void{
  if(text!==rustleText){rustleText=text;rustleStatus.textContent=text;}
  rustleProgress.hidden=!cafe.drink;rustleProgress.value=cafe.progress;rustleInvite.disabled=!cafe.open;
 }
+const labPanel=document.createElement('section');
+Object.assign(labPanel.style,{position:'absolute',right:'12px',top:'max(165px, 25vh)',padding:'8px 10px',background:'#f0f8faee',color:'#385469',borderRadius:'11px',boxShadow:'0 2px 8px #0002',font:'12px/1.45 system-ui',pointerEvents:'auto',maxWidth:'170px'});
+const labTitle=document.createElement('button');labTitle.type='button';labTitle.textContent='🤖 AI Creative Lab';
+Object.assign(labTitle.style,{border:'0',background:'transparent',padding:0,color:'#375f85',font:'600 12px system-ui',cursor:'pointer'});
+const labBody=document.createElement('div');labBody.hidden=true;
+const labStatus=document.createElement('div');labStatus.style.whiteSpace='pre-line';
+const labProgress=document.createElement('progress');labProgress.max=1;labProgress.value=0;labProgress.style.width='100%';labProgress.style.accentColor='#6e9db5';
+const labResearch=document.createElement('button'),labDispatch=document.createElement('button'),labTrack=document.createElement('button');
+labResearch.textContent='安排新研发';labDispatch.textContent='派机器人去 Rustle';labTrack.textContent='查看机器人位置';
+for(const el of [labResearch,labDispatch,labTrack]){el.type='button';Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #a9c4ce',borderRadius:'6px',padding:'5px',color:'#385469',background:'#f0f8fa',font:'12px system-ui'});}
+const labFeedback=document.createElement('div');labFeedback.setAttribute('aria-live','polite');
+labTitle.addEventListener('click',()=>{labBody.hidden=!labBody.hidden;rustleBody.hidden=true;followingCast=false;if(!labBody.hidden)view.setCamera({target:[20,1.5,19.2],zoom:8.5,pitch:35});});
+labResearch.addEventListener('click',()=>{labFeedback.textContent=crowdOf(view.stage)?.requestResearch?.()?'研发已安排，等待 Nini 到岗。':'暂时无法开始，请等待当前任务结束、机器人归位。';});
+labDispatch.addEventListener('click',()=>{labFeedback.textContent=crowdOf(view.stage)?.dispatchRobot?.()?'已规划去程与返程，开始巡检。':'尚未就绪、任务进行中或没有可通行路线。';});
+labTrack.addEventListener('click',()=>{const r=crowdOf(view.stage)?.lab?.robot;if(r?.visible){followingCast=false;view.setCamera({target:[r.x,r.y/.8+.2,r.z],zoom:9,pitch:35});}});
+labBody.append(labStatus,labProgress,labResearch,labDispatch,labTrack,labFeedback);labPanel.append(labTitle,labBody);landmarkLayer.append(labPanel);
+let labText='';
+function updateLab():void{
+ const lab=crowdOf(view.stage)?.lab;if(!lab)return;
+ labPanel.style.top=rustleBody.hidden?'max(165px, 25vh)':'max(380px, 52vh)';
+ if(!rustleBody.hidden&&!labBody.hidden)labBody.hidden=true;
+ const text=lab.phase+'\n研发完成 '+lab.projects+' 次\n机器人：'+lab.robot.status+'\n巡检 '+lab.trips+' 次';
+ if(text!==labText){labText=text;labStatus.textContent=text;}
+ labProgress.value=lab.progress;labResearch.disabled=!lab.open||lab.queued;labDispatch.disabled=!lab.open||!lab.ready||lab.queued||lab.robot.moving;labTrack.disabled=!lab.robot.visible;
+}
 function render(): void {
+  updateLab();
   updateRustle();
   updateCastPanel();
   view.render(signals);
@@ -455,7 +481,7 @@ ui = createInterface({
     if(best){selectCast(best,false);return;}
     if(pick?.hit==='block'){
       const site=landmarkSites.find(s=>Math.abs(s.x-pick.point[0])<=1.1&&Math.abs(s.z-pick.point[2])<=1.1);
-      if(site){followingCast=false;view.setCamera({target:[site.x,1.5,site.z],zoom:Math.max(7,view.getCamera().zoom),pitch:29});if(site.name==='Rustle')rustleBody.hidden=false;}
+      if(site){followingCast=false;view.setCamera({target:[site.x,1.5,site.z],zoom:Math.max(7,view.getCamera().zoom),pitch:29});if(site.name==='Rustle'){rustleBody.hidden=false;labBody.hidden=true;}else if(site.name==='AI Creative Lab'){labBody.hidden=false;rustleBody.hidden=true;}}
     }
   },
   language: {
