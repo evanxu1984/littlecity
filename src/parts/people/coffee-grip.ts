@@ -34,9 +34,9 @@ export function coffeeGesture(pose:Pose,look:Look,seconds:number,drinking:boolea
  * A local yaw rotates the mug handle toward the paw; pitch is applied in the character's
  * frame, so the rim moves toward the mouth rather than sideways as the character turns.
  */
-export function coffeeGripMatrix(arm:ArrayLike<number>,rig:Rig,heading:number,scale:number,g:CoffeeGesture):Float32Array {
+export function coffeeGripMatrix(arm:ArrayLike<number>,rig:Rig,heading:number,scale:number,g:CoffeeGesture,gripOverride?:V3):Float32Array {
  const reach=rig.arm-.03*.45;
- const paw:V3=[arm[12]!-arm[4]!*reach,arm[13]!-arm[5]!*reach,arm[14]!-arm[6]!*reach];
+ const paw:V3=gripOverride??[arm[12]!-arm[4]!*reach,arm[13]!-arm[5]!*reach,arm[14]!-arm[6]!*reach];
  const c=Math.cos(heading),s=Math.sin(heading),cy=Math.cos(g.yaw),sy=Math.sin(g.yaw),ct=Math.cos(g.tilt),st=Math.sin(g.tilt);
  const k=scale*1.10;
  const rotate=(x:number,y:number,z:number):V3=>{
