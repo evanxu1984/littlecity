@@ -197,6 +197,7 @@ interface Drawn {
   cafeCupDrink?: Drink;
   brewProp?: {kind:string;handle:InstanceHandle}|null;
   brewFx?: InstanceHandle|null;
+  brewFxKind?: string;
   face?: {head:InstanceHandle;eyes:InstanceHandle;smile:InstanceHandle}|null;
   jointArms?: {upper:InstanceHandle;fore:InstanceHandle;paw:InstanceHandle}[]|null;
   look: Look;
@@ -556,7 +557,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   }
   // The outer curve of the handle is locked to the animated paw's real centre.
   if(coffee||brew==='handoff'){
-    const drink=p.cafeDrink??'americano';
+    const drink=(brew==='handoff'?p.brewDrink:p.cafeDrink)??'americano';
     const gesture=coffee??{sip:0,yaw:-1.4,tilt:0};
     const m=coffeeGripMatrix(world.subarray(64,80),d.rig,p.heading,scale,gesture,gripOverride);
     if(d.cafeCup&&d.cafeCupDrink!==drink){d.cafeCup.release();d.cafeCup=null;}
@@ -573,12 +574,13 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   }else d.brewProp?.handle.setVisible(false);
   // Effects anchored to the espresso group's drip tray and wand, only while that recipe step runs.
   const effect=brew==='extract'?'stream':brew==='steam'?'steam':null;
-  if(d.brewFx){d.brewFx.release();d.brewFx=null;}
+  if(d.brewFx&&(d.brewFxKind!==effect||!effect)){d.brewFx.release();d.brewFx=null;}
   if(effect&&Math.abs(p.x-20.5)<.4&&Math.abs(p.z-22.5)<.4){
     const t=p.brewProgress??0,steam=effect==='steam';
     const m=[1,0,0,0,0,steam?1+t*.8:1,0,0,0,0,1,0,steam?20.82:20.81,p.y+(steam?.59+t*.10:.553),steam?22.546:22.29,1];
-    d.brewFx=stage.spawnMesh(brewMesh(effect),m);
-  }
+    if(!d.brewFx){d.brewFx=stage.spawnMesh(brewMesh(effect),m);d.brewFxKind=effect;}
+    d.brewFx.setMatrix(m);d.brewFx.setVisible(true);
+  }else d.brewFx?.setVisible(false);
   if(d.face){
     const motion=faceMotion(d.look,seconds,walking,holdingCoffee,p.bubble,rand(0,p.id,'face-phase')*7);
     if(tumble){motion.yaw=0;motion.pitch=0;}
