@@ -24,6 +24,7 @@ import { deferLamp, lightLamp } from '../dusk/lamps.system';
 import { easeIn } from '../motion/ease';
 import { setOccupied } from '../dusk/occupancy';
 import { type Crowd, type Person } from './crowd';
+import { MENU, type Drink, type BrewStage } from './rustle';
 import { createLivingTown, type LivingTown } from '../town';
 import { seasonOf, weatherOf } from '../season';
 import { restingMesh } from '@/parts/people/loads';
@@ -193,6 +194,9 @@ function drawArt(a: ScuffleArt, s: Scuffle, seconds: number): void {
 
 interface Drawn {
   cafeCup?: InstanceHandle | null;
+  cafeCupDrink?: Drink;
+  brewProp?: {kind:string;handle:InstanceHandle}|null;
+  brewFx?: InstanceHandle|null;
   face?: {head:InstanceHandle;eyes:InstanceHandle;smile:InstanceHandle}|null;
   jointArms?: {upper:InstanceHandle;fore:InstanceHandle;paw:InstanceHandle}[]|null;
   look: Look;
@@ -352,14 +356,14 @@ function tumbled(t: NonNullable<Person['tumble']>, scale: number, x: number, y: 
   }
 }
 
-let rustleCup:MeshData|undefined;
-function cupMesh():MeshData{
- if(rustleCup)return rustleCup;
+const rustleCups=new Map<Drink,MeshData>();
+function cupMesh(drink:Drink='americano'):MeshData{
+ const cached=rustleCups.get(drink);if(cached)return cached;
  const b=new MeshBuilder();
  // Closed solid ceramic base, outer wall, rounded rim and inner wall, with actual liquid surface.
  b.setColor('#fff5e6').setInk('cup').lathe([[0,0],[.027,0],[.033,.009],[.035,.057],[.034,.064],[.028,.064],[.027,.057],[.025,.015],[0,.015]],{segments:24});
- b.setColor('#70442d').setInk('coffee').lathe([[.027,.053],[0,.053]],{segments:24});
- b.setColor('#bc895e').setInk('coffee crema').lathe([[.015,.0535],[0,.0535]],{segments:20});
+ b.setColor(MENU[drink].milk?'#cba482':'#70442d').setInk('coffee').lathe([[.027,.053],[0,.053]],{segments:24});
+ b.setColor(drink==='cappuccino'?'#faf0d9':drink==='latte'?'#f1dfbd':'#bc895e').setInk('coffee crema').lathe([[MENU[drink].milk?.022:.015,.0535],[0,.0535]],{segments:20});
  // A full curved handle, facing the palm: torus swept in the X/Y plane.
  b.setColor('#fff5e6').setInk('handle');
  const handle=(u:number,v:number):[number,number,number]=>[-.042-(.021+.005*Math.cos(v))*Math.cos(u),.033+(.021+.005*Math.cos(v))*Math.sin(u),.005*Math.sin(v)];
@@ -367,8 +371,43 @@ function cupMesh():MeshData{
    const u=i*Math.PI/12,u1=(i+1)*Math.PI/12,v=j*Math.PI/4,v1=(j+1)*Math.PI/4;
    b.quad(handle(u,v),handle(u,v1),handle(u1,v1),handle(u1,v));
  }
- return rustleCup=b.build();
+ const mesh=b.build();rustleCups.set(drink,mesh);return mesh;
 }
+const brewMeshes=new Map<string,MeshData>();
+function brewMesh(kind:string):MeshData{
+ const cached=brewMeshes.get(kind);if(cached)return cached;
+ const b=new MeshBuilder();
+ if(kind==='pitcher'){
+   b.setColor('#b7c8ca').setInk('pitcher').lathe([[0,0],[.028,0],[.035,.012],[.028,.073],[.023,.074],[.022,.018],[0,.018]],{segments:20});
+   b.setColor('#fff1dc').lathe([[.022,.051],[0,.051]],{segments:18});
+   b.setColor('#899d9d').box([-.049,.034,-.008],[-.027,.043,.008]);
+ }else if(kind==='tamper'){
+   b.setColor('#9caeb0').lathe([[0,0],[.028,0],[.028,.010],[.012,.014],[.012,.038],[0,.047]],{segments:16});
+   b.setColor('#8a6043').lathe([[0,.020],[.018,.024],[.019,.042],[0,.052]],{segments:16});
+ }else if(kind==='cloth'){
+   b.setColor('#c8e1d8').box([-.035,0,-.027],[.035,.012,.027]);
+ }else if(kind==='steam'){
+   b.setColor('#f6f2de').lathe([[0,0],[.010,.004],[.020,.022],[.018,.044],[0,.065]],{segments:12});
+ }else{
+   b.setColor('#815037').lathe([[.003,0],[.003,.08]],{segments:8});
+ }
+ const m=b.build();brewMeshes.set(kind,m);return m;
+}
+function brewPose(pose:ReturnType<typeof poseOf>,stage:BrewStage,t:number):void{
+ const wave=Math.sin(t*Math.PI*4);
+ pose.lean=.10;pose.twist=0;pose.outR=.13;pose.outL=.13;
+ switch(stage){
+   case 'grind':pose.armR=1.32+.12*wave;pose.armL=.75;pose.twist=-.23;break;
+   case 'tamp':pose.armR=1.14+.19*wave;pose.armL=1.05;pose.lean=.19;break;
+   case 'extract':pose.armR=1.39-.22*t;pose.armL=.32;break;
+   case 'water':pose.armR=1.32+.09*wave;pose.armL=1.10;break;
+   case 'steam':pose.armR=1.06+.10*wave;pose.armL=1.27;pose.twist=.18;break;
+   case 'pour':pose.armR=1.28+.07*wave;pose.armL=1.15;break;
+   case 'handoff':pose.armR=1.45;pose.armL=.35;pose.lean=.14;break;
+   case 'clean':pose.armR=1.13+.18*wave;pose.outR=.25+.12*wave;pose.armL=.32;pose.lean=.20;break;
+ }
+}
+
 function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): void {
   // At the water or the map's edge people climb up into view or step down out of it; elsewhere they fade.
   const edge = p.edgeX !== 0 || p.edgeZ !== 0;
@@ -384,6 +423,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.askew = null;
     d.finery?.setVisible(false);
     d.cafeCup?.setVisible(false);
+    d.brewProp?.handle.setVisible(false);d.brewFx?.setVisible(false);
     if(d.face)for(const h of Object.values(d.face))h.setVisible(false);
     for(const arm of d.jointArms??[])for(const h of Object.values(arm))h.setVisible(false);
     return;
@@ -424,6 +464,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   const pose = tumble?.pose ? { ...tumble.pose } : poseOf(name, walking ? p.stride : p.poseTime, p.rank);
   const drinking=p.cafePhase==='drinking'&&!tumble;
   const holdingCoffee=!tumble&&(drinking||p.cafePhase==='ready');
+  const brew=!tumble&&d.look.core==='Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?p.brewStage:undefined;
   // Coffee takes precedence over incidental poses, umbrella and other handheld props.
   // L26: a strong gust, and a hand goes to the hat.
   if (gust && d.look.hat !== 'none' && (walking || name === 'stand')) {
@@ -432,15 +473,15 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   }
   // Hands on what they hold (hands.ts): the thing is placed, then the arms are posed onto it.
   // Seasons: in the rain, an umbrella for anyone walking or standing about with their hands free.
-  const tool = tumble || holdingCoffee ? null :
+  const tool = tumble || holdingCoffee || brew ? null :
     toolOf(p, name) ??
     (sky.rain > 0.25 && !p.load && rand(0, p.id, 'umbrella') < 0.75 && (walking || name === 'stand' || name === 'look' || name === 'chat')
       ? UMBRELLAS[Math.floor(rand(0, p.id, 'umbrella-colour') * UMBRELLAS.length)]!
       : null);
   // A load is in the hands whatever the pose (a cheer, a turn to look, a flinch): only the scythe leaves them, to mow.
-  const holding = !holdingCoffee && p.load !== null && name !== 'mow';
+  const holding = !holdingCoffee && !brew && p.load !== null && name !== 'mow';
   const longTool = applyHold(pose, d.rig, {
-    tool: tool ?? (walking && !tumble && !holdingCoffee && p.carrying && !p.load ? (p.work?.job === 'baker' ? 'tray' : 'sack') : null),
+    tool: tool ?? (walking && !tumble && !holdingCoffee && !brew && p.carrying && !p.load ? (p.work?.job === 'baker' ? 'tray' : 'sack') : null),
     load: holding ? p.load : null,
     hold: holding ? HOLD_OF[p.load!] : null,
     anchor: holding ? holdAnchor(p.load!) : null,
@@ -448,6 +489,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   if (holding && walking && HEAVY.has(p.load!)) pose.lean += 0.14;
   if(!tumble&&!tool&&!holding&&!longTool)coreMotion(pose,d.look,seconds,walking,name==='stand'||name==='sit',holdingCoffee);
   const coffee=holdingCoffee?coffeeGesture(pose,d.look,p.poseTime,drinking):null;
+  if(brew)brewPose(pose,brew,p.brewProgress??0);
   const sitting = name === 'sit' && p.seat >= 0;
   const scale = d.look.scale * (edge ? 1 : 0.35 + 0.65 * p.fade) * (tumble?.grow ?? 1) * (p.raider ? raiderScale() : 1);
   const away = edge ? 1 - p.fade : 0;
@@ -488,7 +530,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.shown = false; // place it now
   }
   // An errand's load: in the hands, at the body's frame (a scythe off the shoulder and in the hands while mowing).
-  const load = name === 'mow'||holdingCoffee ? null : p.load;
+  const load = name === 'mow'||holdingCoffee||brew ? null : p.load;
   if (d.load && d.load.kind !== load) {
     d.load.handle.release();
     d.load = null;
@@ -498,10 +540,10 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.shown = false;
   }
   // Use articulated sleeves only for supported free-hand motions; keep native tool and load rig intact.
-  const jointed=!!d.jointArms&&!tumble&&!tool&&!holding&&!longTool&&(!p.carrying||holdingCoffee)&&!gust;
+  const jointed=!!d.jointArms&&!tumble&&!tool&&!holding&&!longTool&&(!p.carrying||holdingCoffee||brew)&&(!gust||!!brew);
   let gripOverride:[number,number,number]|undefined;
   if(d.jointArms){
-    const brewing=d.look.core==='Milo'&&name==='tend'&&p.goal?.cafeStop==='counter';
+    const brewing=!!brew;
     for(let i=0;i<2;i++){
       const h=d.jointArms[i]!;
       for(const part of Object.values(h))part.setVisible(jointed);
@@ -513,11 +555,30 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     }
   }
   // The outer curve of the handle is locked to the animated paw's real centre.
-  if(coffee){
-    const m=coffeeGripMatrix(world.subarray(64,80),d.rig,p.heading,scale,coffee,gripOverride);
-    if(!d.cafeCup)d.cafeCup=stage.spawnMesh(cupMesh(),m);
+  if(coffee||brew==='handoff'){
+    const drink=p.cafeDrink??'americano';
+    const gesture=coffee??{sip:0,yaw:-1.4,tilt:0};
+    const m=coffeeGripMatrix(world.subarray(64,80),d.rig,p.heading,scale,gesture,gripOverride);
+    if(d.cafeCup&&d.cafeCupDrink!==drink){d.cafeCup.release();d.cafeCup=null;}
+    if(!d.cafeCup){d.cafeCup=stage.spawnMesh(cupMesh(drink),m);d.cafeCupDrink=drink;}
     d.cafeCup.setMatrix(m);d.cafeCup.setVisible(true);
   }else if(d.cafeCup){d.cafeCup.release();d.cafeCup=null;}
+  const propKind=brew==='steam'||brew==='pour'||brew==='water'?'pitcher':brew==='tamp'?'tamper':brew==='clean'?'cloth':null;
+  if(d.brewProp&&d.brewProp.kind!==propKind){d.brewProp.handle.release();d.brewProp=null;}
+  if(propKind&&gripOverride){
+    const [x,y,z]=gripOverride;const c=Math.cos(p.heading),sn=Math.sin(p.heading),tilt=brew==='pour'?.9*(p.brewProgress??0):0,ct=Math.cos(tilt),st=Math.sin(tilt);
+    const m=[c*scale,0,-sn*scale,0,sn*st*scale,ct*scale,c*st*scale,0,sn*ct*scale,-st*scale,c*ct*scale,0,x,y-.03*scale,z,1];
+    if(!d.brewProp)d.brewProp={kind:propKind,handle:stage.spawnMesh(brewMesh(propKind),m)};
+    d.brewProp.handle.setMatrix(m);d.brewProp.handle.setVisible(true);
+  }else d.brewProp?.handle.setVisible(false);
+  // Effects anchored to the espresso group's drip tray and wand, only while that recipe step runs.
+  const effect=brew==='extract'?'stream':brew==='steam'?'steam':null;
+  if(d.brewFx){d.brewFx.release();d.brewFx=null;}
+  if(effect&&Math.abs(p.x-20.5)<.4&&Math.abs(p.z-22.5)<.4){
+    const t=p.brewProgress??0,steam=effect==='steam';
+    const m=[1,0,0,0,0,steam?1+t*.8:1,0,0,0,0,1,0,steam?20.82:20.81,p.y+(steam?.59+t*.10:.553),steam?22.546:22.29,1];
+    d.brewFx=stage.spawnMesh(brewMesh(effect),m);
+  }
   if(d.face){
     const motion=faceMotion(d.look,seconds,walking,holdingCoffee,p.bubble,rand(0,p.id,'face-phase')*7);
     if(tumble){motion.yaw=0;motion.pitch=0;}
@@ -657,6 +718,7 @@ export default defineSystem<State>({
           d?.askew?.release();
           d?.finery?.release();
           d?.cafeCup?.release();
+          d?.brewProp?.handle.release();d?.brewFx?.release();
           if(d?.face)for(const h of Object.values(d.face))h.release();
           for(const arm of d?.jointArms??[])for(const h of Object.values(arm))h.release();
           drawn.delete(p);
@@ -802,6 +864,7 @@ export default defineSystem<State>({
       d.askew?.release();
       d.finery?.release();
       d.cafeCup?.release();
+      d.brewProp?.handle.release();d.brewFx?.release();
       if(d.face)for(const h of Object.values(d.face))h.release();
       for(const arm of d.jointArms??[])for(const h of Object.values(arm))h.release();
     }
