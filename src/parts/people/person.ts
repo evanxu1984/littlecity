@@ -49,7 +49,7 @@ const pickOf = <T>(items: readonly T[], r: number): T => items[Math.min(items.le
 /** A resident's seeded look (L21): skin, hair, clothes and hat from the people palette. */
 export function lookOf(seed: number, child = false): Look {
   const r = (...p: (number | string)[]): number => rand(seed, 'look', ...p);
-  const top = pickOf(PERSON.tops, r('top'));
+  let top = pickOf(PERSON.tops, r('top'));
   // Trousers that are not the colour of the shirt.
   let bottom = pickOf(PERSON.bottoms, r('bottom'));
   if (bottom === top) bottom = PERSON.bottoms[0]!;
@@ -58,6 +58,8 @@ export function lookOf(seed: number, child = false): Look {
   const hatRoll = r('hat');
   const hat: HatStyle = hatRoll < 0.14 ? 'straw' : hatRoll < 0.24 ? 'cap' : hatRoll < 0.3 ? 'bobble' : 'none';
   const species = pickOf<AnimalSpecies>(['bear', 'rabbit', 'cat', 'fox', 'capybara'], r('species'));
+  const wardrobe: Record<AnimalSpecies, string> = { bear: '#089092', rabbit: '#e9b6a9', cat: '#718ba5', fox: '#698c70', capybara: '#d3ad68' };
+  if (r('signature-outfit') < 0.65) top = wardrobe[species];
   const fur: Record<AnimalSpecies, string> = { bear: '#a77b57', rabbit: '#f1dfc8', cat: '#a6a4ae', fox: '#d88b50', capybara: '#b58a65' };
   return {
     species,
