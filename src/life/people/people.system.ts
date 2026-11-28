@@ -10,7 +10,7 @@
 // its residents at their doors.
 
 import { shipInFor } from '../ships/news';
-import { DIR4, keyX, keyZ, SEA_Y } from '@/core/grid';
+import { DIR4, key, keyX, keyZ, SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SignalsDriver } from '@/life/api';
 import { MeshBuilder, type MeshData } from '@/gen/mesh';
@@ -27,6 +27,7 @@ import { type Crowd, type Person } from './crowd';
 import { MENU, type Drink, type BrewStage } from './rustle';
 import type { LabStage,LabSnapshot } from './ai-lab';
 import type { OutdoorStage } from './whizwave';
+import { TOYS,type Toy,type StudioStage,type StudioSnapshot } from './studio';
 import { createLivingTown, type LivingTown } from '../town';
 import { seasonOf, weatherOf } from '../season';
 import { restingMesh } from '@/parts/people/loads';
@@ -309,6 +310,9 @@ const toolMeshes = new Map<Tool, MeshData>();
 interface State {
   robot?: InstanceHandle;
   robotLamp?: InstanceHandle;
+  studioPresent?: boolean;
+  studioDisplay?: Map<Toy,InstanceHandle>;
+  studioPrototype?: {id:string;handle:InstanceHandle};
   crowd: Crowd;
   /** The crowd with the town's chains on it (L51 and up). */
   town: LivingTown;
@@ -463,6 +467,51 @@ function outdoorPose(pose:ReturnType<typeof poseOf>,stage:OutdoorStage,t:number,
  case 'relax':pose.armR=.42+.18*wave;pose.armL=.35;pose.lean=.01;pose.twist=.07*wave;break;
  }
 }
+// All designs are original procedural models, cached per design and production state.
+const collectibleMeshes=new Map<string,MeshData>();
+function collectibleMesh(toy:Toy,clay:boolean):MeshData{
+ const id=toy+(clay?':clay':':paint');const old=collectibleMeshes.get(id);if(old)return old;
+ const b=new MeshBuilder({ink:'collectible-'+id}),def=TOYS[toy];
+ const body=clay?'#d5cfc3':def.color,accent=clay?'#c4beb2':def.accent,face=clay?'#ded7cd':'#f5e1c5';
+ const ball=(c:string,x:number,y:number,z:number,r:number)=>{b.setColor(c);b.translate(x,y,z);b.lathe(Array.from({length:13},(_,i)=>[Math.sin(i*Math.PI/12)*r,(1-Math.cos(i*Math.PI/12))*r] as const),{segments:16});b.translate(-x,-y,-z);};
+ const box=(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>b.setColor(c).box([x-w/2,y,z-d/2],[x+w/2,y+h,z+d/2]);
+ ball(accent,0,.035,0,.045);ball(body,0,.091,0,.061);
+ for(const k of [-1,1]){ball(body,k*.047,.185,0,.025);ball(body,k*.035,0,.012,.024);ball(accent,k*.050,.058,.012,.020);}
+ ball(face,0,.113,.048,.026);
+ if(!clay){for(const k of [-1,1])ball('#41352e',k*.025,.147,.056,.008);ball('#41352e',0,.139,.072,.008);}
+ if(toy==='rustle'){
+   box(accent,0,.065,.043,.067,.057,.022);
+   b.setColor(clay?body:'#fbebd3');b.translate(.050,.048,.041);b.lathe([[0,0],[.019,0],[.023,.042],[.018,.042],[0,.010]],{segments:16});b.translate(-.050,-.048,-.041);
+ }else if(toy==='whizwave'){
+   ball(accent,0,.036,-.048,.044);box(accent,0,.202,.009,.106,.018,.112);
+   box(clay?body:'#d6c39b',0,.077,.048,.052,.023,.012);
+ }else{ball(accent,0,.068,.046,.021);}
+ const mesh=b.build();collectibleMeshes.set(id,mesh);return mesh;
+}
+function studioPose(pose:ReturnType<typeof poseOf>,stage:StudioStage,t:number):void{
+ const w=Math.sin(t*Math.PI*12);
+ pose.lean=.12;pose.outR=.12;pose.outL=.13;pose.twist=0;
+ switch(stage){
+ case 'sketch':pose.armR=1.26+.15*w;pose.armL=.80;pose.lean=.18;break;
+ case 'prototype':pose.armR=1.14+.22*w;pose.armL=1.15-.10*w;break;
+ case 'paint':pose.armR=1.35+.10*w;pose.armL=1.13;pose.twist=.12;break;
+ case 'finish':pose.armR=1.08;pose.armL=.88;pose.lean=.08;break;
+ }
+}
+function updateStudioArt(state:State,stage:LifeStage,status:StudioSnapshot|undefined):void{
+ state.studioDisplay??=new Map();
+ for(const [i,toy] of (['bear','rustle','whizwave'] as Toy[]).entries()){
+   const show=!!state.studioPresent&&!!status&&status.counts[toy]>0;
+   let handle=state.studioDisplay.get(toy);
+   if(show&&!handle){const m=[1,0,0,0,0,1,0,0,0,0,1,0,24.28+i*.25,1.203,20.07,1];handle=stage.spawnMesh(collectibleMesh(toy,false),m);state.studioDisplay.set(toy,handle);}
+   handle?.setVisible(show);
+ }
+ const order=status?.order,st=status?.stage;
+ const visible=!!state.studioPresent&&!!order&&!!st&&st!=='sketch';
+ const clay=st==='prototype',id=order+(clay?':clay':':paint');
+ if(state.studioPrototype&&(!visible||state.studioPrototype.id!==id)){state.studioPrototype.handle.release();state.studioPrototype=undefined;}
+ if(visible&&order&&!state.studioPrototype){const m=[1,0,0,0,0,1,0,0,0,0,1,0,23.50,1.173,20.11,1];state.studioPrototype={id,handle:stage.spawnMesh(collectibleMesh(order,clay),m)};}
+}
 function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): void {
   // At the water or the map's edge people climb up into view or step down out of it; elsewhere they fade.
   const edge = p.edgeX !== 0 || p.edgeZ !== 0;
@@ -522,6 +571,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   const brew=!tumble&&d.look.core==='Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?p.brewStage:undefined;
   const labWork=!tumble&&d.look.core==='Nini'&&p.mode==='linger'&&p.goal?.labWork?p.labStage:undefined;
   const outdoorWork=!tumble&&p.mode==='linger'&&p.goal?.outdoorStop?p.outdoorStage:undefined;
+  const studioWork=!tumble&&d.look.core==='Pip'&&p.mode==='linger'&&p.goal?.studioWork?p.studioStage:undefined;
   // Work takes precedence over incidental poses, umbrella and other handheld props.
   // L26: a strong gust, and a hand goes to the hat.
   if (gust && d.look.hat !== 'none' && (walking || name === 'stand')) {
@@ -530,15 +580,15 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   }
   // Hands on what they hold (hands.ts): the thing is placed, then the arms are posed onto it.
   // Seasons: in the rain, an umbrella for anyone walking or standing about with their hands free.
-  const tool = tumble || holdingCoffee || brew || labWork || outdoorWork ? null :
+  const tool = tumble || holdingCoffee || brew || labWork || outdoorWork || studioWork ? null :
     toolOf(p, name) ??
     (sky.rain > 0.25 && !p.load && rand(0, p.id, 'umbrella') < 0.75 && (walking || name === 'stand' || name === 'look' || name === 'chat')
       ? UMBRELLAS[Math.floor(rand(0, p.id, 'umbrella-colour') * UMBRELLAS.length)]!
       : null);
   // A load is in the hands whatever the pose (a cheer, a turn to look, a flinch): only the scythe leaves them, to mow.
-  const holding = !holdingCoffee && !brew && !labWork && !outdoorWork && p.load !== null && name !== 'mow';
+  const holding = !holdingCoffee && !brew && !labWork && !outdoorWork && !studioWork && p.load !== null && name !== 'mow';
   const longTool = applyHold(pose, d.rig, {
-    tool: tool ?? (walking && !tumble && !holdingCoffee && !brew && !labWork && !outdoorWork && p.carrying && !p.load ? (p.work?.job === 'baker' ? 'tray' : 'sack') : null),
+    tool: tool ?? (walking && !tumble && !holdingCoffee && !brew && !labWork && !outdoorWork && !studioWork && p.carrying && !p.load ? (p.work?.job === 'baker' ? 'tray' : 'sack') : null),
     load: holding ? p.load : null,
     hold: holding ? HOLD_OF[p.load!] : null,
     anchor: holding ? holdAnchor(p.load!) : null,
@@ -549,6 +599,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   if(brew)brewPose(pose,brew,p.brewProgress??0);
   if(labWork)labPose(pose,labWork,p.labProgress??0);
   if(outdoorWork)outdoorPose(pose,outdoorWork,p.outdoorProgress??0,d.look.core==='Kiki');
+  if(studioWork)studioPose(pose,studioWork,p.studioProgress??0);
   const sitting = name === 'sit' && p.seat >= 0;
   const scale = d.look.scale * (edge ? 1 : 0.35 + 0.65 * p.fade) * (tumble?.grow ?? 1) * (p.raider ? raiderScale() : 1);
   const away = edge ? 1 - p.fade : 0;
@@ -589,7 +640,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.shown = false; // place it now
   }
   // An errand's load: in the hands, at the body's frame (a scythe off the shoulder and in the hands while mowing).
-  const load = name === 'mow'||holdingCoffee||brew||labWork||outdoorWork ? null : p.load;
+  const load = name === 'mow'||holdingCoffee||brew||labWork||outdoorWork||studioWork ? null : p.load;
   if (d.load && d.load.kind !== load) {
     d.load.handle.release();
     d.load = null;
@@ -599,10 +650,10 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.shown = false;
   }
   // Use articulated sleeves only for supported free-hand motions; keep native tool and load rig intact.
-  const jointed=!!d.jointArms&&!tumble&&!tool&&!holding&&!longTool&&(!p.carrying||holdingCoffee||brew||labWork||outdoorWork)&&(!gust||!!brew||!!labWork||!!outdoorWork);
+  const jointed=!!d.jointArms&&!tumble&&!tool&&!holding&&!longTool&&(!p.carrying||holdingCoffee||brew||labWork||outdoorWork||studioWork)&&(!gust||!!brew||!!labWork||!!outdoorWork||!!studioWork);
   let gripOverride:[number,number,number]|undefined;
   if(d.jointArms){
-    const brewing=!!brew||!!labWork||!!outdoorWork;
+    const brewing=!!brew||!!labWork||!!outdoorWork||!!studioWork;
     for(let i=0;i<2;i++){
       const h=d.jointArms[i]!;
       for(const part of Object.values(h))part.setVisible(jointed);
@@ -804,6 +855,7 @@ export default defineSystem<State>({
     return { crowd, town, drawn, bubbleMesh: null, lineMesh: null, standIns: [], tick: -1, fresh: true, unsubscribe, art: null };
   },
   sync(state, next, _prev, ctx) {
+    state.studioPresent=next.shape.world.blocks.get(key(23,1,19))?.style===10&&next.shape.world.blocks.get(key(24,1,19))?.style===10;
     if (!next.dressing) {
       // Just after an edit: the town's chains take the new shape now (L54 reads what landed).
       state.town.sync(next.shape, null, ctx.signals.time);
@@ -832,6 +884,7 @@ export default defineSystem<State>({
     sky.cold = seasonOf(signals).cold;
     state.town.step(dt, signals.time);
     updateLabRobot(state,ctx.stage,state.crowd.lab,signals.time.seconds);
+    updateStudioArt(state,ctx.stage,state.crowd.studio);
     // L50: the scuffle's cloud, its pop-outs, its swearing and the dazed stars.
     const sc = state.crowd.scuffles.now;
     if (state.art && (!sc || sc.n !== state.art.n)) {
@@ -911,6 +964,7 @@ export default defineSystem<State>({
   dispose(state, ctx) {
     state.unsubscribe();
     state.robot?.release();state.robotLamp?.release();
+    state.studioPrototype?.handle.release();for(const h of state.studioDisplay?.values()??[])h.release();state.studioDisplay?.clear();
     state.town.dispose();
     if (state.art) releaseArt(state.art);
     state.art = null;
