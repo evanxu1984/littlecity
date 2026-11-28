@@ -24,10 +24,25 @@ import { PERSON } from '@/style/people';
 export type HairStyle = 'short' | 'bob' | 'bun' | 'long' | 'bald';
 export type HatStyle = 'none' | 'straw' | 'cap' | 'bobble' | 'helmet';
 
-export type AnimalSpecies = 'bear' | 'rabbit' | 'cat' | 'fox' | 'capybara';
+export type AnimalSpecies = 'bear' | 'rabbit' | 'cat' | 'fox' | 'capybara' | 'dog';
+export const CORE_CAST = [
+  {name:'Milo',species:'bear',fur:'#a77b57',top:'#089092',bottom:'#54463b',role:'咖啡师',color:'#087d7d',girth:1.16},
+  {name:'Nini',species:'rabbit',fur:'#f6e9df',top:'#84accd',bottom:'#566b87',role:'AI 工程师',color:'#537fa8',girth:.94},
+  {name:'Kiki',species:'cat',fur:'#9a9da9',top:'#64855b',bottom:'#3c5147',role:'户外店主',color:'#527553',girth:1.02},
+  {name:'Pip',species:'dog',fur:'#d8aa76',top:'#e1ad48',bottom:'#627c9d',role:'潮玩设计师',color:'#b17b2d',girth:1.10},
+  {name:'Lumi',species:'fox',fur:'#dc884b',top:'#8b77a6',bottom:'#554963',role:'摄影师',color:'#8b638d',girth:.96},
+] as const;
+export type CoreProfile = typeof CORE_CAST[number];
+const castByResident = new WeakMap<object,CoreProfile>();
+export function coreProfileOf(resident:object):CoreProfile|undefined { return castByResident.get(resident); }
+export function bindCoreProfile(resident:object,profile:CoreProfile):void { castByResident.set(resident,profile); }
+export function coreLook(base:Look,profile:CoreProfile):Look {
+ return {...base,core:profile.name,species:profile.species,skin:profile.fur,top:profile.top,bottom:profile.bottom,hat:'none',dress:false,child:false,scale:.67/DESIGN_HEIGHT,girth:profile.girth};
+}
 
 export interface Look {
   species?: AnimalSpecies;
+  core?: CoreProfile['name'];
   skin: string;
   hair: string;
   top: string;
@@ -58,9 +73,9 @@ export function lookOf(seed: number, child = false): Look {
   const hatRoll = r('hat');
   const hat: HatStyle = hatRoll < 0.14 ? 'straw' : hatRoll < 0.24 ? 'cap' : hatRoll < 0.3 ? 'bobble' : 'none';
   const species = pickOf<AnimalSpecies>(['bear', 'rabbit', 'cat', 'fox', 'capybara'], r('species'));
-  const wardrobe: Record<AnimalSpecies, string> = { bear: '#089092', rabbit: '#e9b6a9', cat: '#718ba5', fox: '#698c70', capybara: '#d3ad68' };
+  const wardrobe: Record<AnimalSpecies, string> = { bear: '#089092', rabbit: '#e9b6a9', cat: '#718ba5', fox: '#698c70', capybara: '#d3ad68', dog:'#e1ad48' };
   if (r('signature-outfit') < 0.65) top = wardrobe[species];
-  const fur: Record<AnimalSpecies, string> = { bear: '#a77b57', rabbit: '#f1dfc8', cat: '#a6a4ae', fox: '#d88b50', capybara: '#b58a65' };
+  const fur: Record<AnimalSpecies, string> = { bear: '#a77b57', rabbit: '#f1dfc8', cat: '#a6a4ae', fox: '#d88b50', capybara: '#b58a65', dog:'#d8aa76' };
   return {
     species,
     skin: fur[species],
@@ -178,6 +193,7 @@ function body(b: MeshBuilder, look: Look, rig: Rig): void {
   });
   if (look.species) {
     animalHead(b, look, rig);
+    coreAccessories(b,look);
     return;
   }
   // The head and its hair: one soft body (src/gen/soft.ts), so the pen draws the round of the head
@@ -259,11 +275,13 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig): void {
     const ex = side*(rabbit ? 0.48 : 0.76);
     const ey = rabbit ? 1.48 : pointed ? 0.92 : 0.74;
     const eh = rabbit ? 0.85 : pointed ? 0.53 : species === 'capybara' ? 0.23 : 0.37;
-    if (pointed) {
+    if (species === 'dog') {
+      ball(side*1.02,-.10,-.06,.31,.78,.30,'#916344');
+    } else if (pointed) {
       b.setColor(fur);
       b.at(translation(ex*r,y+(ey-eh*0.55)*r,0), () => smoothLathe(b, [[0,0],[r*0.35,0],[r*0.24,r*eh],[0,r*eh*1.9]], { segments: 6, crease: 1.2 }));
     } else ball(ex,ey,0, rabbit ? 0.25 : 0.34,eh,0.24,fur);
-    ball(ex,ey,0.18,rabbit ? 0.13 : 0.18,eh*0.68,0.09,'#d6a69a');
+    if(species!=='dog') ball(ex,ey,0.18,rabbit ? 0.13 : 0.18,eh*0.68,0.09,'#d6a69a');
     ball(side*0.43,0.10,0.89,0.105,0.13,0.075,'#302a29');
     ball(side*0.46,0.15,0.95,0.028,0.035,0.025,'#fff8ed');
   }
@@ -282,7 +300,39 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig): void {
     if (species === 'fox') ball(0,-1.79,-1.43,0.23,0.28,0.29,cream);
   } else if (species === 'rabbit') {
     ball(0,-2.05,-0.72,0.28,0.28,0.28,'#fff2df');
-  }
+  } else if(species==='dog') ball(0,-1.95,-.96,.18,.38,.47,'#916344');
+}
+
+/** Signature occupational details, attached to the rigid torso. */
+function coreAccessories(b:MeshBuilder,look:Look):void {
+ if(!look.core)return;
+ const rect=(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>{b.setInk('signature-'+c).setColor(c).box([x-w/2,y,z-d/2],[x+w/2,y+h,z+d/2]);};
+ if(look.core==='Milo'){
+   rect('#e9dbbe',0,.14,.048,.079,.10,.018);
+   for(const x of [-.027,.027])rect('#e9dbbe',x,.22,.039,.012,.052,.012);
+   rect('#75563c',0,.163,.061,.035,.026,.009);
+ }else if(look.core==='Nini'){
+   const r=rigOf(look).head,y=rigOf(look).headY+.009,z=r*.99;
+   for(const x of [-r*.43,r*.43]){
+     rect('#455b76',x,y-.021,z,.047,.006,.012);rect('#455b76',x,y+.020,z,.047,.006,.012);
+     for(const dx of [-.023,.023])rect('#455b76',x+dx,y-.021,z,.006,.047,.012);
+   }
+   rect('#455b76',0,y,z,.032,.006,.013);
+   rect('#eaf5f5',.024,.20,.046,.025,.032,.01);
+ }else if(look.core==='Kiki'){
+   rect('#344e40',0,.15,-.068,.091,.10,.055);
+   rect('#dbbc79',0,.184,-.10,.072,.025,.009);
+   for(const x of [-.035,.035])rect('#344e40',x,.17,.043,.013,.09,.012);
+ }else if(look.core==='Pip'){
+   rect('#627c9d',0,.14,.05,.085,.068,.014);
+   for(const x of [-.029,.029])rect('#627c9d',x,.20,.042,.014,.064,.014);
+   rect('#f4dca0',0,.164,.061,.038,.024,.008);
+ }else if(look.core==='Lumi'){
+   for(const x of [-.032,.032])rect('#3a323d',x,.19,.047,.009,.08,.01);
+   rect('#34343d',0,.15,.061,.075,.046,.035);
+   rect('#b8c2cc',0,.156,.084,.037,.033,.023);
+   rect('#374f63',0,.163,.1,.022,.020,.008);
+ }
 }
 
 /** Round a head: enough sides that its outline reads round close up (fly mode), few enough for a crowd. */
