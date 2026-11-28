@@ -27,10 +27,10 @@ export type HatStyle = 'none' | 'straw' | 'cap' | 'bobble' | 'helmet';
 export type AnimalSpecies = 'bear' | 'rabbit' | 'cat' | 'fox' | 'capybara' | 'dog';
 export const CORE_CAST = [
   {name:'Milo',gender:'male',height:.69,species:'bear',fur:'#a77b57',top:'#089092',bottom:'#54463b',role:'咖啡师',color:'#087d7d',girth:1.16},
-  {name:'Nini',gender:'female',height:.64,species:'rabbit',fur:'#f6e9df',top:'#84accd',bottom:'#566b87',role:'AI 工程师',color:'#537fa8',girth:.94},
-  {name:'Kiki',gender:'female',height:.66,species:'cat',fur:'#9a9da9',top:'#64855b',bottom:'#3c5147',role:'户外店主',color:'#527553',girth:1.02},
+  {name:'Nini',gender:'female',height:.59,species:'rabbit',fur:'#f6e9df',top:'#84accd',bottom:'#566b87',role:'AI 工程师',color:'#537fa8',girth:.93},
+  {name:'Kiki',gender:'female',height:.61,species:'cat',fur:'#9a9da9',top:'#64855b',bottom:'#3c5147',role:'户外店主',color:'#527553',girth:.97},
   {name:'Pip',gender:'male',height:.65,species:'dog',fur:'#d8aa76',top:'#e1ad48',bottom:'#627c9d',role:'潮玩设计师',color:'#b17b2d',girth:1.10},
-  {name:'Lumi',gender:'female',height:.68,species:'fox',fur:'#dc884b',top:'#8b77a6',bottom:'#554963',role:'摄影师',color:'#8b638d',girth:.96},
+  {name:'Lumi',gender:'female',height:.62,species:'fox',fur:'#dc884b',top:'#8b77a6',bottom:'#554963',role:'摄影师',color:'#8b638d',girth:.94},
 ] as const;
 export type CoreProfile = typeof CORE_CAST[number];
 const castByResident = new WeakMap<object,CoreProfile>();
@@ -122,7 +122,7 @@ export interface Rig {
 /** Authored adult character styling: not applied to random residents or costumes. */
 function feminine(look:Look):boolean{return look.core==='Nini'||look.core==='Kiki'||look.core==='Lumi';}
 export function rigOf(look: Look): Rig {
-  const head = PERSON.head * (look.child ? 1.12 : 1);
+  const head = PERSON.head * (look.child ? 1.12 : feminine(look)?1.025:1);
   return {
     hipY: 0.128,
     hipX: 0.031 * look.girth,
@@ -156,48 +156,56 @@ function arc(radius: number, cy: number, a0: number, a1: number, steps: number):
 const SHOE = PALETTE.metal;
 
 function leg(b: MeshBuilder, look: Look, rig: Rig): void {
-  const w = 0.044 * look.girth, d = 0.05, len = rig.leg;
+  const w = 0.044 * look.girth, d = feminine(look)?.046:.05, len = rig.leg;
   b.setInk('body').setPattern(PATTERN.none);
   b.setColor(look.dress ? look.skin : look.bottom);
   b.box([-w / 2, -len + 0.03, -d / 2], [w / 2, 0, d / 2], { skip: ['top', 'bottom'] });
   // The shoe sticks out in front: at this size it is the one thing that says which way the feet point.
-  b.setColor(SHOE);
-  b.box([-w / 2 - 0.002, -len, -d / 2 - 0.002], [w / 2 + 0.002, -len + 0.03, d / 2 + 0.026]);
+  if(feminine(look)){
+    b.setColor(look.core==='Kiki'?'#d9c5a1':look.core==='Nini'?'#e5eaf3':'#d9c2d6');
+    smoothBall(b,0,-len+.015,.010,w*.55,.015,d*.70,14,6);
+    b.setColor('#f4e9d7');smoothBall(b,0,-len+.006,.012,w*.56,.006,d*.71,14,5);
+  }else{
+    b.setColor(SHOE);
+    b.box([-w / 2 - 0.002, -len, -d / 2 - 0.002], [w / 2 + 0.002, -len + 0.03, d / 2 + 0.026]);
+  }
 }
 
 function arm(b: MeshBuilder, look: Look, rig: Rig): void {
   const w = 0.03, d = 0.036, len = rig.arm, hand = 0.03;
   b.setInk('body').setPattern(PATTERN.none);
   b.setColor(look.top);
-  b.box([-w / 2, -len + hand, -d / 2], [w / 2, 0.012, d / 2], { skip: ['bottom'] });
+  if(feminine(look)){
+    // Soft loose sleeves, gathered cuffs; retain the same paw centre for props.
+    b.at(scaling(1,1,1.12),()=>smoothLathe(b,[[0,-len+hand-.003],[.015,-len+hand-.002],[.020,-len+hand+.014],[.021,-.040],[.019,-.012],[.014,.008],[0,.012]],{segments:16,crease:1.2}));
+    b.setColor(look.core==='Kiki'?'#d6d3b8':look.core==='Nini'?'#e4eef4':'#e3cfdc');
+    smoothLathe(b,[[.015,-len+hand-.003],[.016,-len+hand+.006]],{segments:16});
+  }else b.box([-w / 2, -len + hand, -d / 2], [w / 2, 0.012, d / 2], { skip: ['bottom'] });
   b.setColor(look.skin);
   // The hand: a little round mitten out of the sleeve (a box's corners read as a block close up).
   b.box([-w / 2, -len + hand * 0.55, -d / 2], [w / 2, -len + hand, d / 2], { skip: ['top', 'bottom'] });
   smoothBall(b, 0, -len + hand * 0.45, 0, w * 0.62, hand * 0.5, d * 0.55, 5, 3);
 }
 
-// Smooth forward-only clothing contour: each adult has a different fullness.
-function bustDepth(look:Look):number {
-  return look.core==='Nini'?.036:look.core==='Kiki'?.030:look.core==='Lumi'?.043:0;
-}
-function bustCurve(y:number):number {
-  const t=Math.max(0,Math.min(1,(y-.177)/.089));
-  return Math.sin(Math.PI*t)**2;
-}
-// Deform the continuous top surface, rather than layering protruding spheres.
-// Correct normals using the inverse transpose of the deformation Jacobian.
-function fittedTop(b:MeshBuilder,look:Look,segs:number):void {
+// Relaxed clothing silhouettes with slight front ease, not a sculpted body bulge.
+function garmentEase(look:Look):number{return look.core==='Lumi'?.008:look.core==='Nini'?.006:.004;}
+function garmentCurve(y:number):number{const t=Math.max(0,Math.min(1,(y-.15)/.12));return Math.sin(Math.PI*t)**2;}
+function relaxedTop(b:MeshBuilder,look:Look,segs:number):void {
   const top=new MeshBuilder();
   top.setColor(look.top).setInk('body').setPattern(PATTERN.none);
-  smoothLathe(top,[[.065,.142],[.049,.169],[.046,.188],[.054,.201],[.059,.218],[.060,.239],[.047,.257],[.030,.282],[0,.29]],{segments:segs,crease:1.2});
-  const mesh=top.build(),depth=bustDepth(look);
+  const profile: [number,number][] = look.core==='Nini'
+    ? [[0,.105],[.078,.107],[.081,.119],[.075,.147],[.069,.18],[.067,.215],[.060,.245],[.042,.27],[.028,.283],[0,.29]]
+    : look.core==='Kiki'
+    ? [[0,.139],[.069,.140],[.071,.153],[.068,.181],[.070,.217],[.061,.245],[.044,.269],[.028,.283],[0,.29]]
+    : [[0,.101],[.078,.103],[.080,.116],[.074,.149],[.068,.18],[.066,.217],[.060,.245],[.040,.27],[.028,.283],[0,.29]];
+  smoothLathe(top,profile,{segments:segs,crease:1.2});
+  const mesh=top.build(),depth=garmentEase(look);
   for(let i=0;i<mesh.position.length;i+=3){
     const y=mesh.position[i+1]!,z=mesh.position[i+2]!;
-    if(z<=0||y<=.177||y>=.266)continue;
-    const t=(y-.177)/.089,ratio=z/.060;
-    const a=depth*bustCurve(y);
-    const dy=depth*Math.PI*Math.sin(2*Math.PI*t)/.089*ratio*ratio;
-    const dz=1+2*a*z/(.060*.060);
+    if(z<=0||y<=.15||y>=.27)continue;
+    const t=(y-.15)/.12,ratio=z/.07,a=depth*garmentCurve(y);
+    const dy=depth*Math.PI*Math.sin(2*Math.PI*t)/.12*ratio*ratio;
+    const dz=1+2*a*z/(.07*.07);
     mesh.position[i+2]=z+a*ratio*ratio;
     const nx=mesh.normal[i]!,nz=mesh.normal[i+2]!/dz,ny=mesh.normal[i+1]!-dy*nz;
     const len=Math.hypot(nx,ny,nz)||1;
@@ -213,20 +221,17 @@ function body(b: MeshBuilder, look: Look, rig: Rig, splitHead=false): void {
   // well as round it, so it shades in soft bands instead of rings.
   b.at(scaling(g, 1, 0.8), () => {
     if (feminine(look)) {
-      // Individual fitted silhouettes: rounded bust, defined waist and gentle hip flare.
       const kiki=look.core==='Kiki',nini=look.core==='Nini';
-      const hem=kiki?.064:nini?.080:.076;
       b.setColor(look.bottom);
-      smoothLathe(b,[[0,.098],[.051,.103],[hem,.125],[.065,.145],[.047,.168]],{segments:segs,crease:1.2});
-      b.setColor(look.top);
-      fittedTop(b,look,segs);
-      if(!kiki){
-        // Nini wears a short tailored tunic; Lumi a longer belted coat, with leggings.
-        const y=nini?.112:.087;
-        smoothLathe(b,[[0,y],[hem,y+.006],[hem*.94,y+.021],[.058,.149],[.047,.169]],{segments:segs,crease:1.2});
-      }
-      b.setColor(kiki?'#354c3e':nini?'#627e9c':'#66546f');
-      smoothLathe(b,[[.049,.169],[.049,.179]],{segments:segs,crease:1.2});
+      smoothLathe(b,[[0,.098],[.052,.103],[.059,.128],[.059,.15],[.055,.169]],{segments:segs,crease:1.2});
+      relaxedTop(b,look,segs);
+      // Soft contrasting hems. Short enough to leave hip/leg articulation free.
+      b.setColor(nini?'#dbe9f2':kiki?'#d6d3b8':'#d7bdcf');
+      const hem=kiki?.070:.080,y=kiki?.145:nini?.112:.108;
+      smoothLathe(b,[[hem-.002,y-.005],[hem+.001,y],[hem,y+.007]],{segments:segs,crease:1.2});
+      // Small Peter Pan collar / fleece collar / scarf base, using curved geometry.
+      b.setColor(nini?'#f5f3e9':kiki?'#d6d3b8':'#e4ccd9');
+      smoothLathe(b,[[.031,.269],[.038,.277],[.032,.284]],{segments:segs,crease:1.2});
     } else if (look.dress) {
       b.setColor(look.top);
       smoothLathe(b, [[0, 0.062], [0.082, 0.066], [0.074, 0.12], [0.056, 0.2], [0.05, 0.25], [0.03, 0.283], [0, 0.29]], { segments: segs, crease: 1.2 });
@@ -405,7 +410,7 @@ function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
  if(!look.core)return;
  const rect=(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>{
    // Keep forward-facing accessories outside the tailored clothing surface.
-   const lift=z>0&&feminine(look)?bustDepth(look)*.8*bustCurve(y+h*.5)*Math.max(0,1-(x/(.061*look.girth))**2):0;
+   const lift=z>0&&feminine(look)?garmentEase(look)*.8*garmentCurve(y+h*.5):0;
    z+=lift;
    b.setInk('signature-'+c).setColor(c).box([x-w/2,y,z-d/2],[x+w/2,y+h,z+d/2]);
  };
@@ -415,18 +420,23 @@ function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
    rect('#75563c',0,.163,.061,.035,.026,.009);
  }else if(look.core==='Nini'){
    if(!splitHead)coreGlasses(b,look);
-   rect('#eaf5f5',.024,.20,.046,.025,.032,.01);
-   rect('#6c88a7',0,.238,.047,.046,.018,.014);
-   for(let j=0;j<7;j++)rect('#e0edf3',0,.177+j*.009,.055,.010,.010,.008);
-   for(const yy of [.188,.211,.234])rect('#e4edf1',0,yy,.060,.008,.008,.008);
+   b.setInk('collar').setColor('#f5f3e9');
+   for(const x of [-.020,.020])smoothBall(b,x,.252,.046,.023,.012,.012,14,6);
+   // Cream patch pockets and rounded buttons.
+   for(const x of [-.037,.037]){
+     b.setColor('#dce9f1');smoothBall(b,x,.143,.043,.018,.022,.008,14,6);
+   }
+   for(const yy of [.182,.209,.236]){b.setColor('#f5f3e9');smoothBall(b,0,yy,.061,.007,.007,.004,12,5);}
+   rect('#eaf5f5',.030,.210,.054,.018,.024,.006);
  }else if(look.core==='Kiki'){
-   rect('#344e40',0,.15,-.068,.091,.10,.055);
-   rect('#dbbc79',0,.184,-.10,.072,.025,.009);
-   for(const x of [-.035,.035])for(let j=0;j<9;j++)rect('#344e40',x,.17+j*.010,.043,.013,.011,.012);
-   rect('#d2b47c',0,.236,.044,.063,.019,.013);
-   rect('#d2b47c',.032,.214,.046,.022,.025,.011);
-   for(let j=0;j<8;j++)rect('#b3c6a8',0,.174+j*.0095,.057,.008,.0105,.009);
-   for(const x of [-.034,.034])rect('#405a46',x,.155,.045,.023,.015,.010);
+   // Small rounded hiking backpack and padded straps.
+   b.setInk('backpack').setColor('#344e40');smoothBall(b,0,.199,-.066,.046,.057,.030,18,8);
+   b.setColor('#dbbc79');smoothBall(b,0,.217,-.090,.036,.020,.012,14,6);
+   for(const x of [-.037,.037])for(let j=0;j<8;j++)rect('#405a46',x,.171+j*.010,.047,.012,.011,.009);
+   for(const x of [-.037,.037]){b.setColor('#b3c6a8');smoothBall(b,x,.166,.044,.021,.018,.008,14,6);}
+   for(let j=0;j<8;j++)rect('#d6d3b8',0,.166+j*.010,.062,.006,.011,.006);
+   // Tiny warm yellow trail badge.
+   b.setColor('#e3ba76');smoothBall(b,.036,.232,.051,.010,.010,.004,12,6);
  }else if(look.core==='Pip'){
    rect('#627c9d',0,.14,.05,.085,.068,.014);
    for(const x of [-.029,.029])rect('#627c9d',x,.20,.042,.014,.064,.014);
@@ -442,7 +452,8 @@ function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
    b.setColor('#d5b9ca').setInk('scarf');
    smoothBall(b,-.023,.254,.036,.049,.015,.022,14,6);
    smoothBall(b,.027,.235,.049,.015,.030,.011,12,6);
-   rect('#c9a978',0,.173,.053,.022,.014,.009);
+   b.setColor('#efd9e3');smoothBall(b,-.037,.139,.046,.019,.018,.008,14,6);
+   b.setColor('#efd9e3');smoothBall(b,.037,.139,.046,.019,.018,.008,14,6);
  }
 }
 
