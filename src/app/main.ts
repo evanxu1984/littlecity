@@ -31,6 +31,8 @@ import { hash } from '@/core/rand';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
+import { crowdOf } from '@/life/doors/table';
+import { CORE_CAST, coreProfileOf } from '@/parts/people/person';
 import { mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { applyCalendar } from '@/life/season';
@@ -300,11 +302,11 @@ const landmarkButtons = landmarkSites.map(site=>{
   landmarkLayer.append(el); return el;
 });
 const landmarkToggle=document.createElement('button');
-landmarkToggle.type='button';landmarkToggle.textContent='地标 · ON';
+landmarkToggle.type='button';landmarkToggle.textContent='标识 · ON';
 Object.assign(landmarkToggle.style,{position:'absolute',right:'14px',top:'max(90px, 13vh)',pointerEvents:'auto',border:'1px solid #ffffff99',borderRadius:'18px',background:'#31493ee6',color:'white',padding:'7px 12px',font:'600 12px system-ui',cursor:'pointer'});
 let landmarksOn=params.get('labels')!=='0';
-landmarkToggle.textContent=landmarksOn?'地标 · ON':'地标 · OFF';
-landmarkToggle.addEventListener('click',()=>{landmarksOn=!landmarksOn;landmarkToggle.textContent=landmarksOn?'地标 · ON':'地标 · OFF';});
+landmarkToggle.textContent=landmarksOn?'标识 · ON':'标识 · OFF';
+landmarkToggle.addEventListener('click',()=>{landmarksOn=!landmarksOn;landmarkToggle.textContent=landmarksOn?'标识 · ON':'标识 · OFF';});
 landmarkLayer.append(landmarkToggle);document.body.append(landmarkLayer);
 function updateLandmarks():void{
   const active=scn?.name==='animal-town-v4' && !view.getEyeCamera() && view.started?.()!==false;
@@ -327,9 +329,43 @@ function updateLandmarks():void{
     el.style.left=x+'px';el.style.top=yy+'px';placed.push({x,y:yy,w,h});
   }
 }
+// Five named protagonists: screen-space labels anchored to live resident positions.
+const castLabels = CORE_CAST.map(profile=>{
+ const el=document.createElement('button'); el.type='button';el.textContent=profile.name;
+ el.title=profile.name+' · '+profile.role;el.setAttribute('aria-label',el.title);
+ Object.assign(el.style,{position:'absolute',display:'none',transform:'translate(-50%,-100%)',pointerEvents:'auto',border:'1px solid #fff',borderRadius:'12px',background:profile.color,color:'#fff',padding:'3px 8px',font:'600 11px/1.15 system-ui',boxShadow:'0 1px 5px #0004',cursor:'pointer',whiteSpace:'nowrap'});
+ el.addEventListener('pointerdown',e=>e.stopPropagation());
+ el.addEventListener('click',e=>{
+   e.stopPropagation();const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile&&p.visible);
+   if(p)view.setCamera({target:[p.x,p.y/.8+.35,p.z],zoom:Math.max(10,view.getCamera().zoom),pitch:29});
+ });
+ landmarkLayer.append(el);return el;
+});
+function updateCastLabels():void{
+ const active=scn?.name==='animal-town-v4'&&landmarksOn&&!view.getEyeCamera()&&view.started?.()!==false;
+ const people=active?crowdOf(view.stage)?.people:undefined;
+ const bounds=canvas.getBoundingClientRect();
+ const placed:{x:number,y:number,w:number,h:number}[]=[];
+ for(let i=0;i<CORE_CAST.length;i++){
+   const profile=CORE_CAST[i]!,el=castLabels[i]!;
+   const p=people?.find(p=>coreProfileOf(p)===profile&&p.visible&&!p.inCloud&&p.fade>.4);
+   if(!p){el.style.display='none';continue;}
+   const height=profile.species==='rabbit'?.98:.78;
+   const [sx,sy]=view.worldToScreen([p.x+(p.drawX??0),p.y+p.lift+height,p.z+(p.drawZ??0)]);
+   const x=bounds.left+sx,y=bounds.top+sy;
+   if(x<20||x>innerWidth-20||y<30||y>innerHeight-50){el.style.display='none';continue;}
+   el.style.display='block';const w=el.offsetWidth,h=el.offsetHeight;let yy=y;
+   for(let pass=0;pass<placed.length+1;pass++){
+     const overlap=placed.find(q=>Math.abs(q.x-x)<(w+q.w)/2+3&&yy>q.y-q.h-3&&yy-h<q.y+3);
+     if(!overlap)break;yy=overlap.y-overlap.h-4;
+   }
+   el.style.left=x+'px';el.style.top=yy+'px';placed.push({x,y:yy,w,h});
+ }
+}
 function render(): void {
   view.render(signals);
   updateLandmarks();
+  updateCastLabels();
 }
 
 ui = createInterface({
