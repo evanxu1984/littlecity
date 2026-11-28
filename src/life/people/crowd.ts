@@ -30,6 +30,7 @@ import { hash, rand } from '@/core/rand';
 import { CORE_ROUTINES, CORE_PREFIX, routineOf, type TownStop } from './animal-routines';
 import { MENU, STAGE_LABEL, advanceOrder, orderStage, preferredDrink, type Drink, type BrewStage, type BrewOrder } from './rustle';
 import { createLab, type LabSnapshot, type LabStage } from './ai-lab';
+import { createOutdoor,CAMP_HOST,CAMP_GUEST,type OutdoorSnapshot,type OutdoorStage,type Guest } from './whizwave';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
@@ -95,6 +96,7 @@ export interface Goal {
   coreCell?: CellKey;
   cafeStop?: 'counter'|'order'|'seat';
   labWork?: boolean;
+  outdoorStop?: 'shop'|'camp';
 }
 
 export interface Person {
@@ -108,6 +110,8 @@ export interface Person {
   brewProgress?: number;
   labStage?: LabStage;
   labProgress?: number;
+  outdoorStage?: OutdoorStage;
+  outdoorProgress?: number;
   readonly id: string;
   home: StructureId;
   readonly index: number;
@@ -304,6 +308,9 @@ export interface Crowd {
   readonly lab?: LabSnapshot;
   requestResearch?():boolean;
   dispatchRobot?():boolean;
+  readonly outdoor?: OutdoorSnapshot;
+  requestOuting?(guest:Guest):boolean;
+  cancelOuting?():boolean;
   readonly people: readonly Person[];
   readonly nav: NavGraph | null;
   readonly router: Router | null;
@@ -744,7 +751,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
-  const lab=createLab();
+  const lab=createLab(),outdoor=createOutdoor();
   let cafeService:BrewOrder|null=null,cleanRemaining=0;
   let cafeServed=0,cafeCompleted=0,cafeOpen=false,cafeRevenue=0;
   const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
@@ -796,16 +803,19 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(milo.pose!==pose){milo.pose=pose;milo.poseTime=0;}
     }
   };
-  const coreGoal = (p:Person, time:TimeSignal, override?:Goal['cafeStop']):Goal|null => {
+  const coreGoal = (p:Person, time:TimeSignal, override?:Goal['cafeStop'],campOverride=false):Goal|null => {
     const routine=routineOf(p.id);
     if(!routine||!nav||p.node<0||(!time.isDay&&!time.isDawn))return null;
-    const labPriority=p.id===CORE_PREFIX+'Nini'&&lab.snapshot().queued&&!p.cafeRequest;
-    const cafeStop=override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!time.isDawn&&p.trips%4===2))?'order':undefined);
-    const stop:TownStop = cafeStop==='counter'?{label:'Rustle 咖啡操作台',x:20.5,z:22.5}:
+    const outing=outdoor.snapshot();
+    const camping=campOverride||(!override&&!p.cafeRequest&&!!outing.guest&&(p.id===CORE_PREFIX+'Kiki'||p.id===CORE_PREFIX+outing.guest));
+    const labPriority=!camping&&p.id===CORE_PREFIX+'Nini'&&lab.snapshot().queued&&!p.cafeRequest;
+    const cafeStop=camping?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!time.isDawn&&p.trips%4===2))?'order':undefined);
+    const stop:TownStop = camping?{label:'Whizwave 滨水营地',...(p.id===CORE_PREFIX+'Kiki'?CAMP_HOST:CAMP_GUEST)}:cafeStop==='counter'?{label:'Rustle 咖啡操作台',x:20.5,z:22.5}:
       cafeStop==='order'?{label:'Rustle 点单区',x:21.5,z:22.5}:
       cafeStop==='seat'?{label:'Rustle 露台座位',x:22.5,z:22.5}:
       labPriority||time.isDawn||p.trips%4<2?routine.work:routine.hobby;
     const labWork=!cafeStop&&p.id===CORE_PREFIX+'Nini'&&stop===routine.work;
+    const shopWork=!camping&&!cafeStop&&p.id===CORE_PREFIX+'Kiki'&&stop===routine.work;
     let best=-1,score=Infinity;
     for(let i=0;i<nav.nodes.length;i++){
       const n=nav.nodes[i]!;
@@ -815,8 +825,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     }
     if(best<0||score>4)return null;
     const c=nodeCentre(nav,best);
-    if((cafeStop||labWork)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
-    return {kind:'haunt',node:best,haunt:null,door:null,spot:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork?Math.PI:NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork?'stand':'look',linger:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{})};
+    if((cafeStop||labWork||shopWork||camping)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
+    return {kind:'haunt',node:best,haunt:null,door:null,spot:shopWork?{x:c.x,z:c.z-.20}:camping?{x:c.x,z:c.z}:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork||shopWork?Math.PI:camping?(p.id===CORE_PREFIX+'Kiki'?Math.PI/2:-Math.PI/2):NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork||shopWork||camping?'stand':'look',linger:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{}),...(camping?{outdoorStop:'camp' as const}:shopWork?{outdoorStop:'shop' as const}:{})};
   };
   const nextGoal = (p: Person, time: TimeSignal, fromHome: boolean): Goal | null => {
     p.trips++;
@@ -1847,6 +1857,16 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
 
   const crowd: Crowd = {
+    get outdoor(){return outdoor.snapshot();},
+    requestOuting(guest){
+      if(!now||!(now.isDay||now.isDawn)||!['Nini','Pip','Lumi'].includes(guest))return false;
+      const host=people.find(p=>p.id===CORE_PREFIX+'Kiki'),friend=people.find(p=>p.id===CORE_PREFIX+guest);
+      if(!host||!friend||[host,friend].some(p=>p.leaving||p.cafePhase||p.cafeRequest||p.goal?.cafeStop||p.mode==='thrown'))return false;
+      if(!coreGoal(host,now,undefined,true)||!coreGoal(friend,now,undefined,true)||!outdoor.request(guest))return false;
+      for(const p of [host,friend])if(!p.labStage&&(p.mode==='home'||p.mode==='linger'||p.mode==='visit'||p.mode==='wait'))p.timer=Math.min(p.timer,0);
+      return true;
+    },
+    cancelOuting(){return outdoor.cancel();},
     get lab(){return lab.snapshot();},
     requestResearch(){return lab.request();},
     dispatchRobot(){return !!nav&&lab.dispatch(nav);},
@@ -1859,7 +1879,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     },
     requestCoffee(id,drink){
       const p=people.find(q=>q.id===id);
-      if(!cafeOpen||!now||!p||!routineOf(id)||id===CORE_PREFIX+'Milo'||p.leaving||p.cafePhase||p.cafeRequest||p.goal?.cafeStop||!Object.hasOwn(MENU,drink))return false;
+      if((outdoor.snapshot().guest&&(id===CORE_PREFIX+'Kiki'||id===CORE_PREFIX+outdoor.snapshot().guest))||!cafeOpen||!now||!p||!routineOf(id)||id===CORE_PREFIX+'Milo'||p.leaving||p.cafePhase||p.cafeRequest||p.goal?.cafeStop||!Object.hasOwn(MENU,drink))return false;
       if(!coreGoal(p,now,'order'))return false;
       p.cafeRequest=drink;p.cafeRequestAt=now.seconds;
       if(p.mode==='home'||p.mode==='linger'||p.mode==='visit'||p.mode==='wait')p.timer=Math.min(p.timer,0);
@@ -2114,6 +2134,16 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         const status=lab.snapshot();nini.labStage=status.stage;nini.labProgress=status.stageProgress;
         if(status.stage)nini.timer=Math.max(nini.timer,2);
       }
+      const kiki=people.find(p=>p.id===CORE_PREFIX+'Kiki');
+      const prior=outdoor.snapshot(),guest=people.find(p=>p.id===CORE_PREFIX+prior.guest);
+      const atCamp=(p:Person|undefined)=>!!p&&p.visible&&p.mode==='linger'&&p.goal?.outdoorStop==='camp';
+      const atShop=!!kiki&&kiki.visible&&kiki.mode==='linger'&&kiki.goal?.outdoorStop==='shop';
+      outdoor.step(dt,time.isDay||time.isDawn,atShop,atCamp(kiki),atCamp(guest),!!guest);
+      const outing=outdoor.snapshot();
+      for(const p of people){p.outdoorStage=undefined;p.outdoorProgress=undefined;}
+      if(kiki&&atShop&&!outing.guest){kiki.outdoorStage=outing.stage;kiki.outdoorProgress=outing.progress;}
+      if(outing.guest){for(const p of [kiki,guest])if(p&&atCamp(p)){p.timer=Math.max(p.timer,2);p.outdoorStage=outing.active?outing.stage:undefined;p.outdoorProgress=outing.progress;}}
+      else if(prior.guest){for(const p of [kiki,guest])if(p&&atCamp(p))p.timer=0;}
       let plans = Math.max(1, Math.round(PEOPLE.plansPerFrame));
       const n = people.length;
       for (let i = 0; i < n; i++) {
