@@ -174,7 +174,7 @@ function arm(b: MeshBuilder, look: Look, rig: Rig): void {
   smoothBall(b, 0, -len + hand * 0.45, 0, w * 0.62, hand * 0.5, d * 0.55, 5, 3);
 }
 
-function body(b: MeshBuilder, look: Look, rig: Rig): void {
+function body(b: MeshBuilder, look: Look, rig: Rig, splitHead=false): void {
   const g = look.girth;
   const segs = 10;
   b.setInk('body').setPattern(PATTERN.none);
@@ -192,8 +192,9 @@ function body(b: MeshBuilder, look: Look, rig: Rig): void {
     }
   });
   if (look.species) {
-    animalHead(b, look, rig);
-    coreAccessories(b,look);
+    if(!splitHead)animalHead(b, look, rig);
+    else animalTail(b,look,rig);
+    coreAccessories(b,look,splitHead);
     return;
   }
   // The head and its hair: one soft body (src/gen/soft.ts), so the pen draws the round of the head
@@ -261,7 +262,7 @@ function body(b: MeshBuilder, look: Look, rig: Rig): void {
 }
 
 /** Animal Town: rigid head and tail geometry, preserving the original five-piece rig. */
-function animalHead(b: MeshBuilder, look: Look, rig: Rig): void {
+function animalHead(b: MeshBuilder, look: Look, rig: Rig, split=false): void {
   const r = rig.head, y = rig.headY, species = look.species!;
   const ball = (x: number, yy: number, z: number, a: number, h: number, d: number, color: string): void => {
     b.setColor(color);
@@ -305,8 +306,8 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig): void {
     if(species!=='dog') ball(ex,ey,0.18,rabbit ? 0.13 : 0.18,eh*0.68,0.09,'#d6a69a');
     const eyeH=look.core==='Nini'?.157:look.core==='Kiki'?.115:look.core==='Lumi'?.142:.13;
     const eyeW=look.core==='Kiki'?.134:look.core==='Milo'?.095:.105;
-    ball(side*.43,.10,.91,eyeW,eyeH,.075,'#302a29');
-    ball(side*.46,.15,.97,.028,.035,.025,'#fff8ed');
+    if(!split){ball(side*.43,.10,.91,eyeW,eyeH,.075,'#302a29');
+    ball(side*.46,.15,.97,.028,.035,.025,'#fff8ed');}
     if(look.core==='Milo'||look.core==='Pip'){
       ball(side*.44,.33,.88,.17,.041,.047,look.core==='Milo'?'#805b3d':'#986a44');
     }else if(look.core==='Lumi'){
@@ -323,6 +324,11 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig): void {
     if (look.hat === 'cap') ball(0,crown-0.12,0.32,0.42,0.055,0.38,look.hatColor);
     if (look.hat === 'bobble') ball(0,crown+0.28,-0.12,0.13,0.13,0.13,'#f7e9d7');
   }
+  if(!split)animalTail(b,look,rig);
+}
+function animalTail(b:MeshBuilder,look:Look,rig:Rig):void {
+  const r=rig.head,y=rig.headY,species=look.species!,fur=look.skin,cream=species==='fox'?'#f8e4ca':'#e8c6a5';
+  const ball=(x:number,yy:number,z:number,a:number,h:number,d:number,color:string)=>{b.setColor(color);smoothBall(b,x*r,y+yy*r,z*r,a*r,h*r,d*r,10,6);};
   b.setInk('body');
   if (species === 'fox' || species === 'cat') {
     ball(0,-2.0,-0.92,species === 'fox' ? 0.36 : 0.16,0.56,species === 'fox' ? 0.68 : 0.43,fur);
@@ -333,7 +339,7 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig): void {
 }
 
 /** Signature occupational details, attached to the rigid torso. */
-function coreAccessories(b:MeshBuilder,look:Look):void {
+function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
  if(!look.core)return;
  const rect=(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>{b.setInk('signature-'+c).setColor(c).box([x-w/2,y,z-d/2],[x+w/2,y+h,z+d/2]);};
  if(look.core==='Milo'){
@@ -341,12 +347,7 @@ function coreAccessories(b:MeshBuilder,look:Look):void {
    for(const x of [-.027,.027])rect('#e9dbbe',x,.22,.039,.012,.052,.012);
    rect('#75563c',0,.163,.061,.035,.026,.009);
  }else if(look.core==='Nini'){
-   const r=rigOf(look).head,y=rigOf(look).headY+.009,z=r*.99;
-   for(const x of [-r*.43,r*.43]){
-     rect('#455b76',x,y-.021,z,.047,.006,.012);rect('#455b76',x,y+.020,z,.047,.006,.012);
-     for(const dx of [-.023,.023])rect('#455b76',x+dx,y-.021,z,.006,.047,.012);
-   }
-   rect('#455b76',0,y,z,.032,.006,.013);
+   if(!splitHead)coreGlasses(b,look);
    rect('#eaf5f5',.024,.20,.046,.025,.032,.01);
    rect('#6c88a7',0,.238,.041,.046,.018,.014);
  }else if(look.core==='Kiki'){
@@ -369,6 +370,35 @@ function coreAccessories(b:MeshBuilder,look:Look):void {
  }
 }
 
+function coreGlasses(b:MeshBuilder,look:Look):void {
+ if(look.core!=='Nini')return;
+ const r=rigOf(look).head,y=rigOf(look).headY+.009,z=r*1.06;
+ const rect=(x:number,yy:number,w:number,h:number)=>{b.setInk('glasses').setColor('#455b76').box([x-w/2,yy,z-.006],[x+w/2,yy+h,z+.006]);};
+ for(const x of [-r*.43,r*.43]){
+   rect(x,y-.021,.047,.006);rect(x,y+.020,.047,.006);
+   for(const dx of [-.023,.023])rect(x+dx,y-.021,.006,.047);
+ }
+ rect(0,y,.032,.006);
+}
+/** Separate head and eyes for the five core residents; legacy static figures remain unchanged. */
+export function buildCoreFace(look:Look,ink:number|string):{head:MeshData;eyes:MeshData;smile:MeshData}{
+ const rig=rigOf(look),r=rig.head,y=rig.headY;
+ const head=new MeshBuilder({ink});animalHead(head,look,rig,true);coreGlasses(head,look);
+ const eyes=new MeshBuilder({ink});eyes.setInk('eyes').setPattern(PATTERN.none);
+ const eh=look.core==='Nini'?.157:look.core==='Kiki'?.115:look.core==='Lumi'?.142:.13;
+ const ew=look.core==='Kiki'?.134:look.core==='Milo'?.095:.105;
+ for(const side of [-1,1]){
+   eyes.setColor('#302a29');smoothBall(eyes,side*.43*r,y+.10*r,.91*r,ew*r,eh*r,.075*r,12,6);
+   eyes.setColor('#fff8ed');smoothBall(eyes,side*.46*r,y+.15*r,.97*r,.028*r,.035*r,.025*r,8,4);
+ }
+ const smile=new MeshBuilder({ink});smile.setInk('smile').setColor('#62463b');
+ for(let i=0;i<9;i++){
+   const x=(i-4)*.04,yy=-.55+.9*x*x,z=1.09-.7*x*x;
+   smoothBall(smile,x*r,y+yy*r,z*r,.038*r,.023*r,.018*r,8,4);
+ }
+ return {head:head.build(),eyes:eyes.build(),smile:smile.build()};
+}
+
 /** Round a head: enough sides that its outline reads round close up (fly mode), few enough for a crowd. */
 const HEAD_SEGMENTS = 12;
 
@@ -376,7 +406,7 @@ const HEAD_SEGMENTS = 12;
  * The five pieces of one person. `ink` namespaces the ink groups: pass the
  * person's id, so two people standing together get a line between them.
  */
-export function buildPerson(look: Look, ink: number | string): PersonMeshes {
+export function buildPerson(look: Look, ink: number | string, splitHead=false): PersonMeshes {
   const rig = rigOf(look);
   const piece = (draw: (b: MeshBuilder) => void): MeshData => {
     const b = new MeshBuilder({ ink });
@@ -384,7 +414,7 @@ export function buildPerson(look: Look, ink: number | string): PersonMeshes {
     return b.build();
   };
   return {
-    body: piece((b) => body(b, look, rig)),
+    body: piece((b) => body(b, look, rig, splitHead&&!!look.core)),
     legL: piece((b) => leg(b, look, rig)),
     legR: piece((b) => leg(b, look, rig)),
     armL: piece((b) => arm(b, look, rig)),
