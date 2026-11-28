@@ -7,7 +7,7 @@ export const LAB_STEPS:readonly {stage:LabStage;label:string;duration:number}[]=
  {stage:'test',label:'功能测试',duration:4}
 ];
 export const LAB_HOME={x:19.5,z:19.5};
-export const LAB_DEST={x:21.5,z:22.5};
+export const LAB_DEST={x:21.5,z:21.5};
 export interface LabPoint{x:number;y:number;z:number;}
 export interface LabSnapshot{phase:string;stage?:LabStage;progress:number;stageProgress:number;ready:boolean;projects:number;queued:boolean;open:boolean;robot:LabPoint&{heading:number;moving:boolean;visible:boolean;status:string};trips:number;}
 const eligible=(nav:NavGraph,i:number)=>{const n=nav.nodes[i];return !!n&&keyY(n.cell)===1&&!n.clutter&&['path','plaza','garden','grass'].includes(n.surface);};
@@ -32,7 +32,7 @@ export function robotPath(nav:NavGraph,from:number,to:number):LabPoint[]|null{
 }
 export function createLab(){
  let index=0,elapsed=0,queued=true,ready=false,projects=0,open=false,working=false,trips=0;
- let route:LabPoint[]|null=null,at=0,wait=0,returning=false,graph:NavGraph|null=null;
+ let route:LabPoint[]|null=null,returnRoute:LabPoint[]|null=null,at=0,wait=0,returning=false,graph:NavGraph|null=null;
  let robot={x:LAB_HOME.x,y:CELL_H+.025,z:LAB_HOME.z,heading:0,moving:false,visible:false,status:'尚未完成'};
  function step(dt:number,nav:NavGraph,day:boolean,atWork:boolean,occupied:(x:number,z:number)=>boolean){
    open=day;working=day&&atWork&&queued;
@@ -46,7 +46,7 @@ export function createLab(){
    const home=nearest(nav,LAB_HOME.x,LAB_HOME.z);
    if(graph!==nav){
      graph=nav;
-     if(route){route=null;returning=false;wait=0;robot.status='路线已变化，请重新派遣';}
+     if(route){route=null;returnRoute=null;returning=false;wait=0;robot.status='路线已变化，请重新派遣';}
    }
    robot.visible=(ready||working&&index>=2)&&home>=0;
    if(!ready){if(home>=0)Object.assign(robot,point(nav,home));robot.status='研发中';return;}
@@ -58,7 +58,7 @@ export function createLab(){
    if(d<.015){
      Object.assign(robot,target);at++;
      if(at>=route.length){
-       if(!returning){trips++;returning=true;route=route.slice().reverse();at=1;wait=2;robot.status='到达 Rustle · 巡检';}
+       if(!returning){trips++;returning=true;route=returnRoute;returnRoute=null;at=1;wait=2;robot.status='到达 Rustle · 巡检';}
        else{route=null;returning=false;robot.status='已返回 · 待命';}
        robot.moving=false;
      }return;
@@ -73,10 +73,10 @@ export function createLab(){
    const done=LAB_STEPS.slice(0,index).reduce((a,b)=>a+b.duration,0);
    return {open,phase:!open?'休息中':working?s.label:queued?'等待 Nini 到岗':'研发完成 · 可派遣',stage:working?s.stage:undefined,progress:queued?Math.min(1,(done+elapsed)/total):ready?1:0,stageProgress:working?elapsed/s.duration:0,ready,projects,queued,robot:{...robot},trips};
  }
- return {step,snapshot,request(){if(!open||queued||route)return false;queued=true;index=0;elapsed=0;return true;},dispatch(nav:NavGraph){
+ return {step,snapshot,request(){if(!open||queued||route||Math.hypot(robot.x-LAB_HOME.x,robot.z-LAB_HOME.z)>.56)return false;queued=true;index=0;elapsed=0;return true;},dispatch(nav:NavGraph){
    if(!open||!ready||queued||route||!robot.visible)return false;
-   const from=nearest(nav,robot.x,robot.z),to=nearest(nav,LAB_DEST.x,LAB_DEST.z);
-   const path=robotPath(nav,from,to);if(!path||path.length<2)return false;
-   route=path;at=1;returning=false;wait=0;robot.status='前往 Rustle';return true;
+   const from=nearest(nav,robot.x,robot.z),to=nearest(nav,LAB_DEST.x,LAB_DEST.z),home=nearest(nav,LAB_HOME.x,LAB_HOME.z);
+   const path=robotPath(nav,from,to),back=robotPath(nav,to,home);if(!path||!back||path.length<2||back.length<2)return false;
+   route=path;returnRoute=back;at=1;returning=false;wait=0;robot.status='前往 Rustle';return true;
  }};
 }
