@@ -1,0 +1,39 @@
+// Whizwave shop and shared outdoor outings, driven by simulation time.
+export type OutdoorStage='stock'|'inspect'|'pack'|'camp'|'relax';
+export type Guest='Nini'|'Pip'|'Lumi';
+export const SHOP_STEPS=[{stage:'stock',label:'整理装备',seconds:4},{stage:'inspect',label:'检查装备',seconds:4},{stage:'pack',label:'准备户外套装',seconds:4}] as const;
+export const CAMP_STEPS=[{stage:'camp',label:'布置营地',seconds:5},{stage:'relax',label:'湖边休憩',seconds:8}] as const;
+export const CAMP_HOST={x:28.5,z:27.5},CAMP_GUEST={x:29.5,z:27.5};
+export interface OutdoorSnapshot{open:boolean;phase:string;stage?:OutdoorStage;progress:number;prepared:number;outings:number;guest:Guest|null;meeting:boolean;active:boolean;arrived:number;}
+export function createOutdoor(){
+ let open=false,working=false,shopStep=0,shopElapsed=0,prepared=0,outings=0;
+ let guest:Guest|null=null,meeting=false,active=false,wait=0,campStep=0,campElapsed=0,arrived=0;
+ let last='';
+ function clear(reason:string){guest=null;meeting=false;active=false;wait=0;campStep=0;campElapsed=0;arrived=0;last=reason;}
+ function step(dt:number,day:boolean,atShop:boolean,hostAtCamp:boolean,guestAtCamp:boolean,guestExists:boolean){
+   dt=Math.max(0,dt);open=day;working=day&&atShop&&!guest;
+   if(!day){if(guest)clear('天色已晚 · 活动结束');return;}
+   if(guest){
+     if(!guestExists){clear('同行居民已离开');return;}
+     arrived=Number(hostAtCamp)+Number(guestAtCamp);
+     if(!active){wait+=dt;if(arrived===2){active=true;meeting=false;campStep=0;campElapsed=0;}
+       else if(wait>=90){clear('集合超时 · 已取消');return;}
+     }
+     if(active){
+       if(arrived!==2){clear('居民离开 · 活动结束');return;}
+       campElapsed+=dt;
+       while(campStep<CAMP_STEPS.length&&campElapsed>=CAMP_STEPS[campStep]!.seconds){campElapsed-=CAMP_STEPS[campStep]!.seconds;campStep++;}
+       if(campStep===CAMP_STEPS.length){outings++;clear('本次露营完成');}
+     }
+     return;
+   }
+   if(working){shopElapsed+=dt;while(shopElapsed>=SHOP_STEPS[shopStep]!.seconds){shopElapsed-=SHOP_STEPS[shopStep]!.seconds;shopStep++;if(shopStep===SHOP_STEPS.length){shopStep=0;prepared++;}}}
+ }
+ function snapshot():OutdoorSnapshot{
+   const shop=SHOP_STEPS[shopStep]!,camp=CAMP_STEPS[Math.min(campStep,CAMP_STEPS.length-1)]!;
+   return {open,phase:!open?'休息中':guest?active?camp.label:'前往营地集合':working?shop.label:last||'Kiki 外出活动',
+     stage:active?camp.stage:working?shop.stage:undefined,progress:active?(campStep*5+campElapsed)/13:guest?arrived/2:working?(shopStep*4+shopElapsed)/12:0,
+     prepared,outings,guest,meeting,active,arrived};
+ }
+ return {step,snapshot,request(who:Guest){if(!open||guest||!['Nini','Pip','Lumi'].includes(who))return false;guest=who;meeting=true;active=false;wait=0;arrived=0;last='';return true;},cancel(){if(!guest)return false;clear('已取消活动');return true;}};
+}
