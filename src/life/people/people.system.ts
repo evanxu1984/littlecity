@@ -35,6 +35,7 @@ import { carriedMesh, HEAVY, HOLD_OF, holdAnchor, NOT_GROWN } from '@/parts/peop
 import { fineryLook, fineryMesh, isFinery } from '@/parts/people/finery';
 import { beachLook, beachMesh, isBeachWear } from '@/parts/people/beachwear';
 import { applyHold } from '@/parts/people/hands';
+import { coffeeGesture, coffeeGripMatrix } from '@/parts/people/coffee-grip';
 import { barbarianLook, barbarianMesh, isBarbarian, raiderGear } from '@/parts/people/barbarian';
 import type { Load } from './errand';
 import { scaresOf } from '../birds/scare';
@@ -408,14 +409,12 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
     d.shown = false;
   }
   const tumble = p.tumble ?? null;
-  const name = p.react ?? p.pose;
+  const name = p.cafePhase==='drinking'&&p.seat>=0&&!tumble ? 'sit' : p.react ?? p.pose;
   const walking = !tumble?.pose && (name === 'walk' || name === 'run' || name === 'panic');
   const pose = tumble?.pose ? { ...tumble.pose } : poseOf(name, walking ? p.stride : p.poseTime, p.rank);
   const drinking=p.cafePhase==='drinking'&&!tumble;
   const holdingCoffee=!tumble&&(drinking||p.cafePhase==='ready');
-  const cycle=p.poseTime%3.6;
-  const sip=drinking?Math.max(0,Math.min(1,(cycle-.45)/.65,(2.5-cycle)/.65)):0;
-  if(holdingCoffee){pose.armR=1.02+1.02*sip;pose.outR=.32-.21*sip;}
+  // Coffee takes precedence over incidental poses, umbrella and other handheld props.
   // L26: a strong gust, and a hand goes to the hat.
   if (gust && d.look.hat !== 'none' && (walking || name === 'stand')) {
     pose.armR = 2.95;
@@ -423,20 +422,21 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
   }
   // Hands on what they hold (hands.ts): the thing is placed, then the arms are posed onto it.
   // Seasons: in the rain, an umbrella for anyone walking or standing about with their hands free.
-  const tool = tumble ? null :
+  const tool = tumble || holdingCoffee ? null :
     toolOf(p, name) ??
     (sky.rain > 0.25 && !p.load && rand(0, p.id, 'umbrella') < 0.75 && (walking || name === 'stand' || name === 'look' || name === 'chat')
       ? UMBRELLAS[Math.floor(rand(0, p.id, 'umbrella-colour') * UMBRELLAS.length)]!
       : null);
   // A load is in the hands whatever the pose (a cheer, a turn to look, a flinch): only the scythe leaves them, to mow.
-  const holding = p.load !== null && name !== 'mow';
+  const holding = !holdingCoffee && p.load !== null && name !== 'mow';
   const longTool = applyHold(pose, d.rig, {
-    tool: tool ?? (walking && !tumble && p.carrying && !p.load ? (p.work?.job === 'baker' ? 'tray' : 'sack') : null),
+    tool: tool ?? (walking && !tumble && !holdingCoffee && p.carrying && !p.load ? (p.work?.job === 'baker' ? 'tray' : 'sack') : null),
     load: holding ? p.load : null,
     hold: holding ? HOLD_OF[p.load!] : null,
     anchor: holding ? holdAnchor(p.load!) : null,
   });
   if (holding && walking && HEAVY.has(p.load!)) pose.lean += 0.14;
+  const coffee=holdingCoffee?coffeeGesture(pose,d.look,p.poseTime,drinking):null;
   const sitting = name === 'sit' && p.seat >= 0;
   const scale = d.look.scale * (edge ? 1 : 0.35 + 0.65 * p.fade) * (tumble?.grow ?? 1) * (p.raider ? raiderScale() : 1);
   const away = edge ? 1 - p.fade : 0;
@@ -477,7 +477,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
     d.shown = false; // place it now
   }
   // An errand's load: in the hands, at the body's frame (a scythe off the shoulder and in the hands while mowing).
-  const load = name === 'mow' ? null : p.load;
+  const load = name === 'mow'||holdingCoffee ? null : p.load;
   if (d.load && d.load.kind !== load) {
     d.load.handle.release();
     d.load = null;
@@ -486,20 +486,9 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
     d.load = { kind: load, handle: stage.spawnMesh(carriedMesh(load), world.subarray(0, 16)) };
     d.shown = false;
   }
-  // Coffee cup follows the right-hand transform, rather than floating over the seat.
-  if(holdingCoffee){
-    const m=new Float32Array(world.subarray(64,80));
-    const c=Math.cos(p.heading),s=Math.sin(p.heading);
-    // Keep the mug body beyond the palm and clear of the torso; handle is on the inward side.
-    const side=.055*scale,forward=.035*scale;
-    m[12]=m[12]!-m[4]!*d.rig.arm+c*side+s*forward;
-    m[13]=m[13]!-m[5]!*d.rig.arm+.012*scale;
-    m[14]=m[14]!-m[6]!*d.rig.arm-s*side+c*forward;
-    const mugScale=scale*1.18;
-    const tilt=-.16*sip,ct=Math.cos(tilt),st=Math.sin(tilt);
-    m[0]=c*mugScale;m[1]=0;m[2]=-s*mugScale;
-    m[4]=s*st*mugScale;m[5]=ct*mugScale;m[6]=c*st*mugScale;
-    m[8]=s*ct*mugScale;m[9]=-st*mugScale;m[10]=c*ct*mugScale;
+  // The outer curve of the handle is locked to the animated paw's real centre.
+  if(coffee){
+    const m=coffeeGripMatrix(world.subarray(64,80),d.rig,p.heading,scale,coffee);
     if(!d.cafeCup)d.cafeCup=stage.spawnMesh(cupMesh(),m);
     d.cafeCup.setMatrix(m);d.cafeCup.setVisible(true);
   }else if(d.cafeCup){d.cafeCup.release();d.cafeCup=null;}
