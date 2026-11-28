@@ -176,6 +176,35 @@ function arm(b: MeshBuilder, look: Look, rig: Rig): void {
   smoothBall(b, 0, -len + hand * 0.45, 0, w * 0.62, hand * 0.5, d * 0.55, 5, 3);
 }
 
+// Smooth forward-only clothing contour: each adult has a different fullness.
+function bustDepth(look:Look):number {
+  return look.core==='Nini'?.036:look.core==='Kiki'?.030:look.core==='Lumi'?.043:0;
+}
+function bustCurve(y:number):number {
+  const t=Math.max(0,Math.min(1,(y-.177)/.089));
+  return Math.sin(Math.PI*t)**2;
+}
+// Deform the continuous top surface, rather than layering protruding spheres.
+// Correct normals using the inverse transpose of the deformation Jacobian.
+function fittedTop(b:MeshBuilder,look:Look,segs:number):void {
+  const top=new MeshBuilder();
+  top.setColor(look.top).setInk('body').setPattern(PATTERN.none);
+  smoothLathe(top,[[.065,.142],[.049,.169],[.046,.188],[.054,.201],[.059,.218],[.060,.239],[.047,.257],[.030,.282],[0,.29]],{segments:segs,crease:1.2});
+  const mesh=top.build(),depth=bustDepth(look);
+  for(let i=0;i<mesh.position.length;i+=3){
+    const y=mesh.position[i+1]!,z=mesh.position[i+2]!;
+    if(z<=0||y<=.177||y>=.266)continue;
+    const t=(y-.177)/.089,ratio=z/.060;
+    const a=depth*bustCurve(y);
+    const dy=depth*Math.PI*Math.sin(2*Math.PI*t)/.089*ratio*ratio;
+    const dz=1+2*a*z/(.060*.060);
+    mesh.position[i+2]=z+a*ratio*ratio;
+    const nx=mesh.normal[i]!,nz=mesh.normal[i+2]!/dz,ny=mesh.normal[i+1]!-dy*nz;
+    const len=Math.hypot(nx,ny,nz)||1;
+    mesh.normal[i]=nx/len;mesh.normal[i+1]=ny/len;mesh.normal[i+2]=nz/len;
+  }
+  b.add(mesh);
+}
 function body(b: MeshBuilder, look: Look, rig: Rig, splitHead=false): void {
   const g = look.girth;
   const segs = look.core?20:10;
@@ -190,10 +219,7 @@ function body(b: MeshBuilder, look: Look, rig: Rig, splitHead=false): void {
       b.setColor(look.bottom);
       smoothLathe(b,[[0,.098],[.051,.103],[hem,.125],[.065,.145],[.047,.168]],{segments:segs,crease:1.2});
       b.setColor(look.top);
-      smoothLathe(b,[[.065,.142],[.049,.169],[.046,.188],[.059,.218],[.060,.239],[.047,.257],[.030,.282],[0,.29]],{segments:segs,crease:1.2});
-      // A continuous, clothed upper-body contour, without exaggerated anatomical detail.
-      b.setColor(look.top);
-      smoothBall(b,0,.222,.027,.052,.035,.044,16,8);
+      fittedTop(b,look,segs);
       if(!kiki){
         // Nini wears a short tailored tunic; Lumi a longer belted coat, with leggings.
         const y=nini?.112:.087;
@@ -377,7 +403,12 @@ function animalTail(b:MeshBuilder,look:Look,rig:Rig):void {
 /** Signature occupational details, attached to the rigid torso. */
 function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
  if(!look.core)return;
- const rect=(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>{b.setInk('signature-'+c).setColor(c).box([x-w/2,y,z-d/2],[x+w/2,y+h,z+d/2]);};
+ const rect=(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>{
+   // Keep forward-facing accessories outside the tailored clothing surface.
+   const lift=z>0&&feminine(look)?bustDepth(look)*.8*bustCurve(y+h*.5)*Math.max(0,1-(x/(.061*look.girth))**2):0;
+   z+=lift;
+   b.setInk('signature-'+c).setColor(c).box([x-w/2,y,z-d/2],[x+w/2,y+h,z+d/2]);
+ };
  if(look.core==='Milo'){
    rect('#e9dbbe',0,.14,.048,.079,.10,.018);
    for(const x of [-.027,.027])rect('#e9dbbe',x,.22,.039,.012,.052,.012);
@@ -386,15 +417,15 @@ function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
    if(!splitHead)coreGlasses(b,look);
    rect('#eaf5f5',.024,.20,.046,.025,.032,.01);
    rect('#6c88a7',0,.238,.047,.046,.018,.014);
-   rect('#e0edf3',0,.177,.055,.010,.062,.008);
+   for(let j=0;j<7;j++)rect('#e0edf3',0,.177+j*.009,.055,.010,.010,.008);
    for(const yy of [.188,.211,.234])rect('#e4edf1',0,yy,.060,.008,.008,.008);
  }else if(look.core==='Kiki'){
    rect('#344e40',0,.15,-.068,.091,.10,.055);
    rect('#dbbc79',0,.184,-.10,.072,.025,.009);
-   for(const x of [-.035,.035])rect('#344e40',x,.17,.043,.013,.09,.012);
+   for(const x of [-.035,.035])for(let j=0;j<9;j++)rect('#344e40',x,.17+j*.010,.043,.013,.011,.012);
    rect('#d2b47c',0,.236,.044,.063,.019,.013);
    rect('#d2b47c',.032,.214,.046,.022,.025,.011);
-   rect('#b3c6a8',0,.174,.057,.008,.077,.009);
+   for(let j=0;j<8;j++)rect('#b3c6a8',0,.174+j*.0095,.057,.008,.0105,.009);
    for(const x of [-.034,.034])rect('#405a46',x,.155,.045,.023,.015,.010);
  }else if(look.core==='Pip'){
    rect('#627c9d',0,.14,.05,.085,.068,.014);
@@ -402,7 +433,7 @@ function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
    rect('#f4dca0',0,.164,.061,.038,.024,.008);
    rect('#47617b',.044,.145,.044,.022,.042,.015);
  }else if(look.core==='Lumi'){
-   for(const x of [-.032,.032])rect('#3a323d',x,.19,.047,.009,.08,.01);
+   for(const x of [-.032,.032])for(let j=0;j<8;j++)rect('#3a323d',x,.19+j*.010,.047,.009,.011,.01);
    rect('#34343d',0,.15,.061,.075,.046,.035);
    rect('#b8c2cc',0,.156,.084,.037,.033,.023);
    rect('#374f63',0,.163,.1,.022,.020,.008);
