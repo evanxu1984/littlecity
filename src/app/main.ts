@@ -32,7 +32,8 @@ import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
 import { crowdOf } from '@/life/doors/table';
-import { CORE_CAST, coreProfileOf } from '@/parts/people/person';
+import { CORE_CAST, coreProfileOf, type CoreProfile } from '@/parts/people/person';
+import { CORE_ROUTINES } from '@/life/people/animal-routines';
 import { mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { applyCalendar } from '@/life/season';
@@ -329,6 +330,49 @@ function updateLandmarks():void{
     el.style.left=x+'px';el.style.top=yy+'px';placed.push({x,y:yy,w,h});
   }
 }
+// Protagonist directory, live activity and optional continuous orbit-camera tracking.
+let selectedCast:CoreProfile|undefined;
+let followingCast=false;
+let lastCastStatus='';
+const castPanel=document.createElement('section');
+Object.assign(castPanel.style,{position:'absolute',left:'12px',top:'max(92px, 14vh)',width:'min(248px, calc(100vw - 24px))',pointerEvents:'auto',padding:'10px',borderRadius:'13px',background:'#fffaf0f5',color:'#34453e',boxShadow:'0 3px 14px #0002',font:'13px/1.45 system-ui,sans-serif'});
+const castHeader=document.createElement('button');castHeader.type='button';castHeader.textContent='小镇居民 · 5';
+Object.assign(castHeader.style,{border:'0',background:'transparent',font:'600 14px system-ui',color:'inherit',cursor:'pointer',padding:'2px 0'});
+const castBody=document.createElement('div');castBody.hidden=true;
+const castNav=document.createElement('div');Object.assign(castNav.style,{display:'flex',gap:'4px',flexWrap:'wrap',marginTop:'8px'});
+const castDetails=document.createElement('div');Object.assign(castDetails.style,{margin:'8px 0',whiteSpace:'pre-line',fontSize:'12px'});
+const castFollow=document.createElement('button');castFollow.type='button';castFollow.textContent='跟随角色';
+const castHome=document.createElement('button');castHome.type='button';castHome.textContent='返回全景';
+for(const b of [castFollow,castHome])Object.assign(b.style,{border:'1px solid #bacabd',borderRadius:'8px',padding:'5px 8px',background:'#f4f6ec',color:'#345345',cursor:'pointer',marginRight:'5px'});
+function selectCast(profile:CoreProfile,follow:boolean):void{
+ selectedCast=profile;followingCast=follow;castBody.hidden=false;lastCastStatus='';
+ const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile);
+ if(p&&p.visible)view.setCamera({target:[p.x,p.y/.8+.35,p.z],zoom:9,pitch:30});
+ else {const h=CORE_ROUTINES[profile.name].home;view.setCamera({target:[h.x+.5,1.5,h.z+.5],zoom:7,pitch:32});}
+}
+for(const profile of CORE_CAST){
+ const b=document.createElement('button');b.type='button';b.textContent=profile.name;
+ Object.assign(b.style,{background:profile.color,color:'white',border:'0',borderRadius:'7px',padding:'5px 7px',cursor:'pointer',font:'600 11px system-ui'});
+ b.addEventListener('click',()=>selectCast(profile,false));castNav.append(b);
+}
+castHeader.addEventListener('click',()=>{castBody.hidden=!castBody.hidden;if(!castBody.hidden&&!selectedCast)selectCast(CORE_CAST[0]!,false);});
+castFollow.addEventListener('click',()=>{if(!selectedCast)return;followingCast=!followingCast;lastCastStatus='';if(followingCast)selectCast(selectedCast,true);});
+castHome.addEventListener('click',()=>{followingCast=false;view.setCamera(scenarioCamera??homeCamera());lastCastStatus='';});
+castBody.append(castNav,castDetails,castFollow,castHome);castPanel.append(castHeader,castBody);landmarkLayer.append(castPanel);
+canvas.addEventListener('pointerdown',()=>{followingCast=false;lastCastStatus='';});
+function updateCastPanel():void{
+ if(scn?.name!=='animal-town-v4'||!selectedCast||view.getEyeCamera())return;
+ const profile=selectedCast,routine=CORE_ROUTINES[profile.name];
+ const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile);
+ let status='等待居民生成';
+ if(p){
+   status=p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
+   if(followingCast&&p.visible&&!p.inCloud)view.setCamera({target:[p.x,p.y/.8+.35,p.z]});
+ }
+ const body=profile.name+' · '+profile.role+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status;
+ const state=body+'|'+followingCast;
+ if(lastCastStatus!==state){castDetails.textContent=body;castFollow.textContent=followingCast?'停止跟随':'跟随角色';lastCastStatus=state;}
+}
 // Five named protagonists: screen-space labels anchored to live resident positions.
 const castLabels = CORE_CAST.map(profile=>{
  const el=document.createElement('button'); el.type='button';el.textContent=profile.name;
@@ -336,8 +380,7 @@ const castLabels = CORE_CAST.map(profile=>{
  Object.assign(el.style,{position:'absolute',display:'none',transform:'translate(-50%,-100%)',pointerEvents:'auto',border:'1px solid #fff',borderRadius:'12px',background:profile.color,color:'#fff',padding:'3px 8px',font:'600 11px/1.15 system-ui',boxShadow:'0 1px 5px #0004',cursor:'pointer',whiteSpace:'nowrap'});
  el.addEventListener('pointerdown',e=>e.stopPropagation());
  el.addEventListener('click',e=>{
-   e.stopPropagation();const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile&&p.visible);
-   if(p)view.setCamera({target:[p.x,p.y/.8+.35,p.z],zoom:Math.max(10,view.getCamera().zoom),pitch:29});
+   e.stopPropagation();selectCast(profile,true);
  });
  landmarkLayer.append(el);return el;
 });
@@ -363,6 +406,7 @@ function updateCastLabels():void{
  }
 }
 function render(): void {
+  updateCastPanel();
   view.render(signals);
   updateLandmarks();
   updateCastLabels();
