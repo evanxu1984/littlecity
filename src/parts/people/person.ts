@@ -24,7 +24,10 @@ import { PERSON } from '@/style/people';
 export type HairStyle = 'short' | 'bob' | 'bun' | 'long' | 'bald';
 export type HatStyle = 'none' | 'straw' | 'cap' | 'bobble' | 'helmet';
 
+export type AnimalSpecies = 'bear' | 'rabbit' | 'cat' | 'fox' | 'capybara';
+
 export interface Look {
+  species?: AnimalSpecies;
   skin: string;
   hair: string;
   top: string;
@@ -54,8 +57,11 @@ export function lookOf(seed: number, child = false): Look {
   const hairStyle: HairStyle = hairRoll < 0.36 ? 'short' : hairRoll < 0.6 ? 'bob' : hairRoll < 0.76 ? 'bun' : hairRoll < 0.94 ? 'long' : 'bald';
   const hatRoll = r('hat');
   const hat: HatStyle = hatRoll < 0.14 ? 'straw' : hatRoll < 0.24 ? 'cap' : hatRoll < 0.3 ? 'bobble' : 'none';
+  const species = pickOf<AnimalSpecies>(['bear', 'rabbit', 'cat', 'fox', 'capybara'], r('species'));
+  const fur: Record<AnimalSpecies, string> = { bear: '#a77b57', rabbit: '#f1dfc8', cat: '#a6a4ae', fox: '#d88b50', capybara: '#b58a65' };
   return {
-    skin: pickOf(PERSON.skin, r('skin')),
+    species,
+    skin: fur[species],
     hair: pickOf(PERSON.hair, r('hair')),
     top,
     bottom,
@@ -168,6 +174,10 @@ function body(b: MeshBuilder, look: Look, rig: Rig): void {
       smoothLathe(b, [[0.058, 0.152], [0.057, 0.21], [0.05, 0.25], [0.03, 0.283], [0, 0.29]], { segments: segs, crease: 1.2 });
     }
   });
+  if (look.species) {
+    animalHead(b, look, rig);
+    return;
+  }
   // The head and its hair: one soft body (src/gen/soft.ts), so the pen draws the round of the head
   // and nothing across the face or where the hair lies on it; the hair is its colour, not a line.
   const r = rig.head, cy = rig.headY;
@@ -229,6 +239,38 @@ function body(b: MeshBuilder, look: Look, rig: Rig): void {
       b.setColor(PALETTE.white);
       smoothBall(b, 0, top + 0.04, -0.01, r * 0.3, r * 0.3, r * 0.3, 7, 4);
     }
+  }
+}
+
+/** Animal Town: rigid head and tail geometry, preserving the original five-piece rig. */
+function animalHead(b: MeshBuilder, look: Look, rig: Rig): void {
+  const r = rig.head, y = rig.headY, species = look.species!;
+  const ball = (x: number, yy: number, z: number, a: number, h: number, d: number, color: string): void => {
+    b.setColor(color);
+    smoothBall(b, x*r, y+yy*r, z*r, a*r, h*r, d*r, 10, 6);
+  };
+  const fur = look.skin, cream = species === 'fox' ? '#f8e4ca' : '#e8c6a5';
+  b.setInk('head').setPattern(PATTERN.none);
+  ball(0,0,0,1.10,0.98,0.98,fur);
+  for (const side of [-1,1]) {
+    const rabbit = species === 'rabbit', pointed = species === 'cat' || species === 'fox';
+    const ex = side*(rabbit ? 0.48 : 0.76);
+    const ey = rabbit ? 1.48 : pointed ? 0.92 : 0.74;
+    const eh = rabbit ? 0.85 : pointed ? 0.53 : species === 'capybara' ? 0.23 : 0.37;
+    ball(ex,ey,0, rabbit ? 0.25 : 0.34,eh,0.24,fur);
+    ball(ex,ey,0.18,rabbit ? 0.13 : 0.18,eh*0.68,0.09,'#d6a69a');
+    ball(side*0.43,0.10,0.89,0.105,0.13,0.075,'#302a29');
+    ball(side*0.46,0.15,0.95,0.028,0.035,0.025,'#fff8ed');
+  }
+  const capy = species === 'capybara';
+  ball(0,-0.34,0.81,capy ? 0.64 : 0.48,capy ? 0.36 : 0.31,capy ? 0.52 : 0.32,cream);
+  ball(0,-0.23,capy ? 1.28 : 1.11,0.15,0.095,0.09,'#49352e');
+  b.setInk('body');
+  if (species === 'fox' || species === 'cat') {
+    ball(0,-2.0,-0.92,species === 'fox' ? 0.36 : 0.16,0.56,species === 'fox' ? 0.68 : 0.43,fur);
+    if (species === 'fox') ball(0,-1.79,-1.43,0.23,0.28,0.29,cream);
+  } else if (species === 'rabbit') {
+    ball(0,-2.05,-0.72,0.28,0.28,0.28,'#fff2df');
   }
 }
 
