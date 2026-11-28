@@ -29,6 +29,7 @@ import { columnIndex, DIR4, key, keyX, keyY, keyZ, SIZE_X, SIZE_Z, type CellKey,
 import { hash, rand } from '@/core/rand';
 import { CORE_ROUTINES, CORE_PREFIX, routineOf, type TownStop } from './animal-routines';
 import { MENU, STAGE_LABEL, advanceOrder, orderStage, preferredDrink, type Drink, type BrewStage, type BrewOrder } from './rustle';
+import { createLab, type LabSnapshot, type LabStage } from './ai-lab';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
@@ -93,6 +94,7 @@ export interface Goal {
   coreStop?: string;
   coreCell?: CellKey;
   cafeStop?: 'counter'|'order'|'seat';
+  labWork?: boolean;
 }
 
 export interface Person {
@@ -104,6 +106,8 @@ export interface Person {
   brewStage?: BrewStage;
   brewDrink?: Drink;
   brewProgress?: number;
+  labStage?: LabStage;
+  labProgress?: number;
   readonly id: string;
   home: StructureId;
   readonly index: number;
@@ -297,6 +301,9 @@ export interface CafeSnapshot { open:boolean; served:number; completed:number; w
 export interface Crowd {
   readonly cafe?: CafeSnapshot;
   requestCoffee?(id:string,drink:Drink):boolean;
+  readonly lab?: LabSnapshot;
+  requestResearch?():boolean;
+  dispatchRobot?():boolean;
   readonly people: readonly Person[];
   readonly nav: NavGraph | null;
   readonly router: Router | null;
@@ -737,6 +744,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
+  const lab=createLab();
   let cafeService:BrewOrder|null=null,cleanRemaining=0;
   let cafeServed=0,cafeCompleted=0,cafeOpen=false,cafeRevenue=0;
   const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
@@ -791,11 +799,13 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const coreGoal = (p:Person, time:TimeSignal, override?:Goal['cafeStop']):Goal|null => {
     const routine=routineOf(p.id);
     if(!routine||!nav||p.node<0||(!time.isDay&&!time.isDawn))return null;
-    const cafeStop=override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!time.isDawn&&p.trips%4===2))?'order':undefined);
+    const labPriority=p.id===CORE_PREFIX+'Nini'&&lab.snapshot().queued&&!p.cafeRequest;
+    const cafeStop=override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!time.isDawn&&p.trips%4===2))?'order':undefined);
     const stop:TownStop = cafeStop==='counter'?{label:'Rustle 咖啡操作台',x:20.5,z:22.5}:
       cafeStop==='order'?{label:'Rustle 点单区',x:21.5,z:22.5}:
       cafeStop==='seat'?{label:'Rustle 露台座位',x:22.5,z:22.5}:
-      time.isDawn||p.trips%4<2?routine.work:routine.hobby;
+      labPriority||time.isDawn||p.trips%4<2?routine.work:routine.hobby;
+    const labWork=!cafeStop&&p.id===CORE_PREFIX+'Nini'&&stop===routine.work;
     let best=-1,score=Infinity;
     for(let i=0;i<nav.nodes.length;i++){
       const n=nav.nodes[i]!;
@@ -805,8 +815,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     }
     if(best<0||score>4)return null;
     const c=nodeCentre(nav,best);
-    if(cafeStop&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
-    return {kind:'haunt',node:best,haunt:null,door:null,spot:cafeStop==='seat'?{x:c.x,z:c.z}:cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:NaN,pose:cafeStop==='seat'?'sit':cafeStop?'stand':'look',linger:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{})};
+    if((cafeStop||labWork)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
+    return {kind:'haunt',node:best,haunt:null,door:null,spot:cafeStop==='seat'||cafeStop==='counter'||labWork?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork?Math.PI:NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork?'stand':'look',linger:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{})};
   };
   const nextGoal = (p: Person, time: TimeSignal, fromHome: boolean): Goal | null => {
     p.trips++;
@@ -1837,6 +1847,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
 
   const crowd: Crowd = {
+    get lab(){return lab.snapshot();},
+    requestResearch(){return lab.request();},
+    dispatchRobot(){return !!nav&&lab.dispatch(nav);},
     get cafe(){
       const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
       const active=people.find(p=>p.id===cafeService?.id);
@@ -2094,6 +2107,13 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       doors.step(dt);
       follow(dt);
       stepCafe(dt,time);
+      const nini=people.find(p=>p.id===CORE_PREFIX+'Nini');
+      if(nini){
+        const atWork=nini.visible&&nini.mode==='linger'&&!!nini.goal?.labWork;
+        lab.step(dt,nav,time.isDay||time.isDawn,atWork,(x,z)=>people.some(p=>p.visible&&p.mode==='walk'&&Math.hypot(p.x-x,p.z-z)<.27));
+        const status=lab.snapshot();nini.labStage=status.stage;nini.labProgress=status.stageProgress;
+        if(status.stage)nini.timer=Math.max(nini.timer,2);
+      }
       let plans = Math.max(1, Math.round(PEOPLE.plansPerFrame));
       const n = people.length;
       for (let i = 0; i < n; i++) {
