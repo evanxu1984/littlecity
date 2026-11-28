@@ -91,9 +91,12 @@ export interface Goal {
   errand?: ErrandStep;
   coreStop?: string;
   coreCell?: CellKey;
+  cafeStop?: 'counter'|'order'|'seat';
 }
 
 export interface Person {
+  cafePhase?: 'waiting'|'brewing'|'ready'|'drinking';
+  cafeSince?: number;
   readonly id: string;
   home: StructureId;
   readonly index: number;
@@ -283,7 +286,9 @@ export interface CrowdOptions {
   favour?(h: Haunt): number;
 }
 
+export interface CafeSnapshot { open:boolean; served:number; completed:number; waiting:number; customer:string; phase:string; }
 export interface Crowd {
+  readonly cafe?: CafeSnapshot;
   readonly people: readonly Person[];
   readonly nav: NavGraph | null;
   readonly router: Router | null;
@@ -724,11 +729,50 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
-  const coreGoal = (p:Person, time:TimeSignal):Goal|null => {
+  let cafeService:{id:string;remaining:number}|null=null;
+  let cafeServed=0,cafeCompleted=0,cafeOpen=false;
+  const atCafe=(p:Person,stop:Goal['cafeStop'])=>p.visible&&p.mode==='linger'&&p.goal?.cafeStop===stop;
+  const stepCafe=(dt:number,time:TimeSignal):void=>{
+    cafeOpen=time.isDay||time.isDawn;
+    const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
+    const available=!!milo&&atCafe(milo,'counter');
+    if(!cafeOpen){
+      cafeService=null;
+      for(const p of people)if(p.cafePhase){p.cafePhase=undefined;if(p.mode==='linger'&&p.goal?.cafeStop)p.timer=0;}
+      return;
+    }
+    if(available&&milo)milo.timer=Math.max(milo.timer,2);
+    for(const p of people){
+      if(!p.cafePhase)continue;
+      if(p.cafePhase==='drinking'&&!atCafe(p,'seat'))p.cafePhase=undefined;
+      if((p.cafePhase==='waiting'||p.cafePhase==='brewing')&&!atCafe(p,'order'))p.cafePhase=undefined;
+      if(p.cafePhase==='waiting'||p.cafePhase==='brewing'){
+        if(time.seconds-(p.cafeSince??time.seconds)>55){p.cafePhase=undefined;p.timer=0;}
+        else p.timer=Math.max(p.timer,2);
+      }
+    }
+    if(cafeService){
+      const p=people.find(q=>q.id===cafeService!.id);
+      if(!p||!atCafe(p,'order')||p.cafePhase!=='brewing'){cafeService=null;}
+      else if(available){
+        cafeService.remaining-=dt;
+        if(cafeService.remaining<=0){p.cafePhase='ready';p.timer=0;cafeServed++;cafeService=null;}
+      }
+    }
+    if(milo&&available)milo.pose=cafeService?'tend':'stand';
+    if(!cafeService&&available&&!people.some(p=>p.cafePhase==='ready'||p.cafePhase==='drinking'||p.mode==='walk'&&p.goal?.cafeStop==='seat')){
+      const p=people.filter(q=>q.cafePhase==='waiting'&&atCafe(q,'order')).sort((a,b)=>(a.cafeSince??0)-(b.cafeSince??0)||a.id.localeCompare(b.id))[0];
+      if(p){p.cafePhase='brewing';cafeService={id:p.id,remaining:5};}
+    }
+  };
+  const coreGoal = (p:Person, time:TimeSignal, override?:Goal['cafeStop']):Goal|null => {
     const routine=routineOf(p.id);
     if(!routine||!nav||p.node<0||(!time.isDay&&!time.isDawn))return null;
-    const stop:TownStop = time.isDawn || p.trips%4<2 ? routine.work :
-      p.trips%4===2 ? {label:'Rustle 咖啡馆',x:21.5,z:22.5} : routine.hobby;
+    const cafeStop=override??(p.id===CORE_PREFIX+'Milo'?'counter':!time.isDawn&&p.trips%4===2?'order':undefined);
+    const stop:TownStop = cafeStop==='counter'?{label:'Rustle 咖啡操作台',x:20.5,z:22.5}:
+      cafeStop==='order'?{label:'Rustle 点单区',x:21.5,z:22.5}:
+      cafeStop==='seat'?{label:'Rustle 露台座位',x:22.5,z:22.5}:
+      time.isDawn||p.trips%4<2?routine.work:routine.hobby;
     let best=-1,score=Infinity;
     for(let i=0;i<nav.nodes.length;i++){
       const n=nav.nodes[i]!;
@@ -738,13 +782,17 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     }
     if(best<0||score>4)return null;
     const c=nodeCentre(nav,best);
-    return {kind:'haunt',node:best,haunt:null,door:null,spot:freeSpot(p,best,{x:c.x,z:c.z}),face:NaN,pose:'look',linger:stop===routine.work?22:12,seat:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell};
+    if(cafeStop&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
+    return {kind:'haunt',node:best,haunt:null,door:null,spot:cafeStop==='seat'?{x:c.x,z:c.z}:cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:NaN,pose:cafeStop==='seat'?'sit':cafeStop?'stand':'look',linger:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{})};
   };
   const nextGoal = (p: Person, time: TimeSignal, fromHome: boolean): Goal | null => {
     p.trips++;
     if (p.leaving) return leaveGoal(p);
     if(routineOf(p.id)){
-      if(!time.isDay&&!time.isDawn)return fromHome?null:homeGoal(p);
+      if(p.cafePhase==='drinking'&&p.goal?.cafeStop==='seat'){if(p.timer<=0&&(time.isDay||time.isDawn))cafeCompleted++;p.cafePhase=undefined;}
+      if(!time.isDay&&!time.isDawn){p.cafePhase=undefined;return fromHome?null:homeGoal(p);}
+      if(p.cafePhase==='ready'){const seat=coreGoal(p,time,'seat');if(seat)return seat;p.cafePhase=undefined;}
+      if(p.cafePhase==='waiting'||p.cafePhase==='brewing')p.cafePhase=undefined;
       const goal=coreGoal(p,time);if(goal)return goal;
     }
     // The town's chains first: an errand under way goes on; a new one may be offered.
@@ -935,6 +983,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         if (p.work.structure !== undefined) events.bell?.(p.work.structure, p);
       }
     }
+    if(goal?.cafeStop==='order'){p.cafePhase='waiting';p.cafeSince=now?.seconds??0;}
+    else if(goal?.cafeStop==='seat'&&p.cafePhase==='ready'){p.cafePhase='drinking';}
+    else if(goal?.cafeStop!=='counter')p.cafePhase=undefined;
     if (!goal) {
       p.mode = 'linger';
       p.timer = 2;
@@ -1763,6 +1814,11 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
 
   const crowd: Crowd = {
+    get cafe(){
+      const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
+      const active=people.find(p=>p.id===cafeService?.id);
+      return {open:cafeOpen,served:cafeServed,completed:cafeCompleted,waiting:people.filter(p=>p.cafePhase==='waiting'||p.cafePhase==='brewing').length,customer:active?.id.slice(CORE_PREFIX.length)??'',phase:!cafeOpen?'休息中':cafeService?'制作咖啡':milo&&atCafe(milo,'counter')?'营业 · 等待顾客':'Milo 前往咖啡馆'};
+    },
     ashore(x, y, z, heading, look) {
       if (!nav) return null;
       const node = nearestNode(x, y, z);
@@ -2004,6 +2060,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       for (const p of people) claimDoors(p);
       doors.step(dt);
       follow(dt);
+      stepCafe(dt,time);
       let plans = Math.max(1, Math.round(PEOPLE.plansPerFrame));
       const n = people.length;
       for (let i = 0; i < n; i++) {
@@ -2185,6 +2242,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           continue;
         }
         if (goal.errand) opts.errands?.failed(p, goal.errand);
+        if(goal.cafeStop)p.cafePhase=undefined;
         // No way there. Home, if that can be reached; else stay a while.
         if (goal.kind !== 'home' && p.mode !== 'home') {
           const back = homeGoal(p);
