@@ -15,7 +15,7 @@ import type { Mat4Like } from '@/core/mat4';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SignalsDriver } from '@/life/api';
 import { MeshBuilder, type MeshData } from '@/gen/mesh';
 import { bubbleMesh, kiteMesh, lineMesh, TOOL_PIECE, toolMesh, UMBRELLAS, type Tool } from '@/parts/people/extras';
-import { buildPerson, DESIGN_HEIGHT, lookOf, PIECES, rigOf, CORE_CAST, coreLook, bindCoreProfile, type Look, type Rig } from '@/parts/people/person';
+import { buildPerson, buildCoreFace, DESIGN_HEIGHT, lookOf, PIECES, rigOf, CORE_CAST, coreLook, bindCoreProfile, type Look, type Rig } from '@/parts/people/person';
 import { poseOf, rigMatrices, sitDrop } from '@/parts/people/pose';
 import type { NavDoor } from '@/resolve/plan';
 import { PEOPLE, PERSON } from '@/style/people';
@@ -36,6 +36,7 @@ import { fineryLook, fineryMesh, isFinery } from '@/parts/people/finery';
 import { beachLook, beachMesh, isBeachWear } from '@/parts/people/beachwear';
 import { applyHold } from '@/parts/people/hands';
 import { coffeeGesture, coffeeGripMatrix } from '@/parts/people/coffee-grip';
+import { coreMotion,faceMotion,faceMatrices } from '@/parts/people/core-motion';
 import { barbarianLook, barbarianMesh, isBarbarian, raiderGear } from '@/parts/people/barbarian';
 import type { Load } from './errand';
 import { scaresOf } from '../birds/scare';
@@ -191,6 +192,7 @@ function drawArt(a: ScuffleArt, s: Scuffle, seconds: number): void {
 
 interface Drawn {
   cafeCup?: InstanceHandle | null;
+  face?: {head:InstanceHandle;eyes:InstanceHandle;smile:InstanceHandle}|null;
   look: Look;
   rig: Rig;
   handles: InstanceHandle[] | null;
@@ -365,7 +367,7 @@ function cupMesh():MeshData{
  }
  return rustleCup=b.build();
 }
-function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
+function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): void {
   // At the water or the map's edge people climb up into view or step down out of it; elsewhere they fade.
   const edge = p.edgeX !== 0 || p.edgeZ !== 0;
   const visible = p.visible && !p.inCloud && p.fade > (edge ? 0.001 : 0.02);
@@ -380,6 +382,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
     d.askew = null;
     d.finery?.setVisible(false);
     d.cafeCup?.setVisible(false);
+    if(d.face)for(const h of Object.values(d.face))h.setVisible(false);
     return;
   }
   // Seasons: each puts on (or takes off) their winter things at their own point as it turns cold.
@@ -396,13 +399,15 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
     d.rig = rigOf(d.look);
     if (d.handles) for (const h of d.handles) h.release();
     d.handles = null;
+    if(d.face)for(const h of Object.values(d.face))h.release();d.face=null;
     d.finery?.release();
     d.finery = null;
   }
   if (!d.handles) {
     // Built the first time they are seen, so a town of sixty does not mesh sixty people in one frame.
-    const meshes = buildPerson(d.look, p.id);
+    const meshes = buildPerson(d.look, p.id, !!d.look.core);
     d.handles = PIECES.map((piece) => stage.spawnMesh(meshes[piece], IDENTITY));
+    if(d.look.core){const face=buildCoreFace(d.look,p.id);d.face={head:stage.spawnMesh(face.head,IDENTITY),eyes:stage.spawnMesh(face.eyes,IDENTITY),smile:stage.spawnMesh(face.smile,IDENTITY)};}
     // L57: their wedding finery, over the figure.
     const extra = isFinery(p.costume) ? fineryMesh(d.look, d.rig, p.costume, p.id) : isBeachWear(p.costume) ? beachMesh(d.look, d.rig, p.costume, p.id) : isBarbarian(p.costume) ? barbarianMesh(d.look, d.rig, p.costume, p.id) : null;
     d.finery = extra ? stage.spawnMesh(extra, IDENTITY) : null;
@@ -436,6 +441,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
     anchor: holding ? holdAnchor(p.load!) : null,
   });
   if (holding && walking && HEAVY.has(p.load!)) pose.lean += 0.14;
+  if(!tumble)coreMotion(pose,d.look,seconds,walking,name==='stand'||name==='sit',holdingCoffee);
   const coffee=holdingCoffee?coffeeGesture(pose,d.look,p.poseTime,drinking):null;
   const sitting = name === 'sit' && p.seat >= 0;
   const scale = d.look.scale * (edge ? 1 : 0.35 + 0.65 * p.fade) * (tumble?.grow ?? 1) * (p.raider ? raiderScale() : 1);
@@ -492,6 +498,13 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean): void {
     if(!d.cafeCup)d.cafeCup=stage.spawnMesh(cupMesh(),m);
     d.cafeCup.setMatrix(m);d.cafeCup.setVisible(true);
   }else if(d.cafeCup){d.cafeCup.release();d.cafeCup=null;}
+  if(d.face){
+    const motion=faceMotion(d.look,seconds,walking,holdingCoffee,p.bubble,rand(0,p.id,'face-phase')*7);
+    if(tumble){motion.yaw=0;motion.pitch=0;}
+    const fm=faceMatrices(world.subarray(0,16),d.rig,motion);
+    d.face.head.setMatrix(fm.head);d.face.eyes.setMatrix(fm.eyes);d.face.smile.setMatrix(fm.head);
+    d.face.head.setVisible(true);d.face.eyes.setVisible(true);d.face.smile.setVisible(motion.smile&&!tumble);
+  }
   // A still figure is left alone: nothing moved, so the page need not redraw its shade.
   let same = d.shown;
   for (let i = 0; same && i < 96; i++) same = d.last[i] === world[i];
@@ -623,6 +636,7 @@ export default defineSystem<State>({
           d?.askew?.release();
           d?.finery?.release();
           d?.cafeCup?.release();
+          if(d?.face)for(const h of Object.values(d.face))h.release();
           drawn.delete(p);
         },
       },
@@ -696,7 +710,7 @@ export default defineSystem<State>({
       for (const p of state.crowd.people) {
         if (!p.tumble?.rot) continue;
         const d = state.drawn.get(p);
-        if (d) draw(p, d, ctx.stage, false);
+        if (d) draw(p, d, ctx.stage, false, signals.time.seconds);
       }
       return;
     }
@@ -706,7 +720,7 @@ export default defineSystem<State>({
       const d = state.drawn.get(p);
       if (!d) continue;
       const gust = p.visible && d.look.hat !== 'none' && signals.wind(p.x, p.z).strength > PEOPLE.gust;
-      draw(p, d, ctx.stage, gust);
+      draw(p, d, ctx.stage, gust, signals.time.seconds);
       // The chat bubble over whoever is talking (L26).
       const talking = p.bubble && p.visible;
       if (talking) {
@@ -766,6 +780,7 @@ export default defineSystem<State>({
       d.askew?.release();
       d.finery?.release();
       d.cafeCup?.release();
+      if(d.face)for(const h of Object.values(d.face))h.release();
     }
     state.drawn.clear();
   },
