@@ -34,7 +34,7 @@ import { createOutdoor,CAMP_HOST,CAMP_GUEST,type OutdoorSnapshot,type OutdoorSta
 import { createStudio,type StudioSnapshot,type StudioStage,type Toy } from './studio';
 import {createPhotoJournal,PHOTO_SITES,type PhotoSite,type PhotoStage,type PhotoSnapshot} from './photography';
 import {createSocial,residentOf,type SocialSnapshot} from './social';
-import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot} from './rooftop';
+import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
@@ -107,6 +107,7 @@ export interface Goal {
 
 export interface Person {
   roofVisit?:RoofVisit;
+  localVisit?:LocalVisit;
   roofPreference?:boolean;
   cafePhase?: 'waiting'|'brewing'|'ready'|'drinking';
   cafeSince?: number;
@@ -331,6 +332,7 @@ export interface Crowd {
   readonly social?: SocialSnapshot;
   readonly drone?:DroneSnapshot;
   readonly terraceGuest?:string;
+  readonly roofActivities?:{relax:number;exhibits:number;last:Toy|null;pending:number;busy:number[]};
   readonly interiorStyle?:number;
   setInteriorStyle?(style:number):void;
   dispatchDrone?():boolean;
@@ -436,7 +438,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const updateSeated = (): void => {
     if (!nav || !router) return;
     const now = new Set<number>();
-    for (const p of people) if (!p.roofVisit && p.mode === 'linger' && p.seat >= 0 && p.node >= 0 && nav.nodes[p.node]!.clutter) now.add(p.node);
+    for (const p of people) if (!p.roofVisit && !p.localVisit && p.mode === 'linger' && p.seat >= 0 && p.node >= 0 && nav.nodes[p.node]!.clutter) now.add(p.node);
     for (const n of now) if (!seated.has(n)) router.setExtra(n, Math.max(PEOPLE.seatedExtra, crowdedCells.get(nav.nodes[n]!.cell) ?? 0));
     for (const n of seated) if (!now.has(n)) router.setExtra(n, crowdedCells.get(nav.nodes[n]!.cell) ?? 0);
     seated = now;
@@ -491,7 +493,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   const mustBeHome = (p: Person, time: TimeSignal): boolean => {
     if (p.leaving) return false;
-    if (time.isDay) return false;
+    if (time.isDay||time.isDusk&&p.id===CORE_PREFIX+'Lumi') return false;
     if (onDuty(p, time)) return false;
     if (time.isDawn) return p.rank > 0.35; // the early risers are out at dawn
     if (p.owl) return false;
@@ -776,11 +778,14 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
   const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal(),social=createSocial(),drone=createDrone();
   let interiorStyle=0;
-  const hasRoof=(style:number)=>{const cells=style===7?[[20,23],[21,23],[20,24],[21,24]]:[[19,18],[20,18]];return !!shapeNow&&cells.every(([x,z])=>shapeNow!.world.blocks.get(key(x!,1,z!))?.style===style);};
+  let relaxVisits=0,exhibits=0,lastExhibit:Toy|null=null;
+  const pendingExhibits:Toy[]=[];
+  const hasRoof=(style:number)=>{const cells=style===7?[[20,23],[21,23],[20,24],[21,24]]:style===8?[[26,25],[27,25]]:style===10?[[23,19],[24,19]]:[[19,18],[20,18]];return !!shapeNow&&cells.every(([x,z])=>shapeNow!.world.blocks.get(key(x!,1,z!))?.style===style);};
   let cafeService:BrewOrder|null=null,cleanRemaining=0;
   let cafeServed=0,cafeCompleted=0,cafeOpen=false,cafeRevenue=0;
   const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
-  const atCafe=(p:Person,stop:Goal['cafeStop'])=>p.visible&&p.mode==='linger'&&p.goal?.cafeStop===stop;
+  const localWorking=(p:Person,style:number)=>!hasRoof(style)||p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';
+  const atCafe=(p:Person,stop:Goal['cafeStop'])=>p.visible&&p.mode==='linger'&&p.goal?.cafeStop===stop&&(stop!=='counter'||localWorking(p,7));
   const clearCoffee=(p:Person)=>{p.cafePhase=undefined;p.cafeDrink=undefined;if(!p.cafeRequest)p.roofPreference=undefined;};
   const stepCafe=(dt:number,time:TimeSignal):void=>{
     cafeOpen=time.isDay||time.isDawn;
@@ -830,14 +835,14 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   const coreGoal = (p:Person, time:TimeSignal, override?:Goal['cafeStop'],campOverride=false,photoOverride?:PhotoSite):Goal|null => {
     const routine=routineOf(p.id);
-    if(!routine||!nav||p.node<0||(!time.isDay&&!time.isDawn))return null;
+    if(!routine||!nav||p.node<0||(!time.isDay&&!time.isDawn&&!(time.isDusk&&p.id===CORE_PREFIX+'Lumi')))return null;
     const outing=outdoor.snapshot();
     const camping=campOverride||(!override&&!p.cafeRequest&&!!outing.guest&&(p.id===CORE_PREFIX+'Kiki'||p.id===CORE_PREFIX+outing.guest));
     const labPriority=!camping&&p.id===CORE_PREFIX+'Nini'&&lab.snapshot().queued&&!p.cafeRequest;
     const st=studio.snapshot();
     const studioPriority=!camping&&p.id===CORE_PREFIX+'Pip'&&!!(st.order||st.queued)&&!p.cafeRequest;
-    const takingPhoto=!camping&&!override&&!p.cafeRequest&&p.id===CORE_PREFIX+'Lumi'&&(!!photoOverride||!!photography.pending()||time.isDawn||p.trips%4!==2);
-    const photoSite=takingPhoto?(photoOverride??photography.choose()):undefined;
+    const takingPhoto=!camping&&!override&&!p.cafeRequest&&p.id===CORE_PREFIX+'Lumi'&&(time.isDusk||!!photoOverride||!!photography.pending()||time.isDawn||p.trips%4!==2);
+    const photoSite=takingPhoto?(photoOverride??photography.choose(time.isDusk?'rustle-roof':undefined)):undefined;
     const cafeStop=camping||photoSite?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!studioPriority&&!time.isDawn&&p.trips%4===2))?'order':undefined);
     const stop:TownStop = photoSite?PHOTO_SITES[photoSite]:camping?{label:'Whizwave 滨水营地',...(p.id===CORE_PREFIX+'Kiki'?CAMP_HOST:CAMP_GUEST)}:cafeStop==='counter'?{label:'Rustle 咖啡操作台',x:20.5,z:22.5}:
       cafeStop==='order'?{label:'Rustle 点单区',x:21.5,z:22.5}:
@@ -863,6 +868,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if (p.leaving) return leaveGoal(p);
     if(routineOf(p.id)){
       if(p.cafePhase==='drinking'&&p.goal?.cafeStop==='seat'){if(p.timer<=0&&(time.isDay||time.isDawn)){cafeCompleted++;const guest=residentOf(p.id);if(guest)social.record('Milo',guest,'coffee',time.seconds);}clearCoffee(p);}
+      if(time.isDusk&&p.id===CORE_PREFIX+'Lumi'){clearCoffee(p);p.cafeRequest=undefined;const photo=coreGoal(p,time);if(photo?.photoSite){photography.assign(photo.photoSite);return photo;}}
       if(!time.isDay&&!time.isDawn){clearCoffee(p);p.cafeRequest=undefined;return fromHome?null:homeGoal(p);}
       if(p.cafePhase==='ready'){const seat=coreGoal(p,time,'seat');if(seat)return seat;clearCoffee(p);}
       if(p.cafePhase==='waiting'||p.cafePhase==='brewing')clearCoffee(p);
@@ -1100,6 +1106,12 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       p.seat = goal.seat;
       p.timer = goal.linger;
       if(p.roofVisit){p.pose='walk';p.seat=-1;}
+      const style:VenueStyle|0=goal.cafeStop==='counter'?7:goal.labWork?9:goal.outdoorStop==='shop'?8:goal.studioWork?10:0;
+      if(style&&hasRoof(style)&&routineOf(p.id)&&(now?.isDay||now?.isDawn)){
+        const purpose=style===10&&pendingExhibits.length&&interiorStyle!==10?'exhibit':style===8&&p.trips%3===0&&outdoor.snapshot().prepared>0&&!outdoor.snapshot().guest&&interiorStyle!==8?'relax':'work';
+        p.localVisit=createLocalVisit(style,purpose,{x:p.x,y:p.y,z:p.z},purpose==='exhibit'?pendingExhibits[0]:undefined);
+        p.pose='walk';p.seat=-1;
+      }
     }
   };
 
@@ -1892,6 +1904,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     get social(){return social.snapshot();},
     get drone(){return drone.snapshot();},
     get terraceGuest(){return people.find(p=>p.roofVisit)?.id;},
+    get roofActivities(){return {relax:relaxVisits,exhibits,last:lastExhibit,pending:pendingExhibits.length,busy:people.flatMap(p=>p.localVisit&&p.localVisit.purpose!=='work'?[p.localVisit.style]:[])};},
     get interiorStyle(){return interiorStyle;},
     setInteriorStyle(style){interiorStyle=style;},
     dispatchDrone(){return hasRoof(9)&&lab.snapshot().ready&&interiorStyle!==9&&drone.dispatch();},
@@ -2081,6 +2094,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           continue;
         }
         const node = p.cell >= 0 ? nav.nodeAt.get(p.cell) : undefined;
+        if(p.localVisit){if(node!==undefined&&hasRoof(p.localVisit.style)&&!p.leaving&&p.goal&&refreshGoal(p,p.goal)){place(p,node);continue;}p.localVisit=undefined;if(node!==undefined)standAt(p,node);}
         if(p.roofVisit){if(node!==undefined&&hasRoof(7)&&!p.leaving&&p.goal&&refreshGoal(p,p.goal)){place(p,node);continue;}p.roofVisit=undefined;clearCoffee(p);if(node!==undefined)standAt(p,node);}
         if (p.mode === 'visit') {
           const door = p.inside && nav.doors.find((d) => d.feature === p.inside!.feature && d.structure === p.inside!.structure && d.node >= 0);
@@ -2182,7 +2196,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       stepCafe(dt,time);
       const nini=people.find(p=>p.id===CORE_PREFIX+'Nini');
       if(nini){
-        const atWork=nini.visible&&nini.mode==='linger'&&!!nini.goal?.labWork;
+        const atWork=nini.visible&&nini.mode==='linger'&&!!nini.goal?.labWork&&localWorking(nini,9);
         lab.step(dt,nav,time.isDay||time.isDawn,atWork,(x,z)=>people.some(p=>p.visible&&p.mode==='walk'&&Math.hypot(p.x-x,p.z-z)<.27));
         const status=lab.snapshot();nini.labStage=status.stage;nini.labProgress=status.stageProgress;
         if(status.stage)nini.timer=Math.max(nini.timer,2);
@@ -2191,7 +2205,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const kiki=people.find(p=>p.id===CORE_PREFIX+'Kiki');
       const prior=outdoor.snapshot(),guest=people.find(p=>p.id===CORE_PREFIX+prior.guest);
       const atCamp=(p:Person|undefined)=>!!p&&p.visible&&p.mode==='linger'&&p.goal?.outdoorStop==='camp';
-      const atShop=!!kiki&&kiki.visible&&kiki.mode==='linger'&&kiki.goal?.outdoorStop==='shop';
+      const atShop=!!kiki&&kiki.visible&&kiki.mode==='linger'&&kiki.goal?.outdoorStop==='shop'&&localWorking(kiki,8);
       outdoor.step(dt,time.isDay||time.isDawn,atShop,atCamp(kiki),atCamp(guest),!!guest);
       const outing=outdoor.snapshot();
       if(outing.outings>prior.outings&&prior.guest)social.record('Kiki',prior.guest,'outing',time.seconds);
@@ -2201,16 +2215,21 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       else if(prior.guest){for(const p of [kiki,guest])if(p&&atCamp(p))p.timer=0;}
       const pip=people.find(p=>p.id===CORE_PREFIX+'Pip');
       const studioPresent=shapeNow?.world.blocks.get(key(23,1,19))?.style===10&&shapeNow?.world.blocks.get(key(24,1,19))?.style===10;
-      const atStudio=studioPresent&&!!pip&&pip.visible&&pip.mode==='linger'&&!!pip.goal?.studioWork;
+      const atStudio=studioPresent&&!!pip&&pip.visible&&pip.mode==='linger'&&!!pip.goal?.studioWork&&localWorking(pip,10);
+      const prevToy=studio.snapshot().completed;
       studio.step(dt,studioPresent&&(time.isDay||time.isDawn),atStudio);
-      const toy=studio.snapshot();
+      const toy=studio.snapshot();if(toy.completed>prevToy&&toy.last){pendingExhibits.push(toy.last);if(pip?.localVisit?.purpose==='work')pip.localVisit.dwell=pip.localVisit.elapsed;}
       if(pip){pip.studioStage=toy.stage;pip.studioProgress=toy.stageProgress;pip.studioToy=toy.order??undefined;if(toy.stage&&atStudio)pip.timer=Math.max(pip.timer,2);}
       const lumi=people.find(p=>p.id===CORE_PREFIX+'Lumi');
       const atPhoto=lumi?.visible&&lumi.mode==='linger'?lumi.goal?.photoSite:undefined;
       if(atPhoto&&!photography.snapshot().activeTarget)photography.assign(atPhoto);
       const before=photography.snapshot().count;
-      photography.step(dt,time.isDay||time.isDawn,atPhoto,time.seconds,time.isDawn?'晨光':'日间',site=>{
+      photography.step(dt,time.isDay||time.isDawn||time.isDusk,atPhoto,time.seconds,time.isDusk?'暮色':time.isDawn?'晨光':'日间',site=>{
         const near=(p:Person)=>p.visible&&Math.hypot(p.x-PHOTO_SITES[site].tx,p.z-PHOTO_SITES[site].tz)<3;
+        if(site==='rustle-roof'){const visitor=people.find(p=>p.roofVisit?.phase==='seated');return visitor?visitor.id.slice(CORE_PREFIX.length)+' 正在二层喝咖啡。':'露台咖啡馆与天空。';}
+        if(site==='lab-roof'){const d=drone.snapshot();return d.phase==='ready'||d.phase==='charging'?'无人机停靠在屋顶平台。':'无人机正在'+d.phase+'。';}
+        if(site==='outdoor-roof'){return people.some(p=>p.localVisit?.purpose==='relax'&&p.localVisit.phase==='seated')?'Kiki 在屋顶泡池休息。':'木平台与浅水泡池。';}
+        if(site==='studio-roof'){return lastExhibit?'天台已展示 '+lastExhibit+'。':'天台雕塑与艺术展台。';}
         if(site==='rustle'){const barista=people.find(p=>p.id===CORE_PREFIX+'Milo'&&near(p)&&p.brewStage);const customer=people.find(p=>near(p)&&p.cafePhase==='drinking');if(barista&&customer)return 'Milo 正在制作咖啡，'+customer.id.slice(CORE_PREFIX.length)+' 在露台喝咖啡。';if(barista)return 'Milo 正在制作咖啡。';if(customer)return customer.id.slice(CORE_PREFIX.length)+' 在露台喝咖啡。';}
         if(site==='lab'&&nini&&near(nini)&&nini.labStage)return 'Nini 正在'+lab.snapshot().phase+'。';
         if(site==='studio'&&pip&&near(pip)&&pip.studioStage)return 'Pip 正在'+studio.snapshot().phase+'。';
@@ -2225,6 +2244,28 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const n = people.length;
       for (let i = 0; i < n; i++) {
         const p = people[i]!;
+        if(p.localVisit){
+          const v=p.localVisit;
+          if(!hasRoof(v.style)||p.leaving||p.mode!=='linger'||p.tumble){p.localVisit=undefined;if(p.mode==='linger'&&p.node>=0){standAt(p,p.node);p.timer=0;p.pose='stand';p.seat=-1;}}
+          else{
+            const day=(time.isDay||time.isDawn)&&!(v.style===8&&outdoor.snapshot().guest);
+            // Stay inside during ongoing service or a queued lab job, then walk back.
+            if(v.phase==='seated'&&v.purpose==='work'&&day&&(v.style===7||v.style===9&&lab.snapshot().queued))v.elapsed=0;
+            const motion=stepRoof(v,dt,day,Math.max(.48,p.speed));
+            Object.assign(p,v.position);p.react=null;p.lift=0;p.offX=p.offZ=0;p.poseTime+=dt;p.want=null;p.timer=2;
+            if(motion.heading!==undefined)turnTo(p,motion.heading,dt);
+            if(v.phase==='seated'){
+              p.heading=v.face??Math.PI;p.pose=v.purpose==='relax'?'sit':'stand';p.seat=v.purpose==='relax'?0.08:-1;
+              if(v.purpose==='exhibit'&&v.toy&&v.elapsed>=1){lastExhibit=v.toy;exhibits++;pendingExhibits.shift();v.toy=undefined;}
+            }else{p.pose='walk';p.seat=-1;p.stride+=motion.distance*PERSON.stepsPerCell;}
+            if(v.phase==='done'){
+              if(v.purpose==='relax'&&v.completed)relaxVisits++;
+              p.localVisit=undefined;p.pose='stand';p.seat=-1;p.timer=0;
+              if(day&&v.style===10&&pendingExhibits.length&&interiorStyle!==10&&v.purpose==='work'){p.localVisit=createLocalVisit(10,'exhibit',{x:p.x,y:p.y,z:p.z},pendingExhibits[0]);}
+            }
+            continue;
+          }
+        }
         if(p.roofVisit){
           const v=p.roofVisit;
           if(!hasRoof(7)||p.leaving||p.mode!=='linger'||p.tumble){p.roofVisit=undefined;clearCoffee(p);if(p.mode==='linger'&&p.node>=0){standAt(p,p.node);p.timer=0;p.seat=-1;p.pose='stand';}}
@@ -2402,7 +2443,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       // Routes: a few a frame, taking turns, so sixty people asking at once never show in a frame.
       for (let k = 0; k < n && plans > 0; k++) {
         const p = people[(planCursor + k) % n]!;
-        if (!p.want || p.mode === 'gone' || p.mode === 'hop' || p.mode === 'thrown') continue;
+        if (p.localVisit||p.roofVisit||!p.want || p.mode === 'gone' || p.mode === 'hop' || p.mode === 'thrown') continue;
         if (p.mode === 'wait' && (p.timer > 0 || (p.fade < 1 && (p.edgeX !== 0 || p.edgeZ !== 0) && !p.leaving))) continue;
         if (p.mode === 'walk' && p.walk![p.at]!.kind !== 'move') continue; // not half-way through a door
         plans--;
