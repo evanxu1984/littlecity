@@ -1,7 +1,7 @@
 // Authored local routes complement the town's ground graph; no artificial vertical jump.
 export interface Point3{x:number;y:number;z:number;}
 export type RoofPhase='ascending'|'seated'|'descending'|'done';
-export interface RoofVisit{phase:RoofPhase;index:number;elapsed:number;position:Point3;route:Point3[];completed:boolean;}
+export interface RoofVisit{phase:RoofPhase;index:number;elapsed:number;position:Point3;route:Point3[];completed:boolean;dwell?:number;face?:number;}
 export const RUSTLE_DECK=.8+1.10+.085;
 const FLOOR=.85,STAIR_X=21.8,STAIR_START=23.29,STAIR_RUN=1.35,STEPS=12;
 export function createRoofVisit(start:Point3):RoofVisit{
@@ -16,8 +16,8 @@ export function stepRoof(v:RoofVisit,dt:number,day:boolean,speed=.6):{moving:boo
  if(v.phase==='ascending'&&!day){v.phase='descending';v.index=Math.max(0,v.index-1);}
  if(v.phase==='seated'){
    v.elapsed+=remaining;
-   if(day&&v.elapsed<10)return {moving:false,heading:-Math.PI/2,distance};
-   v.completed=v.elapsed>=10;v.phase='descending';v.index=v.route.length-2;remaining=0;
+   if(day&&v.elapsed<(v.dwell??10))return {moving:false,heading:v.face??-Math.PI/2,distance};
+   v.completed=v.elapsed>=(v.dwell??10);v.phase='descending';v.index=v.route.length-2;remaining=0;
  }
  for(let guard=0;guard<40&&remaining>1e-8;guard++){
    const target=v.route[v.index];if(!target){v.phase='done';break;}
@@ -62,4 +62,31 @@ export function createDrone(){
    }
  }
  return {step,dispatch,snapshot():DroneSnapshot{return {...position,heading,battery,trips,visible,phase,progress:phase==='ready'||phase==='charging'?0:index/flight.length};}};
+}
+
+// Coordinates share the authored landmark footprints. Ground graph remains the
+// owner of the approach/return cell; the local route owns the interior/stairs.
+export type VenueStyle=7|8|9|10;
+export type LocalPurpose='work'|'relax'|'exhibit';
+export interface LocalVisit extends RoofVisit{style:VenueStyle;purpose:LocalPurpose;toy?:'bear'|'rustle'|'whizwave';}
+export const deckOf=(style:VenueStyle)=>.8+(style===7?1.10+.085:style===8?.99+.03:style===9?1.12+.095:1.08+.03);
+export const workPoint=(style:VenueStyle):Point3=>style===7?{x:20.78,y:.85,z:24.05}:style===9?{x:19.52,y:.85,z:18.66}:style===8?{x:27,y:.85,z:25.87}:{x:23.44,y:.85,z:19.66};
+const footprint=(style:VenueStyle)=>style===8?{x:26,z:25}:style===10?{x:23,z:19}:style===9?{x:19,z:18}:{x:20,z:23};
+export function createLocalVisit(style:VenueStyle,purpose:LocalPurpose,start:Point3,toy?:LocalVisit['toy']):LocalVisit{
+ const {x,z}=footprint(style),route:Point3[]=[{...start}];
+ let dwell=purpose==='work'?55:purpose==='relax'?12:3,face=Math.PI;
+ if(purpose==='work'){
+   if(style===7){route.push({x:21.25,y:start.y,z:22.50},{x:21.25,y:.85,z:23.13},{x:20.78,y:.85,z:23.23},workPoint(style));face=-Math.PI/2;}
+   else{route.push({x:x+1,y:start.y,z:z+1.31},{x:x+1,y:.85,z:z+.86},workPoint(style));}
+ }else{
+   // Exterior north-wall stairs, rising west to east. The last tread
+   // meets the deck via an opening in the railing.
+   const deck=deckOf(style),steps=12;
+   route.push({x:x-.20,y:start.y,z:z+1.25},{x:x-.20,y:.8,z:z-.18},{x:x+.09,y:.8,z:z-.18});
+   for(let i=0;i<steps;i++)route.push({x:x+.10+(i+.5)*1.78/steps,y:.8+(deck-.8)*(i+1)/steps,z:z-.18});
+   route.push({x:x+1.92,y:deck,z:z-.18},{x:x+1.82,y:deck,z:z+.15});
+   if(purpose==='relax'){route.push({x:x+1.12,y:deck,z:z+.15},{x:x+1.12,y:deck,z:z+.50},{x:x+.80,y:deck,z:z+.50});face=-Math.PI/2;}
+   else{route.push({x:x+1.02,y:deck,z:z+.15},{x:x+.53,y:deck,z:z+.15});face=Math.PI/2;}
+ }
+ return {style,purpose,toy,route,phase:'ascending',index:1,elapsed:0,position:{...start},completed:false,dwell,face};
 }
