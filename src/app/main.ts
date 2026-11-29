@@ -583,7 +583,9 @@ let albumKey='';
 function captureAlbum():void{
  if(scn?.name!=='animal-town-v4')return;
  const crowd=crowdOf(view.stage);
- if(photoOwner!==crowd){photoOwner=crowd;photoImages.clear();albumKey='';const records=crowd?.photography?.records??[];if(animalCheckpoint){for(const rec of records){const img=animalCheckpoint.data.photos?.[String(rec.id)];photoImages.set(rec.id,typeof img==='string'&&img.startsWith('data:image/jpeg;base64,')&&img.length<=250000?img:null);}animalCheckpoint=null;}}
+ if(!crowd?.photography)return;
+ if(animalCheckpoint&&crowd.memorySaved!==true)return;
+ if(photoOwner!==crowd){photoOwner=crowd;photoImages.clear();albumKey='';const records=crowd.photography?.records??[];if(animalCheckpoint){for(const rec of records){const img=animalCheckpoint.data.photos?.[String(rec.id)];photoImages.set(rec.id,typeof img==='string'&&img.startsWith('data:image/jpeg;base64,')&&img.length<=250000?img:null);}animalCheckpoint=null;}}
  const journal=crowd?.photography;if(!journal)return;
  const ids=new Set(journal.records.map(r=>r.id));for(const id of photoImages.keys())if(!ids.has(id))photoImages.delete(id);
  const latest=journal.records[0];if(!latest||photoImages.has(latest.id))return;
@@ -599,6 +601,7 @@ let checkpointElapsed=0;
 function saveAnimalNow():boolean{
  if(scn?.name!=='animal-town-v4')return false;
  const crowd=crowdOf(view.stage),lifeData=crowd?.checkpoint?.();if(!lifeData)return false;
+ captureAlbum();
  const saved=writeAnimalCheckpoint(storage(),game.world,signals.time.phase,signals.time.seconds,lifeData,photoImages);crowd?.markSaved?.(saved);return saved;
 }
 function postcard(record:PhotoRecord,url:string):void{
@@ -784,6 +787,7 @@ menuButton('📷 小镇相册',()=>showTownSheet('photo'));
 menuButton('📖 小镇日记',()=>showTownSheet('journal'));
 menuButton('保存小镇进度',()=>{const ok=saveAnimalNow();ui?.feedback.toast(ok?'小镇进度已保存。':'暂时无法保存，请稍后重试。');closeTownSheet();});
 menuButton('🌿 沉浸陪伴',()=>showTownSheet('companion'));
+const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.1 RC';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
 menuButton('🌙 夜景观察',()=>{setInterior(0);followingCast=false;signals.glideTime('night');view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
 menuButton('🌇 黄昏观察',()=>{setInterior(0);followingCast=false;signals.glideTime('dusk');closeTownSheet();});
