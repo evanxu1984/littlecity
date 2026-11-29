@@ -316,6 +316,10 @@ interface State {
   robot?: InstanceHandle;
   robotLamp?: InstanceHandle;
   studioPresent?: boolean;
+  poolPresent?:boolean;
+  poolRipples?:InstanceHandle[];
+  roofExhibit?:{toy:Toy;handle:InstanceHandle};
+  carryingExhibit?:{toy:Toy;handle:InstanceHandle};
   studioDisplay?: Map<Toy,InstanceHandle>;
   studioPrototype?: {id:string;handle:InstanceHandle};
   crowd: Crowd;
@@ -536,6 +540,23 @@ function studioPose(pose:ReturnType<typeof poseOf>,stage:StudioStage,t:number):v
  case 'finish':pose.armR=1.08;pose.armL=.88;pose.lean=.08;break;
  }
 }
+let rippleMesh:MeshData|undefined;
+function updateRoofLife(state:State,stage:LifeStage,seconds:number):void{
+ const activities=state.crowd.roofActivities;
+ const pool=!!state.poolPresent&&state.crowd.interiorStyle!==8;
+ if(pool){
+   if(!rippleMesh){const b=new MeshBuilder({ink:'water ripple'});b.setColor('#a4e0dc').box([-.075,0,-.006],[.075,.004,.006]);rippleMesh=b.build();}
+   state.poolRipples??=Array.from({length:3},()=>stage.spawnMesh(rippleMesh!,IDENTITY));
+   for(let i=0;i<3;i++){const t=seconds*.85+i*2.1,x=26.46+.10*Math.sin(t),z=25.5-.15+i*.15,k=.70+.32*Math.sin(t+1);const h=state.poolRipples[i]!;h.setMatrix([k,0,0,0,0,1,0,0,0,0,1,0,x,1.897,z,1]);h.setVisible(true);}
+ }else for(const h of state.poolRipples??[])h.setVisible(false);
+ const toy=activities?.last;
+ if(state.roofExhibit&&state.roofExhibit.toy!==toy){state.roofExhibit.handle.release();state.roofExhibit=undefined;}
+ if(toy&&state.studioPresent&&!state.roofExhibit){const m=[1,0,0,0,0,1,0,0,0,0,1,0,23.31,2.095,19.50,1];state.roofExhibit={toy,handle:stage.spawnMesh(collectibleMesh(toy,false),m)};}
+ state.roofExhibit?.handle.setVisible(!!state.studioPresent&&state.crowd.interiorStyle!==10);
+ const pip=state.crowd.people.find(p=>p.id==='animal-town:Pip'),carried=pip?.localVisit?.purpose==='exhibit'?pip.localVisit.toy:undefined;
+ if(state.carryingExhibit&&state.carryingExhibit.toy!==carried){state.carryingExhibit.handle.release();state.carryingExhibit=undefined;}
+ if(carried&&pip?.visible){const c=Math.cos(pip.heading),s=Math.sin(pip.heading),m=[c,0,-s,0,0,1,0,0,s,0,c,0,pip.x+s*.14,pip.y+.27,pip.z+c*.14,1];state.carryingExhibit??={toy:carried,handle:stage.spawnMesh(collectibleMesh(carried,false),m)};state.carryingExhibit.handle.setMatrix(m);state.carryingExhibit.handle.setVisible(true);}else state.carryingExhibit?.handle.setVisible(false);
+}
 function updateStudioArt(state:State,stage:LifeStage,status:StudioSnapshot|undefined):void{
  state.studioDisplay??=new Map();
  for(const [i,toy] of (['bear','rustle','whizwave'] as Toy[]).entries()){
@@ -548,7 +569,7 @@ function updateStudioArt(state:State,stage:LifeStage,status:StudioSnapshot|undef
  const visible=!!state.studioPresent&&!!order&&!!st&&st!=='sketch';
  const clay=st==='prototype',id=order+(clay?':clay':':paint');
  if(state.studioPrototype&&(!visible||state.studioPrototype.id!==id)){state.studioPrototype.handle.release();state.studioPrototype=undefined;}
- if(visible&&order&&!state.studioPrototype){const m=[1,0,0,0,0,1,0,0,0,0,1,0,23.50,1.173,20.11,1];state.studioPrototype={id,handle:stage.spawnMesh(collectibleMesh(order,clay),m)};}
+ if(visible&&order&&!state.studioPrototype){const m=[1,0,0,0,0,1,0,0,0,0,1,0,23.44,1.215,19.30,1];state.studioPrototype={id,handle:stage.spawnMesh(collectibleMesh(order,clay),m)};}
 }
 let cameraModel:MeshData|undefined;
 function photoCameraMesh():MeshData{
@@ -765,7 +786,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   if(d.brewFx&&(d.brewFxKind!==effect||!effect)){d.brewFx.release();d.brewFx=null;}
   if(effect&&Math.abs(p.x-20.5)<.4&&Math.abs(p.z-22.5)<.4){
     const t=p.brewProgress??0,steam=effect==='steam';
-    const m=[1,0,0,0,0,steam?1+t*.8:1,0,0,0,0,1,0,steam?20.82:20.81,p.y+(steam?.59+t*.10:.553),steam?22.546:22.29,1];
+    const m=[1,0,0,0,0,steam?1+t*.8:1,0,0,0,0,1,0,p.localVisit?.purpose==='work'?20.48:steam?20.82:20.81,p.y+(steam?.59+t*.10:.553),p.localVisit?.purpose==='work'?24.05:steam?22.546:22.29,1];
     if(!d.brewFx){d.brewFx=stage.spawnMesh(brewMesh(effect),m);d.brewFxKind=effect;}
     d.brewFx.setMatrix(m);d.brewFx.setVisible(true);
   }else d.brewFx?.setVisible(false);
@@ -934,6 +955,7 @@ export default defineSystem<State>({
     return { crowd, town, drawn, bubbleMesh: null, lineMesh: null, standIns: [], tick: -1, fresh: true, unsubscribe, art: null };
   },
   sync(state, next, _prev, ctx) {
+    state.poolPresent=next.shape.world.blocks.get(key(26,1,25))?.style===8&&next.shape.world.blocks.get(key(27,1,25))?.style===8;
     state.studioPresent=next.shape.world.blocks.get(key(23,1,19))?.style===10&&next.shape.world.blocks.get(key(24,1,19))?.style===10;
     if (!next.dressing) {
       // Just after an edit: the town's chains take the new shape now (L54 reads what landed).
@@ -965,6 +987,7 @@ export default defineSystem<State>({
     updateLabRobot(state,ctx.stage,state.crowd.lab,signals.time.seconds);
     updateDrone(state,ctx.stage,state.crowd.drone,signals.time.seconds);
     updateStudioArt(state,ctx.stage,state.crowd.studio);
+    updateRoofLife(state,ctx.stage,signals.time.seconds);
     // L50: the scuffle's cloud, its pop-outs, its swearing and the dazed stars.
     const sc = state.crowd.scuffles.now;
     if (state.art && (!sc || sc.n !== state.art.n)) {
@@ -1044,6 +1067,7 @@ export default defineSystem<State>({
   dispose(state, ctx) {
     state.unsubscribe();
     state.robot?.release();state.robotLamp?.release();state.drone?.release();for(const h of state.droneRotors??[])h.release();
+    state.roofExhibit?.handle.release();state.carryingExhibit?.handle.release();for(const h of state.poolRipples??[])h.release();
     state.studioPrototype?.handle.release();for(const h of state.studioDisplay?.values()??[])h.release();state.studioDisplay?.clear();
     state.town.dispose();
     if (state.art) releaseArt(state.art);
