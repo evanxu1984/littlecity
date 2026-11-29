@@ -61,7 +61,8 @@ export function createDrone(){
      if(index>=flight.length){position={...DRONE_HOME};phase='charging';trips++;break;}
    }
  }
- return {step,dispatch,snapshot():DroneSnapshot{return {...position,heading,battery,trips,visible,phase,progress:phase==='ready'||phase==='charging'?0:index/flight.length};}};
+ function restore(raw:unknown){if(!raw||typeof raw!=='object')return;const d=raw as Partial<DroneSnapshot>;const number=(v:unknown,max=1000000)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?Math.min(v,max):0;trips=number(d.trips);phase='ready';position={...DRONE_HOME};battery=100;index=0;rest=0;}
+ return {restore,step,dispatch,snapshot():DroneSnapshot{return {...position,heading,battery,trips,visible,phase,progress:phase==='ready'||phase==='charging'?0:index/flight.length};}};
 }
 
 // Coordinates share the authored landmark footprints. Ground graph remains the
