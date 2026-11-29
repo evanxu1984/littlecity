@@ -14,7 +14,7 @@ export function createMinds(){
  for(const name of RESIDENTS){const [energy,joy,connection,inspiration]=initial[name];minds.set(name,{energy:energy!,joy:joy!,connection:connection!,inspiration:inspiration!,activity:'rest',memories:[],places:{}});}
  function tick(name:Resident,dt:number,activity:Activity){
    const m=minds.get(name);if(!m||!validNumber(dt)||dt<0)return;
-   const rate=activity==='rest'?[.85,.10,-.035,.08]:activity==='work'?[-.24,-.015,-.08,.035]:activity==='walk'?[-.12,.005,-.045,.04]:activity==='social'?[-.045,.10,.30,.06]:[.18,.08,-.025,.08];
+   const rate=activity==='rest'?[.85,.10,-.035,.08]:activity==='work'?[-.24,-.015,-.08,-.09]:activity==='walk'?[-.12,.005,-.045,.04]:activity==='social'?[-.045,.10,.30,.06]:[.18,.08,-.025,.08];
    m.activity=activity;m.energy=clamp(m.energy+dt*rate[0]!);m.joy=clamp(m.joy+dt*rate[1]!);m.connection=clamp(m.connection+dt*rate[2]!);m.inspiration=clamp(m.inspiration+dt*rate[3]!);
  }
  function record(name:Resident,kind:LifeEvent,detail:string,seconds:number,friend?:Resident,site?:MeetingSite){
@@ -38,7 +38,7 @@ export function createMinds(){
      if(raw.places&&typeof raw.places==='object')for(const site of Object.keys(MEETING_SITES) as MeetingSite[]){const v=raw.places[site];if(validNumber(v))m.places[site]=clamp(Math.floor(v));}
    }
  }
- return {tick,record,snapshot,restore,all(){return Object.fromEntries(RESIDENTS.map(n=>[n,snapshot(n)])) as Record<Resident,MindSnapshot>;}};
+ return {tick,record,snapshot,restore,metrics(name:Resident){const m=minds.get(name)!;return {energy:m.energy,joy:m.joy,connection:m.connection,inspiration:m.inspiration};},all(){return Object.fromEntries(RESIDENTS.map(n=>[n,snapshot(n)])) as Record<Resident,MindSnapshot>;}};
 }
 // Only completed personal/social history is stored. In-flight work and money
 // are deliberately excluded until the unified world save is implemented.
