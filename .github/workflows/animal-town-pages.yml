@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  pages: read
 concurrency:
   group: animal-town-pages
   cancel-in-progress: false
@@ -22,6 +23,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Verify GitHub Pages configuration
+        uses: actions/configure-pages@v5
       - run: npm ci
       - name: Release regression tests
         run: npx vitest run --project unit tests/animal-town-release.test.ts
