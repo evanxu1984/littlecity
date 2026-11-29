@@ -33,6 +33,7 @@ import { createLab, type LabSnapshot, type LabStage } from './ai-lab';
 import { createOutdoor,CAMP_HOST,CAMP_GUEST,type OutdoorSnapshot,type OutdoorStage,type Guest } from './whizwave';
 import { createStudio,TOYS,type StudioSnapshot,type StudioStage,type Toy } from './studio';
 import {createPhotoJournal,PHOTO_SITES,type PhotoSite,type PhotoStage,type PhotoSnapshot} from './photography';
+import {createCollaboration,CONTRACTS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
@@ -96,6 +97,7 @@ export interface Goal {
   seat: number;
   /** An errand's step (kind 'errand'). */
   errand?: ErrandStep;
+  deliveryId?:number;
   meetingSlot?:number;
   meetingSite?:MeetingSite;
   coreStop?: string;
@@ -331,6 +333,9 @@ export interface Crowd {
   commissionToy?(toy:Toy):boolean;
   readonly photography?: PhotoSnapshot;
   requestPhoto?(site:PhotoSite):boolean;
+  readonly collaboration?:CollaborationSnapshot;
+  requestContract?(kind:ContractKind):boolean;
+  cancelContract?():boolean;
   readonly social?: SocialSnapshot;
   readonly meeting?:{active:Meeting|null;completed:number};
   requestMeeting?(a:Resident,b:Resident,site?:MeetingSite):boolean;
@@ -781,7 +786,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
-  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal(),social=createSocial(),drone=createDrone(),meetings=createMeetings();
+  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal(),social=createSocial(),drone=createDrone(),meetings=createMeetings(),collaboration=createCollaboration();
+  let contractFlight:{id:number;trips:number}|null=null;
   let interiorStyle=0;
   let relaxVisits=0,exhibits=0,lastExhibit:Toy|null=null;
   const pendingExhibits:Toy[]=[];
@@ -873,6 +879,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     const name=residentOf(p.id),outing=outdoor.snapshot();
     if(!name||p.leaving||p.shutIn||p.localVisit||p.roofVisit||p.cafePhase||p.cafeRequest||p.load||p.scuffle||p.tumble||p.mode==='gone'||p.mode==='thrown'||p.mode==='hop'||p.node<0)return false;
     if(outing.guest&&(name==='Kiki'||name===outing.guest))return false;
+    const job=collaboration.snapshot().active;if(job&&CONTRACTS[job.kind].provider===name)return false;
     if(name==='Nini'&&lab.snapshot().queued||name==='Pip'&&(studio.snapshot().order||studio.snapshot().queued||pendingExhibits.length)||name==='Lumi'&&photography.pending())return false;
     return !p.brewStage&&!p.labStage&&!p.outdoorStage&&!p.studioStage&&!p.photoStage;
   };
@@ -931,6 +938,65 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       }
     }
   };
+  const contractSitePresent=(kind:ContractKind)=>{
+    const d=CONTRACTS[kind],style=d.site==='rustle'?7:d.site==='lab'?9:d.site==='outdoor'?8:10;
+    return hasRoof(style)&& (d.kind==='lab'?hasRoof(9):d.kind==='toy'?hasRoof(10):true);
+  };
+  const contractAvailable=(kind:ContractKind):boolean=>{
+    const d=CONTRACTS[kind],p=personFor(d.provider),q=personFor(d.customer),o=outdoor.snapshot();
+    return !!p&&!!q&&!p.leaving&&!q.leaving&&!p.shutIn&&!p.cafeRequest&&!p.cafePhase&&meetings.slot(d.provider)<0&&(!o.guest||d.provider!=='Kiki'&&d.provider!==o.guest)&&contractSitePresent(kind);
+  };
+  const deliveryGoal=(p:Person,job:Contract):Goal|null=>{
+    const d=CONTRACTS[job.kind];if(d.kind!=='toy'||residentOf(p.id)!==d.provider||!contractSitePresent(job.kind))return null;
+    const g=meetingGoal(p,0,d.site);if(!g)return null;
+    g.meetingSlot=undefined;g.meetingSite=undefined;g.deliveryId=job.id;g.coreStop=MEETING_SITES[d.site].label+' · 交付潮玩';g.linger=3;return g;
+  };
+  const stepCollaboration=(dt:number,time:TimeSignal)=>{
+    const day=time.isDay||time.isDawn;
+    const result=collaboration.step(dt,day,time.seconds,{
+      available:contractAvailable,
+      begin(kind,id){
+        const d=CONTRACTS[kind],p=personFor(d.provider);if(!p)return null;
+        if(d.kind==='lab'){const l=lab.snapshot();if(l.queued||!l.ready||!lab.request())return null;contractFlight=null;return l.projects;}
+        if(d.kind==='toy'){const st=studio.snapshot();if(st.order||st.queued||pendingExhibits.length||!studio.request(d.toy))return null;return st.counts[d.toy];}
+        const ph=photography.snapshot();
+        if(!coreGoal(p,time,undefined,false,d.photo)||!photography.request(d.photo))return null;
+        if(!p.photoStage&&['home','linger','wait','visit'].includes(p.mode))p.timer=0;
+        return ph.count;
+      },
+      produced(job){
+        const d=CONTRACTS[job.kind];
+        if(d.kind==='lab')return lab.snapshot().projects>job.baseline;
+        if(d.kind==='toy')return studio.snapshot().counts[d.toy]>job.baseline;
+        const ph=photography.snapshot();
+        if(ph.records.some(r=>r.id>job.baseline&&r.site===d.photo))return true;
+        // A queued photo is discarded by night; retry the same commission next day.
+        const p=personFor(d.provider);
+        if(p&&!p.cafePhase&&!p.cafeRequest&&photography.pending()!==d.photo&&ph.queued===null&&coreGoal(p,time,undefined,false,d.photo))photography.request(d.photo);
+        return false;
+      },
+      delivered(job){
+        const d=CONTRACTS[job.kind];if(!contractSitePresent(job.kind))return null;
+        if(d.kind==='lab'){
+          const l=lab.snapshot();
+          if(contractFlight?.id===job.id&&l.trips>contractFlight.trips)return '机器人已抵达 Rustle 巡检点';
+          if(nav&&lab.dispatch(nav))contractFlight={id:job.id,trips:l.trips};
+          return null;
+        }
+        if(d.kind==='photo'){const photo=photography.snapshot().records.find(r=>r.id>job.baseline&&r.site===d.photo);return photo?'已交付相册 #'+photo.id+' · '+photo.title:null;}
+        const p=personFor(d.provider),spot=MEETING_SITES[d.site].spots[0];
+        if(p?.visible&&p.mode==='linger'&&p.goal?.deliveryId===job.id&&Math.hypot(p.x-spot.x,p.z-spot.z)<.22)return TOYS[d.toy].name+' 已送达 '+MEETING_SITES[d.site].label+' 的交付点';
+        if(p&&!p.localVisit&&!p.roofVisit&&!p.cafePhase&&!p.cafeRequest&&!p.want&&['home','wait','linger'].includes(p.mode))p.want=deliveryGoal(p,job);
+        return null;
+      }
+    });
+    if(result){const d=CONTRACTS[result.kind];social.record(d.provider,d.customer,result.kind==='gift'?'gift':'cooperate',time.seconds,d.label,d.site);}
+    const active=collaboration.snapshot().active;
+    for(const p of people){
+      if(p.want?.deliveryId!==undefined&&p.want.deliveryId!==active?.id)p.want=null;
+      if(p.goal?.deliveryId!==undefined&&p.goal.deliveryId!==active?.id){p.goal.deliveryId=undefined;if(p.mode==='linger')p.timer=0;}
+    }
+  };
   const nextGoal = (p: Person, time: TimeSignal, fromHome: boolean): Goal | null => {
     p.trips++;
     if (p.leaving) return leaveGoal(p);
@@ -942,6 +1008,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(!time.isDay&&!time.isDawn){clearCoffee(p);p.cafeRequest=undefined;return fromHome?null:homeGoal(p);}
       if(p.cafePhase==='ready'){const seat=coreGoal(p,time,'seat');if(seat)return seat;clearCoffee(p);}
       if(p.cafePhase==='waiting'||p.cafePhase==='brewing')clearCoffee(p);
+      const job=collaboration.snapshot().active;if(job?.phase==='delivery'&&!p.cafeRequest&&!p.cafePhase){const g=deliveryGoal(p,job);if(g)return g;}
       const goal=coreGoal(p,time);if(goal){if(goal.photoSite)photography.assign(goal.photoSite);return goal;}
     }
     // The town's chains first: an errand under way goes on; a new one may be offered.
@@ -1971,6 +2038,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
 
   const crowd: Crowd = {
+    get collaboration(){return collaboration.snapshot();},
+    requestContract(kind){return !!now&&(now.isDay||now.isDawn)&&Object.hasOwn(CONTRACTS,kind)&&contractAvailable(kind)&&collaboration.request(kind);},
+    cancelContract(){return collaboration.cancelQueued();},
     get social(){return social.snapshot();},
     get meeting(){return meetings.snapshot();},
     requestMeeting(a,b,site='plaza'){
@@ -1998,6 +2068,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     },
     get studio(){return studio.snapshot();},
     commissionToy(toy){
+      const job=collaboration.snapshot().active;if(job&&CONTRACTS[job.kind].kind==='toy'&&job.phase!=='queued')return false;
       const pip=people.find(p=>p.id===CORE_PREFIX+'Pip');
       if(!pip||pip.leaving||!studio.request(toy))return false;
       if(!pip.cafePhase&&!pip.cafeRequest&&!pip.outdoorStage&&!pip.goal?.cafeStop&&!pip.goal?.outdoorStop&&(pip.mode==='home'||pip.mode==='linger'||pip.mode==='visit'||pip.mode==='wait'))pip.timer=Math.min(pip.timer,0);
@@ -2014,8 +2085,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     },
     cancelOuting(){return outdoor.cancel();},
     get lab(){return lab.snapshot();},
-    requestResearch(){return lab.request();},
-    dispatchRobot(){return !!nav&&lab.dispatch(nav);},
+    requestResearch(){const job=collaboration.snapshot().active;return !(job&&CONTRACTS[job.kind].kind==='lab'&&job.phase!=='queued')&&lab.request();},
+    dispatchRobot(){const job=collaboration.snapshot().active;return !(job&&CONTRACTS[job.kind].kind==='lab'&&job.phase!=='queued')&&!!nav&&lab.dispatch(nav);},
     get cafe(){
       const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
       const active=people.find(p=>p.id===cafeService?.id);
@@ -2300,7 +2371,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const atStudio=studioPresent&&!!pip&&pip.visible&&pip.mode==='linger'&&!!pip.goal?.studioWork&&localWorking(pip,10);
       const prevToy=studio.snapshot().completed;
       studio.step(dt,studioPresent&&(time.isDay||time.isDawn),atStudio);
-      const toy=studio.snapshot();if(toy.completed>prevToy&&toy.last){pendingExhibits.push(toy.last);if(pip?.localVisit?.purpose==='work')pip.localVisit.dwell=pip.localVisit.elapsed;}
+      const toy=studio.snapshot();if(toy.completed>prevToy&&toy.last){const job=collaboration.snapshot().active,d=job?CONTRACTS[job.kind]:null;if(!(job?.phase==='working'&&d?.kind==='toy'&&d.toy===toy.last&&toy.counts[d.toy]>job.baseline))pendingExhibits.push(toy.last);if(pip?.localVisit?.purpose==='work')pip.localVisit.dwell=pip.localVisit.elapsed;}
       if(pip){pip.studioStage=toy.stage;pip.studioProgress=toy.stageProgress;pip.studioToy=toy.order??undefined;if(toy.stage&&atStudio)pip.timer=Math.max(pip.timer,2);}
       const lumi=people.find(p=>p.id===CORE_PREFIX+'Lumi');
       const atPhoto=lumi?.visible&&lumi.mode==='linger'?lumi.goal?.photoSite:undefined;
@@ -2322,6 +2393,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       });
       const photo=photography.snapshot();
       if(lumi){lumi.photoStage=photo.stage;lumi.photoProgress=photo.progress;if(photo.stage)lumi.timer=Math.max(lumi.timer,2);if(photo.count!==before){lumi.timer=0;if(lumi.goal)lumi.goal.photoSite=undefined;}}
+      stepCollaboration(dt,time);
       let plans = Math.max(1, Math.round(PEOPLE.plansPerFrame));
       const n = people.length;
       for (let i = 0; i < n; i++) {
