@@ -797,14 +797,19 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
   const localWorking=(p:Person,style:number)=>!hasRoof(style)||p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';
   const atCafe=(p:Person,stop:Goal['cafeStop'])=>p.visible&&p.mode==='linger'&&p.goal?.cafeStop===stop&&(stop!=='counter'||localWorking(p,7));
-  const clearCoffee=(p:Person)=>{p.cafePhase=undefined;p.cafeDrink=undefined;if(!p.cafeRequest)p.roofPreference=undefined;};
+  const coffeeNeed=new Map<Resident,number>([['Nini',45],['Kiki',35],['Pip',25],['Lumi',15]]);
+  const coffeeThreshold:Partial<Record<Resident,number>>={Nini:55,Kiki:65,Pip:70,Lumi:48};
+  const wantsCoffee=(p:Person)=>{const name=residentOf(p.id);return !!name&&name!=='Milo'&&(coffeeNeed.get(name)??0)>=(coffeeThreshold[name]??60)&&collaboration.canBuy(name,preferredDrink(p.id))&&collaboration.balance(name)>=MENU[preferredDrink(p.id)].price+20;};
+  const clearCoffee=(p:Person)=>{const name=residentOf(p.id);if(name)collaboration.refundCoffee(name);p.cafePhase=undefined;p.cafeDrink=undefined;if(!p.cafeRequest)p.roofPreference=undefined;};
   const stepCafe=(dt:number,time:TimeSignal):void=>{
     cafeOpen=time.isDay||time.isDawn;
+    if(cafeOpen)for(const [name,need] of coffeeNeed)coffeeNeed.set(name,Math.min(120,need+Math.max(0,dt)));
     const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
     const available=!!milo&&atCafe(milo,'counter');
     if(milo){milo.brewStage=undefined;milo.brewDrink=undefined;milo.brewProgress=0;}
     if(!cafeOpen){
       cafeService=null;cleanRemaining=0;
+      for(const name of coffeeNeed.keys())collaboration.refundCoffee(name);
       for(const p of people){p.cafeRequest=undefined;if(p.cafePhase){clearCoffee(p);if(p.mode==='linger'&&p.goal?.cafeStop)p.timer=0;}}
       return;
     }
@@ -823,17 +828,23 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if(available&&cleanRemaining>0)cleanRemaining=Math.max(0,cleanRemaining-dt);
     if(cafeService){
       const p=people.find(q=>q.id===cafeService!.id);
-      if(!p||!atCafe(p,'order')||p.cafePhase!=='brewing'){cafeService=null;}
+      if(!p||!atCafe(p,'order')||p.cafePhase!=='brewing'){const name=residentOf(cafeService.id);if(name)collaboration.refundCoffee(name);cafeService=null;}
       else if(available&&advanceOrder(cafeService,dt)){
-        p.cafePhase='ready';p.cafeSince=time.seconds;p.timer=0;
-        cafeServed++;cafeRevenue+=MENU[cafeService.drink].price;cafeCounts[cafeService.drink]++;
+        const name=residentOf(p.id);
+        if(name&&collaboration.settleCoffee(name,cafeService.drink,time.seconds)){
+          p.cafePhase='ready';p.cafeSince=time.seconds;p.timer=0;coffeeNeed.set(name,0);
+          cafeServed++;cafeRevenue+=MENU[cafeService.drink].price;cafeCounts[cafeService.drink]++;
+        }else{clearCoffee(p);p.timer=0;}
         cafeService=null;cleanRemaining=2.2;
       }
     }
     // Only one table is currently modeled. Never accept a second order while its seat is reserved.
     if(!cafeService&&cleanRemaining<=0&&available&&!people.some(p=>p.roofVisit||p.cafePhase==='ready'||p.cafePhase==='drinking'||p.mode==='walk'&&p.goal?.cafeStop==='seat')){
       const p=people.filter(q=>q.cafePhase==='waiting'&&atCafe(q,'order')).sort((a,b)=>(a.cafeSince??0)-(b.cafeSince??0)||a.id.localeCompare(b.id))[0];
-      if(p){p.cafePhase='brewing';p.cafeSince=time.seconds;p.cafeDrink??=preferredDrink(p.id);cafeService={id:p.id,drink:p.cafeDrink,step:0,elapsed:0};}
+      if(p){const name=residentOf(p.id),drink=p.cafeDrink??preferredDrink(p.id);
+        if(name&&collaboration.reserveCoffee(name,drink)){p.cafePhase='brewing';p.cafeSince=time.seconds;p.cafeDrink=drink;cafeService={id:p.id,drink,step:0,elapsed:0};}
+        else{clearCoffee(p);p.timer=0;if(name)coffeeNeed.set(name,0);}
+      }
     }
     if(milo&&available){
       const st=cafeService?orderStage(cafeService):null;
@@ -852,9 +863,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     const labPriority=!camping&&p.id===CORE_PREFIX+'Nini'&&lab.snapshot().queued&&!p.cafeRequest;
     const st=studio.snapshot();
     const studioPriority=!camping&&p.id===CORE_PREFIX+'Pip'&&!!(st.order||st.queued||pendingExhibits.length&&interiorStyle!==10)&&!p.cafeRequest;
-    const takingPhoto=!camping&&!override&&!p.cafeRequest&&p.id===CORE_PREFIX+'Lumi'&&(time.isDusk||!!photoOverride||!!photography.pending()||time.isDawn||p.trips%4!==2);
+    const takingPhoto=!camping&&!override&&!p.cafeRequest&&p.id===CORE_PREFIX+'Lumi'&&(time.isDusk||!!photoOverride||!!photography.pending()||time.isDawn||!wantsCoffee(p));
     const photoSite=takingPhoto?(photoOverride??photography.choose(time.isDusk?'rustle-roof':undefined)):undefined;
-    const cafeStop=camping||photoSite?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!studioPriority&&!time.isDawn&&p.trips%4===2))?'order':undefined);
+    const cafeStop=camping||photoSite?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!studioPriority&&!time.isDawn&&wantsCoffee(p)))?'order':undefined);
     const stop:TownStop = photoSite?PHOTO_SITES[photoSite]:camping?{label:'Whizwave 滨水营地',...(p.id===CORE_PREFIX+'Kiki'?CAMP_HOST:CAMP_GUEST)}:cafeStop==='counter'?{label:'Rustle 咖啡操作台',x:20.5,z:22.5}:
       cafeStop==='order'?{label:'Rustle 点单区',x:21.5,z:22.5}:
       cafeStop==='seat'?{label:'Rustle 露台座位',x:22.5,z:22.5}:
@@ -955,6 +966,12 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     const day=time.isDay||time.isDawn;
     const result=collaboration.step(dt,day,time.seconds,{
       available:contractAvailable,
+      demand(kind){const d=CONTRACTS[kind],ledger=collaboration.snapshot();if(ledger.balances[d.customer]<d.price+20)return 0;
+        if(d.kind==='toy'&&ledger.received[d.customer][d.toy]>=1)return 0;
+        const last=ledger.receipts.find(r=>r.kind===kind);if(last&&time.seconds-last.seconds<150)return 0;
+        const bond=social.snapshot().bonds.find(b=>[b.a,b.b].includes(d.provider)&&[b.a,b.b].includes(d.customer));
+        if(kind==='gift'&&(bond?.affinity??20)<35)return 0;
+        return (d.kind==='toy'?35:d.kind==='lab'?25:20)+(bond?.affinity??20)*.25+Math.min(20,ledger.balances[d.customer]/20);},
       begin(kind,id){
         const d=CONTRACTS[kind],p=personFor(d.provider);if(!p)return null;
         if(d.kind==='lab'){const l=lab.snapshot();if(l.queued||!l.ready||!lab.request())return null;contractFlight=null;return l.projects;}
@@ -2097,7 +2114,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     requestCoffee(id,drink,roof){
       const p=people.find(q=>q.id===id);
       if((outdoor.snapshot().guest&&(id===CORE_PREFIX+'Kiki'||id===CORE_PREFIX+outdoor.snapshot().guest))||!cafeOpen||!now||!p||!routineOf(id)||id===CORE_PREFIX+'Milo'||p.leaving||p.cafePhase||p.cafeRequest||p.goal?.cafeStop||!Object.hasOwn(MENU,drink))return false;
-      if(!coreGoal(p,now,'order')||(roof&&(!hasRoof(7)||interiorStyle===7)))return false;
+      const name=residentOf(id);if(!name||!collaboration.canBuy(name,drink)||!coreGoal(p,now,'order')||(roof&&(!hasRoof(7)||interiorStyle===7)))return false;
       p.cafeRequest=drink;p.cafeRequestAt=now.seconds;p.roofPreference=roof;
       if(p.mode==='home'||p.mode==='linger'||p.mode==='visit'||p.mode==='wait')p.timer=Math.min(p.timer,0);
       return true;
