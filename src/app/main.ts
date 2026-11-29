@@ -409,7 +409,7 @@ function updateCastPanel():void{
  const mt='已完成会面 '+(meeting?.completed??0)+' 次'+(m?'\n'+m.members.join(' & ')+' · '+MEETING_SITES[m.site].label+'\n'+(m.phase==='approach'?'赴约中':m.topic)+(m.line?'\n'+m.speaker+'：'+m.line:''):'\n居民将在空闲时自主相约');
  if(meetingStatus.textContent!==mt)meetingStatus.textContent=mt;
  const ledger=crowd?.collaboration,j=ledger?.active;
- if(ledger){const phase={queued:'等待受理',working:'制作 / 研发 / 拍摄',delivery:'等待交付'};const txt='合作预算：'+ledger.balances[profile.name]+' 币\n已完成 '+ledger.completed+' · 未完成退回 '+ledger.failed+'\n'+(j?CONTRACTS[j.kind].label+' · '+phase[j.phase]+'\n预留 '+ledger.escrow+' 币':'暂无进行中委托')+(ledger.receipts.length?'\n最近交付\n'+ledger.receipts.slice(0,3).map(r=>CONTRACTS[r.kind].label+' · '+r.evidence+' · '+r.price+' 币').join('\n'):'');const inventory=Object.entries(ledger.received[profile.name]).filter(([,n])=>n>0).map(([toy,n])=>TOYS[toy as Toy].name+' × '+n).join('、');const full=txt+(inventory?'\n已收到：'+inventory:'');if(contractStatus.textContent!==full)contractStatus.textContent=full;}
+ if(ledger){const phase={queued:'等待受理',working:'制作 / 研发 / 拍摄',delivery:'等待交付'};const txt='可用余额：'+ledger.balances[profile.name]+' 币\n已完成 '+ledger.completed+' · 未完成退回 '+ledger.failed+'\n'+(j?CONTRACTS[j.kind].label+' · '+phase[j.phase]+'\n合作预留 '+ledger.escrow+' 币':'暂无进行中委托')+(ledger.receipts.length?'\n最近交付\n'+ledger.receipts.slice(0,3).map(r=>CONTRACTS[r.kind].label+' · '+r.evidence+' · '+r.price+' 币').join('\n'):'');const inventory=Object.entries(ledger.received[profile.name]).filter(([,n])=>n>0).map(([toy,n])=>TOYS[toy as Toy].name+' × '+n).join('、');const full=txt+(inventory?'\n已收到：'+inventory:'');if(contractStatus.textContent!==full)contractStatus.textContent=full;}
  contractRequest.disabled=!!j||!(signals.time.isDay||signals.time.isDawn);contractCancel.disabled=j?.phase!=='queued';
  const social=crowd?.social;
  const bonds=social?.bonds.filter(b=>b.a===profile.name||b.b===profile.name).sort((a,b)=>b.affinity-a.affinity)??[];
@@ -478,7 +478,8 @@ function updateRustle():void{
  const cafe=crowdOf(view.stage)?.cafe;
  if(!cafe)return;
  const guest=crowdOf(view.stage)?.terraceGuest;
- const text=(guest?'二层使用中 · '+guest.slice('animal-town:'.length)+'\n':'')+cafe.phase+(cafe.customer?' · '+cafe.customer:'')+(cafe.drink?'\n'+cafe.drink:'')+'\n等候 '+cafe.waiting+' 位 · 邀请 '+cafe.requested+'\n已出杯 '+cafe.served+' · 完成 '+cafe.completed+'\n累计营收 '+cafe.revenue+' 小镇币';
+ const ledger=crowdOf(view.stage)?.collaboration;
+ const text=(guest?'二层使用中 · '+guest.slice('animal-town:'.length)+'\n':'')+cafe.phase+(cafe.customer?' · '+cafe.customer:'')+(cafe.drink?'\n'+cafe.drink:'')+'\n等候 '+cafe.waiting+' 位 · 邀请 '+cafe.requested+'\n已出杯 '+cafe.served+' · 完成 '+cafe.completed+'\n累计营收 '+cafe.revenue+' 小镇币'+(ledger?'\n可用余额 '+ledger.balances.Milo+' 币\n库存：咖啡豆 '+ledger.pantry.beans+' · 牛奶 '+ledger.pantry.milk+' · 杯具 '+ledger.pantry.cups+'\n采购补货 '+ledger.restocks+' 次 · 成本 '+ledger.supplyFund+' 币':'');
  if(text!==rustleText){rustleText=text;rustleStatus.textContent=text;}
  rustleProgress.hidden=!cafe.drink;rustleProgress.value=cafe.progress;rustleInvite.disabled=!cafe.open;
 }
