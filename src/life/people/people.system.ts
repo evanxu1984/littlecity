@@ -26,6 +26,7 @@ import { setOccupied } from '../dusk/occupancy';
 import { type Crowd, type Person } from './crowd';
 import { MENU, type Drink, type BrewStage } from './rustle';
 import type { LabStage,LabSnapshot } from './ai-lab';
+import type { DroneSnapshot } from './rooftop';
 import type { OutdoorStage } from './whizwave';
 import { TOYS,type Toy,type StudioStage,type StudioSnapshot } from './studio';
 import type { PhotoStage } from './photography';
@@ -310,6 +311,8 @@ export function toolOf(p: Person, pose: string): Tool | null {
 const toolMeshes = new Map<Tool, MeshData>();
 
 interface State {
+  drone?:InstanceHandle;
+  droneRotors?:InstanceHandle[];
   robot?: InstanceHandle;
   robotLamp?: InstanceHandle;
   studioPresent?: boolean;
@@ -435,6 +438,39 @@ function labRobotMesh():MeshData{
  round('#6e9eac',0,.368,0,.012,.048);
  round('#d5ece5',0,.409,0,.024,.025);
  robotBody=b.build();return robotBody;
+}
+let droneBody:MeshData|undefined,droneRotor:MeshData|undefined;
+function droneMeshes(){
+ if(!droneBody||!droneRotor){
+   const b=new MeshBuilder({ink:'roof survey drone'});
+   const box=(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>b.setColor(c).setInk(c).box([x-w/2,y,z-d/2],[x+w/2,y+h,z+d/2]);
+   const round=(c:string,x:number,y:number,z:number,r:number,h:number)=>{b.setColor(c);b.translate(x,y,z);b.lathe([[0,0],[r,0],[r,h],[0,h]],{segments:16});b.translate(-x,-y,-z);};
+   for(const x of [-.095,.095])box('#526a77',x,0,0,.033,.077,.16);
+   box('#ebf1ed',0,.077,0,.24,.085,.20);box('#7dabb9',0,.104,.096,.13,.045,.029);
+   box('#263c47',0,.083,.125,.075,.042,.038);
+   for(const dx of [-1,1])for(const dz of [-1,1]){
+     box('#809ca4',dx*.145,.112,dz*.087,.18,.035,.046);
+     round('#688893',dx*.225,.111,dz*.125,.048,.046);
+     round('#d8e3df',dx*.225,.157,dz*.125,.022,.035);
+     b.with({pattern:25},()=>box(dx<0?'#ffd49d':'#9af1df',dx*.225,.11,dz*.173,.023,.023,.020));
+   }
+   droneBody=b.build();
+   const q=new MeshBuilder({ink:'drone rotor'});q.setColor('#46616a').box([-.073,0,-.014],[.073,.012,.014]);q.box([-.014,0,-.073],[.014,.012,.073]);droneRotor=q.build();
+ }
+ return {body:droneBody!,rotor:droneRotor!};
+}
+function updateDrone(state:State,stage:LifeStage,r:DroneSnapshot|undefined,seconds:number):void{
+ const airborne=!!r&&!['ready','charging'].includes(r.phase);
+ if(!r?.visible||(!airborne&&state.crowd.interiorStyle===9)){state.drone?.setVisible(false);for(const h of state.droneRotors??[])h.setVisible(false);return;}
+ const {body,rotor}=droneMeshes(),c=Math.cos(r.heading),s=Math.sin(r.heading);
+ const m=[c,0,-s,0,0,1,0,0,s,0,c,0,r.x,r.y,r.z,1];
+ state.drone??=stage.spawnMesh(body,m);state.drone.setMatrix(m);state.drone.setVisible(true);
+ state.droneRotors??=Array.from({length:4},()=>stage.spawnMesh(rotor,IDENTITY));
+ for(let i=0;i<4;i++){
+   const dx=i<2?-.225:.225,dz=i%2?-.125:.125,x=r.x+c*dx+s*dz,z=r.z-s*dx+c*dz;
+   const a=r.heading+(airborne?seconds*42*(i%2?1:-1):0),u=Math.cos(a),v=Math.sin(a);
+   const h=state.droneRotors[i]!;h.setMatrix([u,0,-v,0,0,1,0,0,v,0,u,0,x,r.y+.19,z,1]);h.setVisible(true);
+ }
 }
 function updateLabRobot(state:State,stage:LifeStage,lab:LabSnapshot|undefined,seconds:number):void{
  if(!lab?.robot.visible){state.robot?.setVisible(false);state.robotLamp?.setVisible(false);return;}
@@ -597,8 +633,8 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   const name = p.cafePhase==='drinking'&&p.seat>=0&&!tumble ? 'sit' : p.react ?? p.pose;
   const walking = !tumble?.pose && (name === 'walk' || name === 'run' || name === 'panic');
   const pose = tumble?.pose ? { ...tumble.pose } : poseOf(name, walking ? p.stride : p.poseTime, p.rank);
-  const drinking=p.cafePhase==='drinking'&&!tumble;
-  const holdingCoffee=!tumble&&(drinking||p.cafePhase==='ready');
+  const drinking=p.cafePhase==='drinking'&&!tumble&&(!p.roofVisit||p.roofVisit.phase==='seated');
+  const holdingCoffee=!tumble&&(drinking||p.cafePhase==='ready'||!!p.roofVisit&&p.cafePhase==='drinking');
   const brew=!tumble&&d.look.core==='Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?p.brewStage:undefined;
   const labWork=!tumble&&d.look.core==='Nini'&&p.mode==='linger'&&p.goal?.labWork?p.labStage:undefined;
   const outdoorWork=!tumble&&p.mode==='linger'&&p.goal?.outdoorStop?p.outdoorStage:undefined;
@@ -927,6 +963,7 @@ export default defineSystem<State>({
     sky.cold = seasonOf(signals).cold;
     state.town.step(dt, signals.time);
     updateLabRobot(state,ctx.stage,state.crowd.lab,signals.time.seconds);
+    updateDrone(state,ctx.stage,state.crowd.drone,signals.time.seconds);
     updateStudioArt(state,ctx.stage,state.crowd.studio);
     // L50: the scuffle's cloud, its pop-outs, its swearing and the dazed stars.
     const sc = state.crowd.scuffles.now;
@@ -1006,7 +1043,7 @@ export default defineSystem<State>({
   },
   dispose(state, ctx) {
     state.unsubscribe();
-    state.robot?.release();state.robotLamp?.release();
+    state.robot?.release();state.robotLamp?.release();state.drone?.release();for(const h of state.droneRotors??[])h.release();
     state.studioPrototype?.handle.release();for(const h of state.studioDisplay?.values()??[])h.release();state.studioDisplay?.clear();
     state.town.dispose();
     if (state.art) releaseArt(state.art);
