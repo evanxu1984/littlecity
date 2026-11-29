@@ -35,5 +35,6 @@ export function createOutdoor(){
      stage:active?camp.stage:working?shop.stage:undefined,progress:active?(campStep*5+campElapsed)/13:guest?arrived/2:working?(shopStep*4+shopElapsed)/12:0,
      prepared,outings,guest,meeting,active,arrived};
  }
- return {step,snapshot,request(who:Guest){if(!open||guest||!['Nini','Pip','Lumi'].includes(who))return false;guest=who;meeting=true;active=false;wait=0;arrived=0;last='';return true;},cancel(){if(!guest)return false;clear('已取消活动');return true;}};
+ function restore(raw:unknown){if(!raw||typeof raw!=='object')return;const d=raw as Partial<OutdoorSnapshot>;const number=(v:unknown,max=1000000)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?Math.min(v,max):0;prepared=number(d.prepared);outings=number(d.outings);shopStep=0;shopElapsed=0;clear('');}
+ return {restore,step,snapshot,request(who:Guest){if(!open||guest||!['Nini','Pip','Lumi'].includes(who))return false;guest=who;meeting=true;active=false;wait=0;arrived=0;last='';return true;},cancel(){if(!guest)return false;clear('已取消活动');return true;}};
 }
