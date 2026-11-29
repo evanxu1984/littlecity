@@ -17,7 +17,7 @@ export type ContractKind=keyof typeof CONTRACTS;
 export type ContractPhase='queued'|'working'|'delivery';
 export interface Contract {id:number;kind:ContractKind;phase:ContractPhase;baseline:number;age:number;}
 export interface Receipt {id:number;kind:ContractKind;seconds:number;evidence:string;price:number;}
-export interface CollaborationSnapshot {active:Contract|null;balances:Record<Resident,number>;receipts:Receipt[];completed:number;failed:number;escrow:number;}
+export interface CollaborationSnapshot {active:Contract|null;balances:Record<Resident,number>;receipts:Receipt[];completed:number;failed:number;escrow:number;received:Record<Resident,Record<Toy,number>>;}
 export interface ContractPorts {
  available:(kind:ContractKind)=>boolean;
  begin:(kind:ContractKind,id:number)=>number|null;
@@ -26,6 +26,7 @@ export interface ContractPorts {
 }
 export function createCollaboration(){
  const balances:Record<Resident,number>={Milo:200,Nini:200,Kiki:200,Pip:200,Lumi:200};
+ const received:Record<Resident,Record<Toy,number>>={Milo:{bear:0,rustle:0,whizwave:0},Nini:{bear:0,rustle:0,whizwave:0},Kiki:{bear:0,rustle:0,whizwave:0},Pip:{bear:0,rustle:0,whizwave:0},Lumi:{bear:0,rustle:0,whizwave:0}};
  let gifted=false,active:Contract|null=null,seq=0,completed=0,failed=0,cursor=0,cooldown=20,escrow=0;
  const receipts:Receipt[]=[];
  const order=Object.keys(CONTRACTS) as ContractKind[];
@@ -48,8 +49,8 @@ export function createCollaboration(){
    if(j.phase==='working'){if(ports.produced(j))j.phase='delivery';return null;}
    const evidence=ports.delivered(j);if(!evidence)return null;
    const d=CONTRACTS[j.kind],receipt={id:j.id,kind:j.kind,seconds,evidence,price:d.price};
-   balances[d.provider]+=escrow;escrow=0;completed++;if(j.kind==='gift')gifted=true;receipts.unshift(receipt);if(receipts.length>48)receipts.pop();
+   balances[d.provider]+=escrow;escrow=0;completed++;if(j.kind==='gift')gifted=true;if(d.kind==='toy')received[d.customer][d.toy]++;receipts.unshift(receipt);if(receipts.length>48)receipts.pop();
    active=null;cooldown=25;return {...receipt};
  }
- return {request,step,cancelQueued(){return active?.phase==='queued'?abort():false;},snapshot():CollaborationSnapshot{return {active:active?{...active}:null,balances:{...balances},receipts:receipts.map(r=>({...r})),completed,failed,escrow};}};
+ return {request,step,cancelQueued(){return active?.phase==='queued'?abort():false;},snapshot():CollaborationSnapshot{return {active:active?{...active}:null,balances:{...balances},receipts:receipts.map(r=>({...r})),completed,failed,escrow,received:{Milo:{...received.Milo},Nini:{...received.Nini},Kiki:{...received.Kiki},Pip:{...received.Pip},Lumi:{...received.Lumi}}};}};
 }
