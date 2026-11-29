@@ -318,6 +318,9 @@ interface State {
   robotLamp?: InstanceHandle;
   studioPresent?: boolean;
   poolPresent?:boolean;
+  rustlePresent?:boolean;
+  labPresent?:boolean;
+  deliveredDisplay?:Map<string,InstanceHandle>;
   poolRipples?:InstanceHandle[];
   roofExhibit?:{toy:Toy;handle:InstanceHandle};
   carryingExhibit?:{toy:Toy;handle:InstanceHandle};
@@ -544,6 +547,12 @@ function studioPose(pose:ReturnType<typeof poseOf>,stage:StudioStage,t:number):v
 let rippleMesh:MeshData|undefined;
 function updateRoofLife(state:State,stage:LifeStage,seconds:number):void{
  const activities=state.crowd.roofActivities;
+ const inventory=state.crowd.collaboration?.received;
+ state.deliveredDisplay??=new Map();
+ for(const [owner,toy,present,x,y,z] of [['Milo','rustle',state.rustlePresent,20.34,1.245,23.46],['Kiki','whizwave',state.poolPresent,27.70,1.475,25.36],['Nini','bear',state.labPresent,20.70,1.455,18.32]] as const){
+   const count=inventory?.[owner][toy]??0,show=!!present&&count>0;
+   let h=state.deliveredDisplay.get(owner);if(show&&!h){h=stage.spawnMesh(collectibleMesh(toy,false),[.75,0,0,0,0,.75,0,0,0,0,.75,0,x,y,z,1]);state.deliveredDisplay.set(owner,h);}h?.setVisible(show);
+ }
  const pool=!!state.poolPresent&&state.crowd.interiorStyle!==8;
  if(pool){
    if(!rippleMesh){const b=new MeshBuilder({ink:'water ripple'});b.setColor('#a4e0dc').box([-.075,0,-.006],[.075,.004,.006]);rippleMesh=b.build();}
@@ -958,6 +967,8 @@ export default defineSystem<State>({
     return { crowd, town, drawn, bubbleMesh: null, lineMesh: null, standIns: [], tick: -1, fresh: true, unsubscribe, art: null };
   },
   sync(state, next, _prev, ctx) {
+    state.rustlePresent=[[20,23],[21,23],[20,24],[21,24]].every(([x,z])=>next.shape.world.blocks.get(key(x!,1,z!))?.style===7);
+    state.labPresent=next.shape.world.blocks.get(key(19,1,18))?.style===9&&next.shape.world.blocks.get(key(20,1,18))?.style===9;
     state.poolPresent=next.shape.world.blocks.get(key(26,1,25))?.style===8&&next.shape.world.blocks.get(key(27,1,25))?.style===8;
     state.studioPresent=next.shape.world.blocks.get(key(23,1,19))?.style===10&&next.shape.world.blocks.get(key(24,1,19))?.style===10;
     if (!next.dressing) {
@@ -1070,6 +1081,7 @@ export default defineSystem<State>({
   dispose(state, ctx) {
     state.unsubscribe();
     state.robot?.release();state.robotLamp?.release();state.drone?.release();for(const h of state.droneRotors??[])h.release();
+    for(const h of state.deliveredDisplay?.values()??[])h.release();state.deliveredDisplay?.clear();
     state.roofExhibit?.handle.release();state.carryingExhibit?.handle.release();for(const h of state.poolRipples??[])h.release();
     state.studioPrototype?.handle.release();for(const h of state.studioDisplay?.values()??[])h.release();state.studioDisplay?.clear();
     state.town.dispose();
