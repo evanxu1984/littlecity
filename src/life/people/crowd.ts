@@ -107,6 +107,7 @@ export interface Goal {
 
 export interface Person {
   roofVisit?:RoofVisit;
+  roofPreference?:boolean;
   cafePhase?: 'waiting'|'brewing'|'ready'|'drinking';
   cafeSince?: number;
   cafeDrink?: Drink;
@@ -316,7 +317,7 @@ export interface CrowdOptions {
 export interface CafeSnapshot { open:boolean; served:number; completed:number; waiting:number; customer:string; phase:string; drink:string; progress:number; stageProgress:number; revenue:number; requested:number; counts:Record<Drink,number>; }
 export interface Crowd {
   readonly cafe?: CafeSnapshot;
-  requestCoffee?(id:string,drink:Drink):boolean;
+  requestCoffee?(id:string,drink:Drink,roof?:boolean):boolean;
   readonly lab?: LabSnapshot;
   requestResearch?():boolean;
   dispatchRobot?():boolean;
@@ -435,7 +436,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const updateSeated = (): void => {
     if (!nav || !router) return;
     const now = new Set<number>();
-    for (const p of people) if (p.mode === 'linger' && p.seat >= 0 && p.node >= 0 && nav.nodes[p.node]!.clutter) now.add(p.node);
+    for (const p of people) if (!p.roofVisit && p.mode === 'linger' && p.seat >= 0 && p.node >= 0 && nav.nodes[p.node]!.clutter) now.add(p.node);
     for (const n of now) if (!seated.has(n)) router.setExtra(n, Math.max(PEOPLE.seatedExtra, crowdedCells.get(nav.nodes[n]!.cell) ?? 0));
     for (const n of seated) if (!now.has(n)) router.setExtra(n, crowdedCells.get(nav.nodes[n]!.cell) ?? 0);
     seated = now;
@@ -780,7 +781,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   let cafeServed=0,cafeCompleted=0,cafeOpen=false,cafeRevenue=0;
   const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
   const atCafe=(p:Person,stop:Goal['cafeStop'])=>p.visible&&p.mode==='linger'&&p.goal?.cafeStop===stop;
-  const clearCoffee=(p:Person)=>{p.cafePhase=undefined;p.cafeDrink=undefined;};
+  const clearCoffee=(p:Person)=>{p.cafePhase=undefined;p.cafeDrink=undefined;if(!p.cafeRequest)p.roofPreference=undefined;};
   const stepCafe=(dt:number,time:TimeSignal):void=>{
     cafeOpen=time.isDay||time.isDawn;
     const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
@@ -793,7 +794,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     }
     if(available&&milo)milo.timer=Math.max(milo.timer,2);
     for(const p of people){
-      if(p.cafeRequest&&time.seconds-(p.cafeRequestAt??time.seconds)>90)p.cafeRequest=undefined;
+      if(p.cafeRequest&&time.seconds-(p.cafeRequestAt??time.seconds)>90){p.cafeRequest=undefined;p.roofPreference=undefined;}
       if(!p.cafePhase)continue;
       if(p.cafePhase==='drinking'&&!atCafe(p,'seat'))clearCoffee(p);
       if((p.cafePhase==='waiting'||p.cafePhase==='brewing')&&!atCafe(p,'order'))clearCoffee(p);
@@ -1056,7 +1057,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       }
     }
     if(goal?.cafeStop==='order'){p.cafePhase='waiting';p.cafeSince=now?.seconds??0;p.cafeDrink=p.cafeRequest??preferredDrink(p.id);p.cafeRequest=undefined;}
-    else if(goal?.cafeStop==='seat'&&p.cafePhase==='ready'){p.cafePhase='drinking';if(hasRoof(7)&&interiorStyle!==7&&now?.isDay&&p.trips%2===0&&!people.some(q=>q.roofVisit)){p.roofVisit=createRoofVisit({x:p.x,y:p.y,z:p.z});}}
+    else if(goal?.cafeStop==='seat'&&p.cafePhase==='ready'){p.cafePhase='drinking';if(hasRoof(7)&&interiorStyle!==7&&(now?.isDay||now?.isDawn)&&(p.roofPreference??(cafeServed%2===0))&&!people.some(q=>q.roofVisit)){p.roofVisit=createRoofVisit({x:p.x,y:p.y,z:p.z});}}
     else if(goal?.cafeStop!=='counter')clearCoffee(p);
     if (!goal) {
       p.mode = 'linger';
@@ -1928,11 +1929,11 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const available=!!milo&&atCafe(milo,'counter');
       return {open:cafeOpen,served:cafeServed,completed:cafeCompleted,waiting:people.filter(p=>p.cafePhase==='waiting'||p.cafePhase==='brewing').length,customer:active?.id.slice(CORE_PREFIX.length)??'',phase:!cafeOpen?'休息中':!available?'Milo 前往咖啡馆':st?STAGE_LABEL[st.stage]:cleanRemaining>0?STAGE_LABEL.clean:'营业 · 等待顾客',drink:cafeService?MENU[cafeService.drink].label:'',progress:st?.total??0,stageProgress:st?.progress??0,revenue:cafeRevenue,requested:people.filter(p=>p.cafeRequest).length,counts:{...cafeCounts}};
     },
-    requestCoffee(id,drink){
+    requestCoffee(id,drink,roof){
       const p=people.find(q=>q.id===id);
       if((outdoor.snapshot().guest&&(id===CORE_PREFIX+'Kiki'||id===CORE_PREFIX+outdoor.snapshot().guest))||!cafeOpen||!now||!p||!routineOf(id)||id===CORE_PREFIX+'Milo'||p.leaving||p.cafePhase||p.cafeRequest||p.goal?.cafeStop||!Object.hasOwn(MENU,drink))return false;
-      if(!coreGoal(p,now,'order'))return false;
-      p.cafeRequest=drink;p.cafeRequestAt=now.seconds;
+      if(!coreGoal(p,now,'order')||(roof&&(!hasRoof(7)||interiorStyle===7)))return false;
+      p.cafeRequest=drink;p.cafeRequestAt=now.seconds;p.roofPreference=roof;
       if(p.mode==='home'||p.mode==='linger'||p.mode==='visit'||p.mode==='wait')p.timer=Math.min(p.timer,0);
       return true;
     },
