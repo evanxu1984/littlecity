@@ -825,6 +825,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         else p.timer=Math.max(p.timer,2);
       }
     }
+    if(available&&!cafeService)collaboration.restock();
     if(available&&cleanRemaining>0)cleanRemaining=Math.max(0,cleanRemaining-dt);
     if(cafeService){
       const p=people.find(q=>q.id===cafeService!.id);
