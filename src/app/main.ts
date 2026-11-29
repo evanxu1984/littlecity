@@ -416,7 +416,9 @@ function updateCastPanel():void{
  const labels={chat:'聊天',coffee:'咖啡相聚',outing:'共同露营',visit:'朋友会面',cooperate:'跨店合作',gift:'赠送礼物'};
  const recent=social?.memories.filter(m=>m.a===profile.name||m.b===profile.name).slice(0,3)??[];
  const relationship='\n\n性格：'+PERSONALITY[profile.name]+'\n人际关系\n'+bonds.map(b=>(b.a===profile.name?b.b:b.a)+' · '+b.affinity+'/100 · '+b.interactions+' 次互动').join('\n')+(recent.length?'\n\n最近互动\n'+recent.map(m=>(m.a===profile.name?m.b:m.a)+' · '+labels[m.kind]+(m.site?' · '+MEETING_SITES[m.site].label:'')+(m.topic?' · '+m.topic:'')).join('\n'):'\n暂无互动记录');
- const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status+relationship;
+ const mind=crowd?.minds?.[profile.name];
+ const feeling=mind?'\n\n心情：'+mind.label+' · 当前需求：'+mind.need+'\n精力 '+Math.round(mind.energy)+'/100 · 快乐 '+Math.round(mind.joy)+'/100\n社交满足 '+Math.round(mind.connection)+'/100 · 灵感 '+Math.round(mind.inspiration)+'/100'+(mind.memories.length?'\n个人记忆\n'+mind.memories.slice(0,3).map(v=>v.detail+(v.friend?' · '+v.friend:'')).join('\n'):'')+'\n'+(crowd?.memorySaved?'个人记忆已保存在此设备':'个人记忆尚未保存'):'\n';
+ const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status+feeling+relationship;
  const state=body+'|'+followingCast;
  if(lastCastStatus!==state){castDetails.textContent=body;castFollow.textContent=followingCast?'停止跟随':'跟随角色';lastCastStatus=state;}
 }
