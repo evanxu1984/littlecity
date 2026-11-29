@@ -77,6 +77,10 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    }
    // Low-intensity entrance lights use existing day/night glow grading.
    for(const x of [x0+.15,x1-.15]){box(frame,x,y0+.06,z1+.075,.075,.23,.07);b.with({pattern:25},()=>box(lamp,x,y0+.27,z1+.075,.07,.055,.065));}
+   // Small display plinths for delivered merchandise; inventory renderer adds the actual collectible.
+   if(style===7)box('#dbbea0',x0+.34,y0+.41,z0+.46,.23,.035,.23);
+   if(style===8)box('#d8c6a2',x1-.30,y0+.61,z0+.36,.24,.065,.24);
+   if(style===9)box('#dbe7e6',x1-.30,y0+.59,z0+.32,.24,.065,.24);
    // Distinct silhouettes: shallow canopy, timber pavilion, stepped lab, gallery slab.
    if(style===7){
      if(!cutaway&&!authored){box('#c2a584',cx,roof-.07,cz,W+.18,.11,D+.18);
