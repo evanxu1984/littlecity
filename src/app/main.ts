@@ -346,6 +346,9 @@ const castNav=document.createElement('div');Object.assign(castNav.style,{display
 const castDetails=document.createElement('div');Object.assign(castDetails.style,{margin:'8px 0',whiteSpace:'pre-line',fontSize:'12px'});
 const castFollow=document.createElement('button');castFollow.type='button';castFollow.textContent='跟随角色';
 const castHome=document.createElement('button');castHome.type='button';castHome.textContent='返回全景';
+const castFriend=document.createElement('select');castFriend.setAttribute('aria-label','邀请相聚的居民');for(const profile of CORE_CAST){const o=document.createElement('option');o.value=profile.name;o.textContent=profile.name;castFriend.append(o);}
+const castMeet=document.createElement('button'),castCancelMeet=document.createElement('button'),castMeetFeedback=document.createElement('div');castMeet.type=castCancelMeet.type='button';castMeet.textContent='邀请好友相聚';castCancelMeet.textContent='取消相聚';castMeetFeedback.setAttribute('aria-live','polite');
+for(const el of [castFriend,castMeet,castCancelMeet])Object.assign(el.style,{width:'100%',marginTop:'5px',padding:'6px',borderRadius:'8px',border:'1px solid #bacabd',background:'#f4f6ec',color:'#345345'});
 for(const b of [castFollow,castHome])Object.assign(b.style,{border:'1px solid #bacabd',borderRadius:'8px',padding:'5px 8px',background:'#f4f6ec',color:'#345345',cursor:'pointer',marginRight:'5px'});
 function selectCast(profile:CoreProfile,follow:boolean):void{
  selectedCast=profile;followingCast=follow;castBody.hidden=false;lastCastStatus='';showTownSheet('cast');
@@ -361,7 +364,9 @@ for(const profile of CORE_CAST){
 castHeader.addEventListener('click',()=>{castBody.hidden=!castBody.hidden;if(!castBody.hidden&&!selectedCast)selectCast(CORE_CAST[0]!,false);});
 castFollow.addEventListener('click',()=>{if(!selectedCast)return;followingCast=!followingCast;lastCastStatus='';if(followingCast)selectCast(selectedCast,true);});
 castHome.addEventListener('click',()=>{followingCast=false;view.setCamera(scenarioCamera??homeCamera());lastCastStatus='';});
-castBody.append(castNav,castDetails,castFollow,castHome);castPanel.append(castHeader,castBody);landmarkLayer.append(castPanel);
+castMeet.addEventListener('click',()=>{if(!selectedCast)return;const other=CORE_CAST.find(p=>p.name===castFriend.value);if(!other||other===selectedCast)return;castMeetFeedback.textContent=crowdOf(view.stage)?.requestMeeting?.(selectedCast.name,other.name)?'已约定地点，两位居民将步行前往。':'当前居民正在忙碌、非白天或会面道路不通。';});
+castCancelMeet.addEventListener('click',()=>{castMeetFeedback.textContent=crowdOf(view.stage)?.cancelMeeting?.()?'已取消会面。':'目前没有约定活动。';});
+castBody.append(castNav,castDetails,castFollow,castHome,castFriend,castMeet,castCancelMeet,castMeetFeedback);castPanel.append(castHeader,castBody);landmarkLayer.append(castPanel);
 canvas.addEventListener('pointerdown',()=>{followingCast=false;lastCastStatus='';});
 function updateCastPanel():void{
  if(scn?.name!=='animal-town-v4'||!selectedCast||view.getEyeCamera())return;
@@ -374,10 +379,15 @@ function updateCastPanel():void{
  }
  const social=crowdOf(view.stage)?.social;
  const bonds=social?.bonds.filter(b=>b.a===profile.name||b.b===profile.name).sort((a,b)=>b.affinity-a.affinity)??[];
- const labels={chat:'聊天',coffee:'咖啡相聚',outing:'共同露营'};
+ const labels={chat:'聊天',coffee:'咖啡相聚',outing:'共同露营',visit:'好友相聚'};
  const recent=social?.memories.filter(m=>m.a===profile.name||m.b===profile.name).slice(0,3)??[];
  const relationship='\n\n性格：'+PERSONALITY[profile.name]+'\n人际关系\n'+bonds.map(b=>(b.a===profile.name?b.b:b.a)+' · '+b.affinity+'/100 · '+b.interactions+' 次互动').join('\n')+(recent.length?'\n\n最近互动\n'+recent.map(m=>(m.a===profile.name?m.b:m.a)+' · '+labels[m.kind]).join('\n'):'\n暂无互动记录');
- const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status+relationship;
+ const meeting=crowdOf(view.stage)?.meeting;
+ for(const o of Array.from(castFriend.options)){o.disabled=o.value===profile.name;}
+ if(castFriend.value===profile.name)castFriend.value=CORE_CAST.find(p=>p.name!==profile.name)!.name;
+ castMeet.disabled=!!meeting?.active||!signals.time.isDay;castCancelMeet.hidden=!meeting?.active;
+ const meetingText=meeting?.active&&(meeting.active.a===profile.name||meeting.active.b===profile.name)?'\n\n相聚：'+meeting.active.a+' & '+meeting.active.b+'\n'+meeting.line:'';
+ const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status+meetingText+relationship;
  const state=body+'|'+followingCast;
  if(lastCastStatus!==state){castDetails.textContent=body;castFollow.textContent=followingCast?'停止跟随':'跟随角色';lastCastStatus=state;}
 }
