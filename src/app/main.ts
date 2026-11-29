@@ -536,7 +536,7 @@ function captureAlbum():void{
  const journal=crowd?.photography;if(!journal)return;
  const ids=new Set(journal.records.map(r=>r.id));for(const id of photoImages.keys())if(!ids.has(id))photoImages.delete(id);
  const latest=journal.records[0];if(!latest||photoImages.has(latest.id))return;
- if(view.getEyeCamera()){photoImages.set(latest.id,null);return;}
+ if(view.getEyeCamera()||(PHOTO_SITES[latest.site].height&&interiorStyle!==0)){photoImages.set(latest.id,null);return;}
  const site=PHOTO_SITES[latest.site],old=view.getCamera();
  let pic:string|null=null;
  try{if(site.height)view.setLandmarkInterior?.(0);view.setCamera({target:[site.tx,site.height??1.35,site.tz],yaw:site.yaw,pitch:site.pitch??29,zoom:8.5});pic=townPicture(canvas,()=>view.render(signals),640);}
@@ -649,7 +649,8 @@ function updateOutdoor():void{
 let studioText='';
 function updateStudio():void{
  const s=crowdOf(view.stage)?.studio;if(!s)return;
- const t=s.phase+(s.order?'\n'+TOYS[s.order].name:'')+'\n等候委托 '+s.queued+'/3 · 完成 '+s.completed+'\n'+Object.entries(s.counts).map(([id,n])=>TOYS[id as Toy].name+' × '+n).join('\n');
+ const roof=crowdOf(view.stage)?.roofActivities;
+ const t=(roof?'天台展览 '+roof.exhibits+' 次'+(roof.last?' · '+TOYS[roof.last].name:'')+(roof.pending?'\n待布展 '+roof.pending+' 件':'')+'\n':'')+s.phase+(s.order?'\n'+TOYS[s.order].name:'')+'\n等候委托 '+s.queued+'/3 · 完成 '+s.completed+'\n'+Object.entries(s.counts).map(([id,n])=>TOYS[id as Toy].name+' × '+n).join('\n');
  if(t!==studioText){studioText=t;studioStatus.textContent=t;}
  studioProgress.value=s.progress;studioProgress.hidden=!s.order;studioOrder.disabled=!s.open||s.queued>=3;
 }
