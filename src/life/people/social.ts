@@ -82,9 +82,12 @@ export function createMeetings(){
      for(let i=0;i<choices.length&&!active;i++)for(let j=1;j<choices.length&&!active;j++){
        const a=choices[(cursor+i)%choices.length]!,b=choices[(cursor+i+j)%choices.length]!;
        const c=choices.find(n=>n!==a&&n!==b);
-       const proposed=plan?plan(c&&completed%3===2?[a,b,c]:[a,b]):{members:[a,b],site:'plaza' as const,evening:false};
-       if(!proposed)continue;const [first,second,third]=proposed.members;
-       if(first&&second&&start(first,second,proposed.site,third,proposed.evening))cursor=(cursor+i+1)%RESIDENTS.length;
+       const groups:Resident[][]=c&&completed%3===2?[[a,b,c],[a,b]]:[[a,b]];
+       for(const group of groups){
+         const proposed=plan?plan(group):{members:group,site:'plaza' as const,evening:false};
+         if(!proposed)continue;const [first,second,third]=proposed.members;
+         if(first&&second&&start(first,second,proposed.site,third,proposed.evening)){cursor=(cursor+i+1)%RESIDENTS.length;break;}
+       }
      }
    }return null;}
    const m=active;m.age+=dt;
