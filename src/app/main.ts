@@ -38,6 +38,7 @@ import { TOYS,type Toy } from '@/life/people/studio';
 import { PHOTO_SITES,type PhotoSite,type PhotoRecord } from '@/life/people/photography';
 import { PERSONALITY,RESIDENTS,MEETING_SITES,type MeetingSite,type Resident } from '@/life/people/social';
 import { CONTRACTS,type ContractKind } from '@/life/people/collaboration';
+import { summarizeDay,JOURNAL_LABELS,PART_LABELS } from '@/life/people/journal';
 import { mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { applyCalendar } from '@/life/season';
@@ -627,8 +628,50 @@ const sheetBack=document.createElement('button'),sheetClose=document.createEleme
 sheetBack.type=sheetClose.type='button';sheetBack.textContent='‹ 菜单';sheetClose.textContent='×';sheetClose.setAttribute('aria-label','关闭面板');sheetTitle.textContent='Animal Town';
 const menuGrid=document.createElement('div');Object.assign(menuGrid.style,{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'7px'});
 const content=document.createElement('div');
-type SheetPage='menu'|'cast'|'rustle'|'lab'|'outdoor'|'studio'|'photo';
-const pages:Record<Exclude<SheetPage,'menu'>,{panel:HTMLElement;body:HTMLElement;label:string}>={cast:{panel:castPanel,body:castBody,label:'小镇居民'},rustle:{panel:rustlePanel,body:rustleBody,label:'Rustle 咖啡馆'},lab:{panel:labPanel,body:labBody,label:'AI 创意实验室'},outdoor:{panel:outdoorPanel,body:outdoorBody,label:'Whizwave'},studio:{panel:studioPanel,body:studioBody,label:'潮玩工坊'},photo:{panel:photoPanel,body:photoBody,label:'Lumi 相册'}};
+const journalPanel=document.createElement('section'),journalBody=document.createElement('div');
+journalPanel.append(journalBody);
+const journalDay=document.createElement('select'),journalPerson=document.createElement('select'),journalKind=document.createElement('select');
+journalDay.setAttribute('aria-label','小镇日记日期');journalPerson.setAttribute('aria-label','居民筛选');journalKind.setAttribute('aria-label','事件筛选');
+for(const [value,label] of [['all','全部居民'],...RESIDENTS.map(n=>[n,n])]){const o=document.createElement('option');o.value=value!;o.textContent=label!;journalPerson.append(o);}
+for(const [value,label] of [['all','全部事件'],...Object.entries(JOURNAL_LABELS)]){const o=document.createElement('option');o.value=value!;o.textContent=label!;journalKind.append(o);}
+for(const el of [journalDay,journalPerson,journalKind])Object.assign(el.style,{width:'100%',padding:'7px',marginBottom:'5px',border:'1px solid #d8dfd2',borderRadius:'8px',color:'#345345',background:'#f4f6ee'});
+const journalSummary=document.createElement('div'),journalList=document.createElement('div');
+Object.assign(journalSummary.style,{padding:'9px',margin:'6px 0',background:'#f5efe3',borderRadius:'10px',lineHeight:'1.6'});
+journalList.style.display='grid';journalList.style.gap='7px';
+journalBody.append(journalDay,journalPerson,journalKind,journalSummary,journalList);
+let journalLast='',journalOwner:unknown=null;
+function updateJournal(force=false):void{
+ if(journalPanel.hidden&&!force)return;
+ const crowd=crowdOf(view.stage);if(!crowd)return;
+ const revision=crowd.journalRevision??0;
+ const key=[revision,journalDay.value,journalPerson.value,journalKind.value].join('|');
+ if(!force&&journalOwner===crowd&&key===journalLast)return;
+ const journal=crowd.journal;if(!journal)return;
+ journalOwner=crowd;
+ const chosen=journalDay.value||'today',dayOptions=['today',...journal.days.filter(d=>d.day!==journal.day).map(d=>String(d.day))];
+ if([...journalDay.options].map(o=>o.value).join('|')!==dayOptions.join('|')||journalDay.options[0]?.textContent!=='今天 · 第 '+journal.day+' 天'){
+   journalDay.replaceChildren();for(const value of dayOptions){const o=document.createElement('option');o.value=value;o.textContent=value==='today'?'今天 · 第 '+journal.day+' 天':'第 '+value+' 天';journalDay.append(o);}
+   journalDay.value=dayOptions.includes(chosen)?chosen:'today';
+ }
+ const day=journal.days.find(d=>d.day===(journalDay.value==='today'?journal.day:Number(journalDay.value)))??journal.days[0];if(!day)return;
+ journalLast=[revision,journalDay.value,journalPerson.value,journalKind.value].join('|');
+ journalSummary.textContent=summarizeDay(day);
+ journalList.replaceChildren();
+ const events=day.events.filter(e=>(journalPerson.value==='all'||e.members.some(n=>n===journalPerson.value))&&(journalKind.value==='all'||e.kind===journalKind.value));
+ for(const e of events){const card=document.createElement('article');Object.assign(card.style,{padding:'9px',border:'1px solid #e3ded1',borderRadius:'10px',background:'#fffdf7'});
+   const title=document.createElement('strong');title.textContent=JOURNAL_LABELS[e.kind]+' · '+PART_LABELS[e.part];
+   const detail=document.createElement('div');detail.textContent=e.members.join('、')+'：'+e.detail;
+   const meta=document.createElement('small');meta.textContent=e.site?MEETING_SITES[e.site].label:'小镇生活';meta.style.color='#788c7b';
+   card.append(title,detail,meta);
+   if(e.site){const site=e.site,go=document.createElement('button');go.type='button';go.textContent='前往事件地点';Object.assign(go.style,{display:'block',marginTop:'5px',border:'1px solid #d8dfd2',borderRadius:'6px',padding:'5px 8px',color:'#345345',background:'#edf3ea'});go.addEventListener('click',()=>{const p=MEETING_SITES[site].spots[0];setInterior(0);followingCast=false;view.setCamera({target:[p.x,1.4,p.z],zoom:8.5,pitch:40});closeTownSheet();});card.append(go);}
+   journalList.append(card);
+ }
+ if(!events.length){const empty=document.createElement('div');empty.textContent='这个筛选条件下暂无记录。';journalList.append(empty);}
+ if(day.total>day.events.length){const hint=document.createElement('small');hint.textContent='保留当天最近 '+day.events.length+' 条详情；摘要包含当天全部事件。';journalList.append(hint);}
+}
+for(const el of [journalDay,journalPerson,journalKind])el.addEventListener('change',()=>updateJournal(true));
+type SheetPage='menu'|'cast'|'rustle'|'lab'|'outdoor'|'studio'|'photo'|'journal';
+const pages:Record<Exclude<SheetPage,'menu'>,{panel:HTMLElement;body:HTMLElement;label:string}>={cast:{panel:castPanel,body:castBody,label:'小镇居民'},rustle:{panel:rustlePanel,body:rustleBody,label:'Rustle 咖啡馆'},lab:{panel:labPanel,body:labBody,label:'AI 创意实验室'},outdoor:{panel:outdoorPanel,body:outdoorBody,label:'Whizwave'},studio:{panel:studioPanel,body:studioBody,label:'潮玩工坊'},photo:{panel:photoPanel,body:photoBody,label:'Lumi 相册'},journal:{panel:journalPanel,body:journalBody,label:'小镇日记'}};
 for(const {panel} of Object.values(pages)){Object.assign(panel.style,{position:'relative',top:'auto',right:'auto',left:'auto',width:'auto',maxWidth:'none',boxShadow:'none',padding:'0',background:'transparent'});content.append(panel);}
 for(const h of [castHeader,rustleTitle,labTitle,outdoorTitle,studioTitle,photoTitle])h.style.display='none';
 let interiorStyle=0;
@@ -652,6 +695,7 @@ function showTownSheet(page:SheetPage):void{
  sheetTitle.textContent=page==='menu'?'Animal Town':pages[page].label;sheetBack.hidden=page==='menu';
  menuGrid.style.display=page==='menu'?'grid':'none';content.hidden=page==='menu';
  for(const [id,p] of Object.entries(pages)){p.panel.hidden=id!==page;p.body.hidden=id!==page;}
+ if(page==='journal')updateJournal(true);
  townSheet.scrollTop=0;
 }
 function closeTownSheet():void{townSheet.hidden=true;townBall.textContent='✦';townBall.setAttribute('aria-expanded','false');}
@@ -664,6 +708,7 @@ menuButton('🤖 AI 实验室',()=>{openVenue('AI Creative Lab');view.setCamera(
 menuButton('🌿 户外生活',()=>{openVenue('WHIZWAVE');view.setCamera({target:[27,1.5,26],zoom:8.5,pitch:35});});
 menuButton('🧸 潮玩工坊',()=>{openVenue('Studio');view.setCamera({target:[24,1.5,20.1],zoom:8.5,pitch:35});});
 menuButton('📷 小镇相册',()=>showTownSheet('photo'));
+menuButton('📖 小镇日记',()=>showTownSheet('journal'));
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
 menuButton('🌙 夜景观察',()=>{setInterior(0);followingCast=false;signals.glideTime('night');view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
 menuButton('🌇 黄昏观察',()=>{setInterior(0);followingCast=false;signals.glideTime('dusk');closeTownSheet();});
@@ -704,6 +749,7 @@ function render(): void {
   updateLab();
   updateRustle();
   updateCastPanel();
+  if(!townSheet.hidden&&!journalPanel.hidden)updateJournal();
   captureAlbum();
   view.render(signals);
   updatePhotoAlbum();
