@@ -27,6 +27,7 @@ import { type Crowd, type Person } from './crowd';
 import { MENU, type Drink, type BrewStage } from './rustle';
 import type { LabStage,LabSnapshot } from './ai-lab';
 import type { DroneSnapshot } from './rooftop';
+import { CONTRACTS } from './collaboration';
 import type { OutdoorStage } from './whizwave';
 import { TOYS,type Toy,type StudioStage,type StudioSnapshot } from './studio';
 import type { PhotoStage } from './photography';
@@ -553,7 +554,8 @@ function updateRoofLife(state:State,stage:LifeStage,seconds:number):void{
  if(state.roofExhibit&&state.roofExhibit.toy!==toy){state.roofExhibit.handle.release();state.roofExhibit=undefined;}
  if(toy&&state.studioPresent&&!state.roofExhibit){const m=[1,0,0,0,0,1,0,0,0,0,1,0,23.31,2.095,19.50,1];state.roofExhibit={toy,handle:stage.spawnMesh(collectibleMesh(toy,false),m)};}
  state.roofExhibit?.handle.setVisible(!!state.studioPresent&&state.crowd.interiorStyle!==10);
- const pip=state.crowd.people.find(p=>p.id==='animal-town:Pip'),carried=pip?.localVisit?.purpose==='exhibit'?pip.localVisit.toy:undefined;
+ const pip=state.crowd.people.find(p=>p.id==='animal-town:Pip'),job=state.crowd.collaboration?.active,def=job?CONTRACTS[job.kind]:null;
+ const carried=pip?.localVisit?.purpose==='exhibit'?pip.localVisit.toy:job?.phase==='delivery'&&def?.kind==='toy'&&pip?.goal?.deliveryId===job.id?def.toy:undefined;
  if(state.carryingExhibit&&state.carryingExhibit.toy!==carried){state.carryingExhibit.handle.release();state.carryingExhibit=undefined;}
  if(carried&&pip?.visible){const c=Math.cos(pip.heading),s=Math.sin(pip.heading),m=[c,0,-s,0,0,1,0,0,s,0,c,0,pip.x+s*.14,pip.y+.27,pip.z+c*.14,1];state.carryingExhibit??={toy:carried,handle:stage.spawnMesh(collectibleMesh(carried,false),m)};state.carryingExhibit.handle.setMatrix(m);state.carryingExhibit.handle.setVisible(true);}else state.carryingExhibit?.handle.setVisible(false);
 }
@@ -684,7 +686,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   });
   if (holding && walking && HEAVY.has(p.load!)) pose.lean += 0.14;
   if(!tumble&&!tool&&!holding&&!longTool)coreMotion(pose,d.look,seconds,walking,name==='stand'||name==='sit',holdingCoffee);
-  if(p.localVisit?.purpose==='exhibit'&&p.localVisit.toy&&!tumble){pose.armL=1.18;pose.armR=1.18;pose.outL=.08;pose.outR=.08;}
+  if((p.localVisit?.purpose==='exhibit'&&p.localVisit.toy||p.goal?.deliveryId!==undefined)&&!tumble){pose.armL=1.18;pose.armR=1.18;pose.outL=.08;pose.outR=.08;}
   const coffee=holdingCoffee?coffeeGesture(pose,d.look,p.poseTime,drinking):null;
   if(brew)brewPose(pose,brew,p.brewProgress??0);
   if(labWork)labPose(pose,labWork,p.labProgress??0);
