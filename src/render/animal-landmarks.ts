@@ -207,6 +207,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
        round('#85684c',x,deck,z,.035,.27);round('#f2d5ad',x,deck+.27,z,.17,.045);
        for(const dx of [-.26,.26]){box('#9a7954',x+dx,deck,z,.16,.18,.19);box('#dbc5a0',x+dx,deck+.18,z,.19,.04,.20);box('#947452',x+dx+Math.sign(dx)*.08,deck+.22,z,.035,.20,.19);}
        round('#fff1db',x-.04,deck+.315,z+.025,.035,.052);
+       // Tiny warm table lantern on the actual tabletop, away from the cup.
+       round('#92745c',x+.07,deck+.315,z+.04,.027,.018);glow('#ffe1a3',x+.07,deck+.333,z+.04,.035,.053,.035);
        round('#82654b',x,deck+.315,z-.06,.015,.41);
        b.setColor(z<cz?'#168c86':'#e4bc8d').setInk('roof parasol');
        b.translate(x,deck+.715,z-.06);b.lathe([[.31,0],[.23,.07],[0,.13]],{segments:16,capBottom:true});b.translate(-x,-deck-.715,-z+.06);
@@ -233,6 +235,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box('#d6cebc',px,py,pz,.70,.055,.66);
      for(const side of [-1,1]){box('#e9e2d1',px+side*.33,py,pz,.055,.12,.70);box('#e9e2d1',px,py,pz+side*.33,.70,.12,.055);}
      box('#6cb7ba',px,py+.064,pz,.60,.009,.60);
+     // Flush recessed pool rim lights, not floating above the water.
+     for(const dx of [-.22,.22])glow('#a3ddd5',px+dx,py+.117,pz+.33,.07,.008,.04);
      // Water ripple highlights are animated by the life renderer.
      for(const z of [z0+.28,z0+.72]){
        const x=x1-.48;
@@ -257,6 +261,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      for(const x of [x0+.31,x0+.77])round('#f5e6dd',x,deck+.015,cz,.17,.17);
      rail(cx,cz,1.95,.95,'#a78caf');
      for(let i=0;i<7;i++)glow('#ffe3ee',x0+.15+i*.28,deck+.032,z1-.09,.09,.018,.024);
+     for(const x of [px-.30,px+.30]){box('#81758d',x,deck+.01,z1-.18,.075,.052,.085);glow('#f8d9ee',x,deck+.062,z1-.18,.055,.025,.065);}
    }
  }
  const sign=(label:string,color:string,y:number)=>{
