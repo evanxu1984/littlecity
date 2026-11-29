@@ -73,7 +73,8 @@ export function createLab(){
    const done=LAB_STEPS.slice(0,index).reduce((a,b)=>a+b.duration,0);
    return {open,phase:!open?'休息中':working?s.label:queued?'等待 Nini 到岗':'研发完成 · 可派遣',stage:working?s.stage:undefined,progress:queued?Math.min(1,(done+elapsed)/total):ready?1:0,stageProgress:working?elapsed/s.duration:0,ready,projects,queued,robot:{...robot},trips};
  }
- return {step,snapshot,request(){if(!open||queued||route||Math.hypot(robot.x-LAB_HOME.x,robot.z-LAB_HOME.z)>.56)return false;queued=true;index=0;elapsed=0;return true;},dispatch(nav:NavGraph){
+ function restore(raw:unknown){if(!raw||typeof raw!=='object')return;const d=raw as Partial<LabSnapshot>;const number=(v:unknown,max=1000000)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?Math.min(v,max):0;projects=number(d.projects);trips=number(d.trips);ready=projects>0;queued=!ready;index=0;elapsed=0;route=null;returnRoute=null;returning=false;wait=0;robot={x:LAB_HOME.x,y:CELL_H+.025,z:LAB_HOME.z,heading:0,moving:false,visible:false,status:ready?'待命':'尚未完成'};}
+ return {restore,step,snapshot,request(){if(!open||queued||route||Math.hypot(robot.x-LAB_HOME.x,robot.z-LAB_HOME.z)>.56)return false;queued=true;index=0;elapsed=0;return true;},dispatch(nav:NavGraph){
    if(!open||!ready||queued||route||!robot.visible)return false;
    const from=nearest(nav,robot.x,robot.z),to=nearest(nav,LAB_DEST.x,LAB_DEST.z),home=nearest(nav,LAB_HOME.x,LAB_HOME.z);
    const path=robotPath(nav,from,to),back=robotPath(nav,to,home);if(!path||!back||path.length<2||back.length<2)return false;
