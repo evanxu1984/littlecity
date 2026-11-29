@@ -4,7 +4,7 @@ export type Resident=typeof RESIDENTS[number];
 export type SocialEvent='chat'|'coffee'|'outing'|'visit';
 export const PERSONALITY:Record<Resident,string>={Milo:'温和 · 善于倾听',Nini:'好奇 · 专注',Kiki:'开朗 · 热爱自然',Pip:'活泼 · 富有创意',Lumi:'细腻 · 善于观察'};
 export interface Bond {a:Resident;b:Resident;affinity:number;interactions:number;last?:SocialEvent;}
-export interface SocialMemory {a:Resident;b:Resident;kind:SocialEvent;seconds:number;topic?:string;}
+export interface SocialMemory {a:Resident;b:Resident;kind:SocialEvent;seconds:number;topic?:string;site?:MeetingSite;}
 export interface SocialSnapshot {bonds:Bond[];memories:SocialMemory[];}
 const delta:Record<SocialEvent,number>={chat:2,coffee:3,outing:6,visit:4};
 export function residentOf(id:string):Resident|undefined{
@@ -14,22 +14,31 @@ export function residentOf(id:string):Resident|undefined{
 export function createSocial(){
  const bonds=new Map<string,Bond>(),memories:SocialMemory[]=[];
  for(let i=0;i<RESIDENTS.length;i++)for(let j=i+1;j<RESIDENTS.length;j++){const a=RESIDENTS[i]!,b=RESIDENTS[j]!;bonds.set([a,b].sort().join('|'),{a,b,affinity:20,interactions:0});}
- function record(a:Resident,b:Resident,kind:SocialEvent,seconds:number,topic?:string):boolean{
+ function record(a:Resident,b:Resident,kind:SocialEvent,seconds:number,topic?:string,site?:MeetingSite):boolean{
    if(a===b||!Number.isFinite(seconds))return false;
    const bond=bonds.get([a,b].sort().join('|'));if(!bond)return false;
    // Guard against duplicate notification of the same simulation event.
    if(memories.some(m=>m.kind===kind&&((m.a===a&&m.b===b)||(m.a===b&&m.b===a))&&Math.abs(m.seconds-seconds)<.1))return false;
    bond.affinity=Math.min(100,bond.affinity+delta[kind]);bond.interactions++;bond.last=kind;
-   memories.unshift({a,b,kind,seconds,topic});if(memories.length>40)memories.pop();return true;
+   memories.unshift({a,b,kind,seconds,topic,site});if(memories.length>40)memories.pop();return true;
  }
  return {record,snapshot():SocialSnapshot{return {bonds:[...bonds.values()].map(b=>({...b})),memories:memories.map(m=>({...m}))};}};
 }
 
-// One shared rendezvous at a time. The crowd owns real navigation and eligibility;
-// this controller only advances dialogue while both residents are physically present.
-export const MEETING_SPOTS=[{x:24.5,z:23.5},{x:25.5,z:23.5}] as const;
+// One shared rendezvous: real ground destinations, two or three participants.
+export const MEETING_SITES={
+ plaza:{label:'中央广场',spots:[{x:24.5,z:23.5},{x:25.5,z:23.5},{x:25.5,z:24.5}]},
+ rustle:{label:'Rustle 咖啡馆外街角',spots:[{x:23.5,z:22.5},{x:23.5,z:23.5}]},
+ lab:{label:'AI Lab 外步道',spots:[{x:21.5,z:19.5},{x:21.5,z:20.5}]},
+ outdoor:{label:'Whizwave 营地入口',spots:[{x:25.5,z:26.5},{x:26.5,z:27.5}]},
+ studio:{label:'Studio 展厅外',spots:[{x:24.5,z:20.5},{x:25.5,z:20.5}]},
+ waterfront:{label:'滨水散步道',spots:[{x:27.5,z:27.5},{x:28.5,z:27.5},{x:29.5,z:27.5}]}
+} as const;
+export type MeetingSite=keyof typeof MEETING_SITES;
+export const MEETING_SPOTS=MEETING_SITES.plaza.spots;
 export type MeetingPhase='approach'|'greeting'|'conversation'|'farewell';
-export interface Meeting {a:Resident;b:Resident;phase:MeetingPhase;elapsed:number;age:number;topic:string;lines:readonly string[];speaker:Resident;line:string;}
+export interface Meeting {a:Resident;b:Resident;members:Resident[];site:MeetingSite;evening:boolean;phase:MeetingPhase;elapsed:number;age:number;topic:string;lines:readonly string[];speakers:readonly Resident[];speaker:Resident;line:string;}
+export interface MeetingPlan {members:Resident[];site:MeetingSite;evening:boolean;}
 const TOPICS:Record<Resident,readonly [string,string,string]>={
  Milo:['咖啡与日常','今天的咖啡香很不错。','下次一起试试新配方吧。'],
  Nini:['小镇的新发明','我最近在研究一个小装置。','希望它能帮上大家的忙。'],
@@ -38,37 +47,53 @@ const TOPICS:Record<Resident,readonly [string,string,string]>={
  Lumi:['小镇的光影','今天的光线特别温柔。','有机会一起拍张照片吧。']
 };
 const REPLIES:Record<Resident,string>={Milo:'好呀，慢慢来。',Nini:'听起来很有意思！',Kiki:'说定了，真期待！',Pip:'我已经有新灵感了！',Lumi:'我会记住这个时刻。'};
+const SITE_TOPICS:Partial<Record<MeetingSite,readonly [string,string,string]>>={
+ rustle:['咖啡馆的新菜单','想想下次要试哪种咖啡。','改天再来坐坐。'],
+ lab:['实验室的创意','小镇的新工具可以帮助哪些居民呢？','下次再交流新点子。'],
+ outdoor:['下一次露营','下次去水边走走，带点轻便装备。','说好了，有空一起去。'],
+ studio:['潮玩展览','最近的展品给了我不少灵感。','期待下一件新作品。'],
+ waterfront:['滨水散步','这里的风让人觉得很放松。','有空再来散步吧。']
+};
 export function createMeetings(){
  let active:Meeting|null=null,clock=0,cooldown=8,cursor=0,completed=0;
  const pairLast=new Map<string,number>();
  const pair=(a:Resident,b:Resident)=>[a,b].sort().join('|');
- function start(a:Resident,b:Resident):boolean{
-   if(active||a===b||!RESIDENTS.includes(a)||!RESIDENTS.includes(b)||clock-(pairLast.get(pair(a,b))??-Infinity)<45)return false;
-   const [topic,opening,ending]=TOPICS[a];
-   const lines=['你好，'+b+'！','嗨，'+a+'！',opening,REPLIES[b],ending,'回头见！'];
-   active={a,b,phase:'approach',elapsed:0,age:0,topic,lines,speaker:a,line:''};return true;
+ function pairs(members:readonly Resident[]){return members.flatMap((a,i)=>members.slice(i+1).map(b=>({a,b})));}
+ function start(a:Resident,b:Resident,site:MeetingSite='plaza',third?:Resident,evening=false):boolean{
+   const members=third?[a,b,third]:[a,b];
+   if(active||!Object.hasOwn(MEETING_SITES,site)||members.length>MEETING_SITES[site].spots.length||new Set(members).size!==members.length||members.some(n=>!RESIDENTS.includes(n))||pairs(members).some(p=>clock-(pairLast.get(pair(p.a,p.b))??-Infinity)<45))return false;
+   const [topic,opening,ending]=evening?['暮色小聚','今天辛苦了，看看小镇的灯光吧。','早点回家，明天见。']:SITE_TOPICS[site]??TOPICS[a];
+   const lines=members.map((n,i)=>'你好，'+members[(i+1)%members.length]+'！');
+   const speakers=[...members];lines.push(opening);speakers.push(a);
+   for(const n of members.slice(1)){lines.push(REPLIES[n]);speakers.push(n);}
+   lines.push(ending,'回头见！');speakers.push(a,b);
+   active={a,b,members,site,evening,phase:'approach',elapsed:0,age:0,topic,lines,speakers,speaker:a,line:''};return true;
  }
  function finish(success:boolean){
    const m=active;if(!m)return null;
-   pairLast.set(pair(m.a,m.b),clock);active=null;cooldown=success?18:8;
-   if(success){completed++;return {a:m.a,b:m.b,topic:m.topic};}return null;
+   for(const p of pairs(m.members))pairLast.set(pair(p.a,p.b),clock);
+   active=null;cooldown=success?18:8;
+   if(success){completed++;return {a:m.a,b:m.b,members:[...m.members],site:m.site,evening:m.evening,topic:m.topic,pairs:pairs(m.members)};}return null;
  }
- function step(dt:number,open:boolean,eligible:readonly Resident[],arrived:(name:Resident,slot:number)=>boolean,valid:(name:Resident)=>boolean){
+ function step(dt:number,open:boolean,eligible:readonly Resident[],arrived:(name:Resident,slot:number)=>boolean,valid:(name:Resident)=>boolean,plan?:(members:Resident[])=>MeetingPlan|null){
    if(!Number.isFinite(dt)||dt<0)return null;clock+=dt;
    if(!active){cooldown=Math.max(0,cooldown-dt);if(open&&cooldown===0){
      const choices=RESIDENTS.filter(r=>eligible.includes(r));
      for(let i=0;i<choices.length&&!active;i++)for(let j=1;j<choices.length&&!active;j++){
-       const a=choices[(cursor+i)%choices.length]!,b=choices[(cursor+i+j)%choices.length]!;if(start(a,b))cursor=(cursor+i+1)%RESIDENTS.length;
+       const a=choices[(cursor+i)%choices.length]!,b=choices[(cursor+i+j)%choices.length]!;
+       const c=choices.find(n=>n!==a&&n!==b);
+       const proposed=plan?plan(c&&completed%3===2?[a,b,c]:[a,b]):{members:[a,b],site:'plaza' as const,evening:false};
+       if(!proposed)continue;const [first,second,third]=proposed.members;
+       if(first&&second&&start(first,second,proposed.site,third,proposed.evening))cursor=(cursor+i+1)%RESIDENTS.length;
      }
    }return null;}
    const m=active;m.age+=dt;
-   if(!open||!valid(m.a)||!valid(m.b)||m.age>75)return finish(false);
-   const both=arrived(m.a,0)&&arrived(m.b,1);
-   if(!both){if(m.phase!=='approach')return finish(false);return null;}
-   m.elapsed+=dt;const t=m.elapsed;
-   m.phase=t<2?'greeting':t<10?'conversation':'farewell';
-   const i=Math.min(5,Math.floor(t/2));m.speaker=i%2?m.b:m.a;m.line=m.lines[i]!;
-   if(t>=12)return finish(true);return null;
+   if(!open||m.members.some(n=>!valid(n))||m.age>75)return finish(false);
+   if(!m.members.every((n,i)=>arrived(n,i))){if(m.phase!=='approach')return finish(false);return null;}
+   m.elapsed+=dt;const t=m.elapsed,duration=m.lines.length*2;
+   m.phase=t<m.members.length*2?'greeting':t<duration-4?'conversation':'farewell';
+   const i=Math.min(m.lines.length-1,Math.floor(t/2));m.speaker=m.speakers[i]!;m.line=m.lines[i]!;
+   if(t>=duration)return finish(true);return null;
  }
- return {step,start,cancel(){finish(false);},snapshot(){return {active:active?{...active,lines:[...active.lines]}:null,completed};},slot(name:Resident){return active?.a===name?0:active?.b===name?1:-1;}};
+ return {step,start,cancel(){finish(false);},snapshot(){return {active:active?{...active,members:[...active.members],lines:[...active.lines],speakers:[...active.speakers]}:null,completed};},slot(name:Resident){return active?.members.indexOf(name)??-1;}};
 }
