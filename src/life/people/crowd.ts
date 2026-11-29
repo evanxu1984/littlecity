@@ -34,7 +34,8 @@ import { createOutdoor,CAMP_HOST,CAMP_GUEST,type OutdoorSnapshot,type OutdoorSta
 import { createStudio,TOYS,type StudioSnapshot,type StudioStage,type Toy } from './studio';
 import {createPhotoJournal,PHOTO_SITES,type PhotoSite,type PhotoStage,type PhotoSnapshot} from './photography';
 import {createJournal,JOURNAL_LABELS,type JournalSnapshot} from './journal';
-import {createMinds,loadResidentMemory,saveResidentMemory,type Activity,type MindSnapshot} from './mind';
+import {createMinds,loadResidentMemory,type Activity,type MindSnapshot} from './mind';
+import {readAnimalCheckpoint,count} from '@/app/animal-checkpoint';
 import {createCollaboration,CONTRACTS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit,type LocalVisit,type VenueStyle} from './rooftop';
@@ -340,6 +341,8 @@ export interface Crowd {
   readonly journalRevision?:number;
   readonly minds?:Record<Resident,MindSnapshot>;
   readonly memorySaved?:boolean;
+  checkpoint?():unknown;
+  markSaved?(saved:boolean):void;
   readonly collaboration?:CollaborationSnapshot;
   requestContract?(kind:ContractKind):boolean;
   cancelContract?():boolean;
@@ -793,7 +796,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
-  const journal=createJournal(),minds=createMinds(),resting=new Set<Resident>();let memoryEnabled=false,memorySaved=false,saveClock=0;
+  const journal=createJournal(),minds=createMinds(),resting=new Set<Resident>();let memoryEnabled=false,memorySaved=false;
   const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal(),social=createSocial(m=>{minds.record(m.a,m.kind,m.topic??JOURNAL_LABELS[m.kind],m.seconds,m.b,m.site);minds.record(m.b,m.kind,m.topic??JOURNAL_LABELS[m.kind],m.seconds,m.a,m.site);if(m.kind!=='visit')journal.record(m.kind,[m.a,m.b],m.topic??JOURNAL_LABELS[m.kind],m.seconds,m.site??(m.kind==='coffee'?'rustle':m.kind==='outing'?'outdoor':undefined));}),drone=createDrone(),meetings=createMeetings(),collaboration=createCollaboration();
   let contractFlight:{id:number;trips:number}|null=null;
   let interiorStyle=0;
@@ -2072,6 +2075,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     get journalRevision(){return journal.revision();},
     get minds(){return minds.all();},
     get memorySaved(){return memorySaved;},
+    markSaved(saved){memorySaved=saved;},
+    checkpoint(){if(!memoryEnabled)return null;return {minds:minds.all(),social:social.snapshot(),journal:journal.snapshot(),economy:collaboration.checkpoint(),studio:studio.snapshot(),lab:lab.snapshot(),outdoor:outdoor.snapshot(),drone:drone.snapshot(),photo:photography.snapshot(),cafe:{completed:cafeCompleted,counts:{...cafeCounts}},roof:{relax:relaxVisits,exhibits,last:lastExhibit,pending:[...pendingExhibits]}};},
     get collaboration(){return collaboration.snapshot();},
     requestContract(kind){return !!now&&(now.isDay||now.isDawn)&&Object.hasOwn(CONTRACTS,kind)&&contractAvailable(kind)&&collaboration.request(kind);},
     cancelContract(){return collaboration.cancelQueued();},
@@ -2226,7 +2231,19 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       let walkers = 0;
       const animalTown=typeof location!=='undefined'&&new URLSearchParams(location.search).get('scenario')==='animal-town-v4';
       if(animalTown){
-        if(!memoryEnabled){memoryEnabled=true;const saved=loadResidentMemory();if(saved){minds.restore(saved.minds);social.restore(saved.social);journal.restore(saved.journal);memorySaved=true;}}
+        if(!memoryEnabled){
+          memoryEnabled=true;
+          let checkpoint:ReturnType<typeof readAnimalCheckpoint>=null;
+          try{checkpoint=readAnimalCheckpoint(globalThis.localStorage,seed);}catch{}
+          if(checkpoint){
+            const d=checkpoint.data.life as {minds?:unknown;social?:unknown;journal?:unknown;economy?:unknown;studio?:unknown;lab?:unknown;outdoor?:unknown;drone?:unknown;photo?:unknown;cafe?:{completed?:unknown;counts?:Partial<Record<Drink,number>>};roof?:{relax?:unknown;exhibits?:unknown;last?:Toy;pending?:Toy[]}};
+            minds.restore(d.minds);social.restore(d.social);journal.restore(d.journal);collaboration.restore(d.economy);studio.restore(d.studio);lab.restore(d.lab);outdoor.restore(d.outdoor);drone.restore(d.drone);photography.restore(d.photo);
+            const e=collaboration.snapshot();cafeServed=e.cafeSales;cafeRevenue=e.cafeRevenue;cafeCompleted=Math.min(cafeServed,count(d.cafe?.completed));for(const drink of Object.keys(MENU) as Drink[])cafeCounts[drink]=count(d.cafe?.counts?.[drink]);
+            relaxVisits=count(d.roof?.relax);exhibits=count(d.roof?.exhibits);lastExhibit=d.roof?.last&&Object.hasOwn(TOYS,d.roof.last)?d.roof.last:null;
+            if(Array.isArray(d.roof?.pending))pendingExhibits.push(...d.roof.pending.filter(t=>Object.hasOwn(TOYS,t)).slice(0,12));
+            memorySaved=true;
+          }else{const saved=loadResidentMemory();if(saved){minds.restore(saved.minds);social.restore(saved.social);journal.restore(saved.journal);memorySaved=true;}}
+        }
         for(const [name,routine] of Object.entries(CORE_ROUTINES)){
           const preferred=shape.structureAt.get(key(routine.home.x,1,routine.home.z));
           const home=preferred!==undefined&&usableDoors(nav,preferred).length?preferred:
@@ -2431,7 +2448,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const photo=photography.snapshot();
       if(lumi){lumi.photoStage=photo.stage;lumi.photoProgress=photo.progress;if(photo.stage)lumi.timer=Math.max(lumi.timer,2);if(photo.count!==before){const latest=photo.records[0];if(latest){minds.record('Lumi','photo',latest.title,time.seconds);const place:MeetingSite=latest.site.startsWith('rustle')?'rustle':latest.site.startsWith('lab')?'lab':latest.site.startsWith('studio')?'studio':latest.site==='camp'||latest.site==='outdoor-roof'?'outdoor':latest.site==='waterfront'?'waterfront':'plaza';journal.record('photo',['Lumi'],latest.title+' · '+latest.detail,time.seconds,place);}lumi.timer=0;if(lumi.goal)lumi.goal.photoSite=undefined;}}
       stepCollaboration(dt,time);
-      if(memoryEnabled){saveClock+=dt;if(saveClock>=15){saveClock=0;memorySaved=saveResidentMemory(minds.all(),social.snapshot(),journal.snapshot());}}
+      // The app saves the world and this durable checkpoint together.
       let plans = Math.max(1, Math.round(PEOPLE.plansPerFrame));
       const n = people.length;
       for (let i = 0; i < n; i++) {
