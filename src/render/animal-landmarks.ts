@@ -153,9 +153,19 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    const rail=(x:number,z:number,w:number,d:number,c:string,front=true)=>{
      for(const side of [-1,1]){box(c,x+side*(w/2-.035),deck+.21,z,.035,.035,d-.07);
        for(const dz of [-d/2+.04,0,d/2-.04])box(c,x+side*(w/2-.035),deck,z+dz,.047,.26,.047);}
-     for(const side of [-1,1])if(side===-1||front){box(c,x,deck+.21,z+side*(d/2-.035),w-.07,.035,.035);
-       for(let i=0;i<5;i++)box(c,x-w/2+.05+i*(w-.10)/4,deck,z+side*(d/2-.035),.034,.24,.034);}
+     for(const side of [-1,1])if(side===-1||front){const gap=side===-1&&(style===8||style===10)? .40:0;box(c,x-gap/2,deck+.21,z+side*(d/2-.035),w-.07-gap,.035,.035);
+       for(let i=0;i<5;i++){const px=x-w/2+.05+i*(w-.10-gap)/4;box(c,px,deck,z+side*(d/2-.035),.034,.24,.034);}}
    };
+   if(style===8||style===10){
+     // Exterior stairs aligned to createLocalVisit. Open north-east railing.
+     const n=12,run=1.78,rise=(deck-y0)/n,z=z0-.18;
+     for(let i=0;i<n;i++){const x=x0+.10+(i+.5)*run/n;
+       box('#b89e7f',x,y0,z,run/n+.002,(i+1)*rise,.32);
+       if(i%3===0)box('#7b7768',x,y0+(i+1)*rise,z-.145,.032,.23,.032);
+     }
+     box('#b89e7f',x0+1.92,deck-.045,z0-.12,.23,.045,.40);
+     for(let i=0;i<n;i++)box('#7b7768',x0+.10+(i+.5)*run/n,y0+(i+1)*rise+.20,z-.145,run/n+.006,.027,.027);
+   }
    const glow=(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>b.with({pattern:25},()=>box(c,x,y,z,w,h,d));
    const planter=(x:number,z:number,c:string)=>{box('#b49873',x,deck,z,.23,.12,.19);for(let i=0;i<3;i++)round(c,x-.075+i*.075,deck+.105,z,.06,.10+(i%2)*.045);};
    if(style===7){
@@ -199,7 +209,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box('#d6cebc',px,py,pz,.70,.055,.66);
      for(const side of [-1,1]){box('#e9e2d1',px+side*.33,py,pz,.055,.12,.70);box('#e9e2d1',px,py,pz+side*.33,.70,.12,.055);}
      box('#6cb7ba',px,py+.064,pz,.60,.009,.60);
-     for(let i=0;i<3;i++)box('#a4e0dc',px-.13+i*.11,py+.075,pz-.14+i*.10,.18,.004,.016);
+     // Water ripple highlights are animated by the life renderer.
      for(const z of [z0+.28,z0+.72]){
        const x=x1-.48;
        for(const dx of [-.18,.18])box('#866e50',x+dx,deck,z,.035,.10,.23);
@@ -220,7 +230,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      ball('#b9a0cc',px,deck+.14,pz,.18);ball('#cf9d80',px,deck+.40,pz,.22);
      for(const side of [-1,1]){ball('#cf9d80',px+side*.18,deck+.71,pz,.095);ball('#cf9d80',px+side*.17,deck+.22,pz,.085);ball('#392e3d',px+side*.078,deck+.61,pz+.20,.023);}
      ball('#f2d1b8',px,deck+.48,pz+.17,.09);ball('#392e3d',px,deck+.58,pz+.255,.024);
-     for(const [x,c] of [[x0+.31,'#88aa99'],[x0+.77,'#c5a37e']] as const){round('#f5e6dd',x,deck+.015,cz,.17,.17);ball(c,x,deck+.185,cz,.09);}
+     for(const x of [x0+.31,x0+.77])round('#f5e6dd',x,deck+.015,cz,.17,.17);
      rail(cx,cz,1.95,.95,'#a78caf');
      for(let i=0;i<7;i++)glow('#ffe3ee',x0+.15+i*.28,deck+.032,z1-.09,.09,.018,.024);
    }
