@@ -33,5 +33,6 @@ export function createPhotoJournal(){
    }
  }
  function snapshot():PhotoSnapshot{return {open,target:target??requested,activeTarget:target,queued:requested,stage:working?elapsed<1.5?'frame':elapsed<3?'focus':'shoot':undefined,progress:working?elapsed/4:0,count,records:records.slice()};}
- return {step,snapshot,choose,assign,request(site:PhotoSite){if(!open||!Object.hasOwn(PHOTO_SITES,site)||requested||target===site)return false;requested=site;return true;},pending(){return requested??target;}};
+ function restore(raw:unknown){if(!raw||typeof raw!=='object')return;const d=raw as Partial<PhotoSnapshot>;const number=(v:unknown,max=1000000)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?Math.min(v,max):0;const ids=new Set<number>();records.splice(0,records.length,...(Array.isArray(d.records)?d.records.filter(r=>{if(!r||!Number.isSafeInteger(r.id)||r.id<=0||ids.has(r.id)||!Object.hasOwn(PHOTO_SITES,r.site)||!Number.isFinite(r.seconds)||typeof r.detail!=='string'||typeof r.light!=='string')return false;ids.add(r.id);return true;}).slice(0,24).map(r=>({...r,title:PHOTO_SITES[r.site].label,detail:r.detail.slice(0,240),light:r.light.slice(0,16)})).sort((a,b)=>b.id-a.id):[]));count=Math.max(number(d.count),...records.map(r=>r.id));cursor=count;target=null;requested=null;elapsed=0;working=false;}
+ return {restore,step,snapshot,choose,assign,request(site:PhotoSite){if(!open||!Object.hasOwn(PHOTO_SITES,site)||requested||target===site)return false;requested=site;return true;},pending(){return requested??target;}};
 }
