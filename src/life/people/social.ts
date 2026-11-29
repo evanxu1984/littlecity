@@ -11,18 +11,18 @@ export function residentOf(id:string):Resident|undefined{
  const n=id.startsWith('animal-town:')?id.slice(12):'';
  return (RESIDENTS as readonly string[]).includes(n)?n as Resident:undefined;
 }
-export function createSocial(){
- const bonds=new Map<string,Bond>(),memories:SocialMemory[]=[];
+export function createSocial(onRecord?:(memory:SocialMemory)=>void){
+ const bonds=new Map<string,Bond>(),memories:SocialMemory[]=[],session:SocialMemory[]=[];
  for(let i=0;i<RESIDENTS.length;i++)for(let j=i+1;j<RESIDENTS.length;j++){const a=RESIDENTS[i]!,b=RESIDENTS[j]!;bonds.set([a,b].sort().join('|'),{a,b,affinity:20,interactions:0});}
  function record(a:Resident,b:Resident,kind:SocialEvent,seconds:number,topic?:string,site?:MeetingSite):boolean{
    if(a===b||!Number.isFinite(seconds))return false;
    const bond=bonds.get([a,b].sort().join('|'));if(!bond)return false;
    // Guard against duplicate notification of the same simulation event.
-   if(memories.some(m=>m.kind===kind&&((m.a===a&&m.b===b)||(m.a===b&&m.b===a))&&Math.abs(m.seconds-seconds)<.1))return false;
+   if(session.some(m=>m.kind===kind&&((m.a===a&&m.b===b)||(m.a===b&&m.b===a))&&Math.abs(m.seconds-seconds)<.1))return false;
    bond.affinity=Math.min(100,bond.affinity+delta[kind]);bond.interactions++;bond.last=kind;
-   memories.unshift({a,b,kind,seconds,topic,site});if(memories.length>40)memories.pop();return true;
+   const event={a,b,kind,seconds,topic,site};memories.unshift(event);session.unshift(event);if(memories.length>40)memories.pop();if(session.length>40)session.pop();onRecord?.({...event});return true;
  }
- return {record,snapshot():SocialSnapshot{return {bonds:[...bonds.values()].map(b=>({...b})),memories:memories.map(m=>({...m}))};}};
+ return {record,restore(data:unknown){if(!data||typeof data!=='object')return;const raw=data as Partial<SocialSnapshot>;if(Array.isArray(raw.bonds))for(const v of raw.bonds){if(!v||!RESIDENTS.includes(v.a)||!RESIDENTS.includes(v.b)||v.a===v.b)continue;const b=bonds.get([v.a,v.b].sort().join('|'));if(!b||!Number.isFinite(v.affinity)||!Number.isFinite(v.interactions))continue;b.affinity=Math.max(0,Math.min(100,v.affinity));b.interactions=Math.max(0,Math.floor(v.interactions));b.last=v.last&&Object.hasOwn(delta,v.last)?v.last:undefined;}if(Array.isArray(raw.memories)){memories.length=0;for(const v of raw.memories.slice(0,40)){if(!v||!RESIDENTS.includes(v.a)||!RESIDENTS.includes(v.b)||v.a===v.b||!Object.hasOwn(delta,v.kind)||!Number.isFinite(v.seconds))continue;memories.push({a:v.a,b:v.b,kind:v.kind,seconds:v.seconds,topic:typeof v.topic==='string'?v.topic.slice(0,160):undefined,site:v.site&&Object.hasOwn(MEETING_SITES,v.site)?v.site:undefined});}}},snapshot():SocialSnapshot{return {bonds:[...bonds.values()].map(b=>({...b})),memories:memories.map(m=>({...m}))};}};
 }
 
 // One shared rendezvous: real ground destinations, two or three participants.
@@ -75,10 +75,11 @@ export function createMeetings(){
    active=null;cooldown=success?18:8;
    if(success){completed++;return {a:m.a,b:m.b,members:[...m.members],site:m.site,evening:m.evening,topic:m.topic,pairs:pairs(m.members)};}return null;
  }
- function step(dt:number,open:boolean,eligible:readonly Resident[],arrived:(name:Resident,slot:number)=>boolean,valid:(name:Resident)=>boolean,plan?:(members:Resident[])=>MeetingPlan|null){
+ function step(dt:number,open:boolean,eligible:readonly Resident[],arrived:(name:Resident,slot:number)=>boolean,valid:(name:Resident)=>boolean,plan?:(members:Resident[])=>MeetingPlan|null,priority?:(members:Resident[])=>number){
    if(!Number.isFinite(dt)||dt<0)return null;clock+=dt;
    if(!active){cooldown=Math.max(0,cooldown-dt);if(open&&cooldown===0){
      const choices=RESIDENTS.filter(r=>eligible.includes(r));
+     if(priority&&choices.length>=2){const candidates:Resident[][]=[];for(let i=0;i<choices.length;i++)for(let j=i+1;j<choices.length;j++){const a=choices[i]!,b=choices[j]!,c=choices.find(n=>n!==a&&n!==b);if(c&&completed%3===2)candidates.push([a,b,c]);candidates.push([a,b]);}candidates.sort((a,b)=>priority(b)-priority(a));for(const group of candidates){const proposed=plan?plan(group):{members:group,site:'plaza' as const,evening:false};if(!proposed)continue;const [a,b,c]=proposed.members;if(a&&b&&start(a,b,proposed.site,c,proposed.evening))return null;}return null;}
      for(let i=0;i<choices.length&&!active;i++)for(let j=1;j<choices.length&&!active;j++){
        const a=choices[(cursor+i)%choices.length]!,b=choices[(cursor+i+j)%choices.length]!;
        const c=choices.find(n=>n!==a&&n!==b);
