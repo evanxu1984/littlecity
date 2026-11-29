@@ -140,19 +140,34 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      for(let i=0;i<3;i++)round('#e0cadf',x1-.30-i*.24,y0+.05,cz+.11,.10,.25+i*.035);
    }
  }
+ // Continuous sloping handrails, anchored on tread surfaces at both ends
+ // and every third tread. A rectangular prism joins the post tops exactly.
+ const stairRail=(axis:'x'|'z',fixed:number,start:number,run:number,n:number,base:number,rise:number,c:string)=>{
+   const half=.018,height=.23,step=run/n;
+   const point=(u:number,y:number,v:number):[number,number,number]=>axis==='x'?[u,y,fixed+v]:[fixed+v,y,u];
+   const bar=(u0:number,yA:number,u1:number,yB:number)=>{
+     const a=point(u0,yA-half,-half),b0=point(u0,yA-half,half),c0=point(u0,yA+half,half),d=point(u0,yA+half,-half);
+     const e=point(u1,yB-half,-half),f=point(u1,yB-half,half),g=point(u1,yB+half,half),h=point(u1,yB+half,-half);
+     b.setColor(c).setInk('stair handrail');
+     const q=(p0:[number,number,number],p1:[number,number,number],p2:[number,number,number],p3:[number,number,number])=>axis==='x'?b.quad(p0,p1,p2,p3):b.quad(p3,p2,p1,p0);
+     q(a,d,c0,b0);q(e,f,g,h);q(a,b0,f,e);q(d,h,g,c0);q(a,e,h,d);q(b0,c0,g,f);
+   };
+   const supports=[0];for(let i=3;i<n-1;i+=3)supports.push(i);supports.push(n-1);
+   for(const i of supports){
+     const u=start+(i+.5)*step,y=base+(i+1)*rise;
+     const p=point(u,y-.009,0);
+     box(c,p[0],p[1],p[2],.043,.021,.043);
+     box(c,p[0],y,p[2],.030,height+.018,.030);
+   }
+   const u0=start+.5*step,u1=start+(n-.5)*step;
+   for(const level of [height,.115])bar(u0,base+rise+level,u1,base+n*rise+level);
+ };
  // The café staircase occupies the east interior strip. Its last tread meets
  // the roof deck, with a genuine opening in the slab (visual access, not yet nav).
  if(authored&&style===7){
    const top=roof+.085,run=1.35,start=z0+.29,n=12,rise=(top-y0-.05)/n;
    for(let i=0;i<n;i++)box('#b49672',x1-.20,y0+.05,start+(i+.5)*run/n,.30,(i+1)*rise,run/n+.002);
-   for(let i=0;i<=n;i+=3){
-     const h=y0+.05+i*rise,z=start+i*run/n;
-     box('#86684e',x1-.37,h,z,.027,.23,.027);
-   }
-   for(let i=0;i<n;i++){
-     const h=y0+.28+(i+.5)*rise,z=start+(i+.5)*run/n;
-     box('#86684e',x1-.37,h,z,.027,.030,run/n+.006);
-   }
+   stairRail('z',x1-.32,start,run,n,y0+.05,rise,'#86684e');
  }
  if(authored&&!cutaway){
    // Shared primitives preserve the original ground anchors and keep all new
@@ -162,17 +177,17 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      for(const side of [-1,1]){box(c,x+side*(w/2-.035),deck+.21,z,.035,.035,d-.07);
        for(const dz of [-d/2+.04,0,d/2-.04])box(c,x+side*(w/2-.035),deck,z+dz,.047,.26,.047);}
      for(const side of [-1,1])if(side===-1||front){const gap=side===-1&&(style===8||style===10)? .40:0;box(c,x-gap/2,deck+.21,z+side*(d/2-.035),w-.07-gap,.035,.035);
-       for(let i=0;i<5;i++){const px=x-w/2+.05+i*(w-.10-gap)/4;box(c,px,deck,z+side*(d/2-.035),.034,.24,.034);}}
+       for(let i=0;i<5;i++){const px=x-w/2+.035+i*(w-.07-gap)/4;box(c,px,deck,z+side*(d/2-.035),.034,.26,.034);}}
    };
    if(style===8||style===10){
      // Exterior stairs aligned to createLocalVisit. Open north-east railing.
      const n=12,run=1.78,rise=(deck-y0)/n,z=z0-.18;
      for(let i=0;i<n;i++){const x=x0+.10+(i+.5)*run/n;
        box('#b89e7f',x,y0,z,run/n+.002,(i+1)*rise,.32);
-       if(i%3===0)box('#7b7768',x,y0+(i+1)*rise,z-.145,.032,.23,.032);
+
      }
      box('#b89e7f',x0+1.92,deck-.045,z0-.12,.23,.045,.40);
-     for(let i=0;i<n;i++)box('#7b7768',x0+.10+(i+.5)*run/n,y0+(i+1)*rise+.20,z-.145,run/n+.006,.027,.027);
+     stairRail('x',z-.125,x0+.10,run,n,y0,rise,'#7b7768');
    }
    const glow=(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>b.with({pattern:25},()=>box(c,x,y,z,w,h,d));
    const planter=(x:number,z:number,c:string)=>{box('#b49873',x,deck,z,.23,.12,.19);for(let i=0;i<3;i++)round(c,x-.075+i*.075,deck+.105,z,.06,.10+(i%2)*.045);};
@@ -184,7 +199,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      for(let i=0;i<14;i++)box('#d8ba95',x0+.80,deck-.008,z0+.07+i*.14,1.59,.008,.13);
      // Rail around the deck, with a stairwell guard on its west edge.
      rail(cx,cz,1.99,1.99,'#82654b');
-     for(let i=0;i<5;i++)box('#82654b',x1-.40,deck,z0+.28+i*.26,.033,.24,.033);
+     for(let i=0;i<5;i++)box('#82654b',x1-.40,deck,z0+.235+i*.2825,.033,.26,.033);
      box('#82654b',x1-.40,deck+.21,z0+.80,.036,.035,1.13);
      for(const z of [z0+.52,z1-.48]){
        const x=x0+.71;
