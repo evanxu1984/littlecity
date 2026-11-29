@@ -1,4 +1,8 @@
-import {describe,it,expect} from 'vitest';
+import {describe,it,expect,vi} from 'vitest';
+import {resolveScenario} from '@/scenario';
+import scenario from '../scenarios/core/animal-town-v4.scenario';
+import {createCrowd} from '@/life/people/crowd';
+import {readAnimalCheckpoint,writeAnimalCheckpoint} from '@/app/animal-checkpoint';
 import {createCollaboration} from '@/life/people/collaboration';
 import {createMinds} from '@/life/people/mind';
 import {createSocial,createMeetings} from '@/life/people/social';
@@ -47,5 +51,28 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   const s=createSignals(7);s.restoreClock(.8,1000);expect(s.time.seconds).toBe(1000);s.hold('night');s.advance(.1);expect(s.time.naturalCycle).toBe(0);
   const f=createFocus();f.start(25,0);f.pause(60000);expect(f.update(200000).remaining).toBe(1440000);f.resume(300000);expect(f.update(1740000).state).toBe('done');
   const tour=createTour();tour.start({target:[23,1,24],zoom:3,yaw:25,pitch:34});expect(tour.step(.1)).not.toBeNull();tour.pause();expect(tour.step(.1)).toBeNull();
+ });
+});
+
+describe('Animal Town actual map integration',()=>{
+ it('round-trips the authored world through its codec without losing blocks or floors',()=>{
+  const town=resolveScenario(scenario),store=new Map<string,string>();
+  const storage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v)} as Storage;
+  expect(writeAnimalCheckpoint(storage,town.world,.5,123,{journal:{}},new Map())).toBe(true);
+  const loaded=readAnimalCheckpoint(storage,town.world.seed);
+  expect(loaded?.world.blocks).toEqual(town.world.blocks);expect(loaded?.world.floors).toEqual(town.world.floors);expect(loaded?.data.seconds).toBe(123);
+  expect(readAnimalCheckpoint(storage,town.world.seed+1)).toBeNull();
+ });
+ it('advances the actual resolved town with five named residents across day and night',()=>{
+  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:7}),s=createSignals(town.world.seed);
+   c.sync(town.shape,town.dressing,s.time);
+   expect(c.people.filter(p=>p.id.startsWith('animal-town:'))).toHaveLength(5);
+   for(let i=0;i<3600;i++){if(i===2600)s.hold('night');if(i===3200)s.hold('day');const dt=s.advance(.1);c.step(dt,s.time);
+     if(i%50===0){for(const p of c.people)expect([p.x,p.y,p.z].every(Number.isFinite)).toBe(true);}
+   }
+   const data=c.checkpoint?.();expect(data).toBeTruthy();const ledger=c.collaboration!;
+   expect(Object.values(ledger.balances).reduce((a,b)=>a+b,0)+ledger.escrow+ledger.cafeEscrow+ledger.supplyFund).toBe(1000);
+  }finally{vi.unstubAllGlobals();}
  });
 });
