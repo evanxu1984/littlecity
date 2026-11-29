@@ -33,7 +33,8 @@ import { createLab, type LabSnapshot, type LabStage } from './ai-lab';
 import { createOutdoor,CAMP_HOST,CAMP_GUEST,type OutdoorSnapshot,type OutdoorStage,type Guest } from './whizwave';
 import { createStudio,TOYS,type StudioSnapshot,type StudioStage,type Toy } from './studio';
 import {createPhotoJournal,PHOTO_SITES,type PhotoSite,type PhotoStage,type PhotoSnapshot} from './photography';
-import {createSocial,residentOf,type SocialSnapshot} from './social';
+import {createSocial,residentOf,type SocialSnapshot,type Resident} from './social';
+import {createMeetings,MEET_SITES,type Meeting,type MeetingSnapshot} from './meetings';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
@@ -98,6 +99,7 @@ export interface Goal {
   errand?: ErrandStep;
   coreStop?: string;
   coreCell?: CellKey;
+  meetingId?:number;
   cafeStop?: 'counter'|'order'|'seat';
   labWork?: boolean;
   outdoorStop?: 'shop'|'camp';
@@ -330,6 +332,9 @@ export interface Crowd {
   readonly photography?: PhotoSnapshot;
   requestPhoto?(site:PhotoSite):boolean;
   readonly social?: SocialSnapshot;
+  readonly meeting?:MeetingSnapshot;
+  requestMeeting?(a:Resident,b:Resident):boolean;
+  cancelMeeting?():boolean;
   readonly drone?:DroneSnapshot;
   readonly terraceGuest?:string;
   readonly roofActivities?:{relax:number;exhibits:number;last:Toy|null;pending:number;busy:number[]};
@@ -776,7 +781,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
-  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal(),social=createSocial(),drone=createDrone();
+  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal(),social=createSocial(),drone=createDrone(),meetings=createMeetings();
   let interiorStyle=0;
   let relaxVisits=0,exhibits=0,lastExhibit:Toy|null=null;
   const pendingExhibits:Toy[]=[];
@@ -833,6 +838,47 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(milo.pose!==pose){milo.pose=pose;milo.poseTime=0;}
     }
   };
+  const meetingFor=(p:Person,m:Meeting|null)=>!!m&&(residentOf(p.id)===m.a||residentOf(p.id)===m.b);
+  // Occupied professional tasks, committed drinks and roof/indoor visits are never preempted.
+  const meetingFree=(p:Person)=>!!residentOf(p.id)&&!p.leaving&&!p.localVisit&&!p.roofVisit&&!p.cafePhase&&!p.cafeRequest&&!p.load&&!p.party&&!p.scuffle&&!p.tumble&&
+    !p.startled&&!p.chat&&!p.want&&['home','wait','linger'].includes(p.mode)&&p.node>=0&&
+    !(p.mode==='linger'&&(p.goal?.cafeStop||p.goal?.labWork||p.goal?.studioWork||p.goal?.outdoorStop||p.goal?.photoSite||p.goal?.errand))&&
+    !(p.id===CORE_PREFIX+'Nini'&&lab.snapshot().queued)&&!(p.id===CORE_PREFIX+'Pip'&&(studio.snapshot().order||studio.snapshot().queued||pendingExhibits.length))&&
+    !(p.id===CORE_PREFIX+'Lumi'&&photography.pending())&&!(outdoor.snapshot().guest&&(p.id===CORE_PREFIX+'Kiki'||p.id===CORE_PREFIX+outdoor.snapshot().guest));
+  const meetingGoal=(p:Person,m:Meeting):Goal|null=>{
+    if(!nav||!router||p.node<0)return null;
+    const site=MEET_SITES[m.site];if(!site)return null;
+    const first=residentOf(p.id)===m.a,spot=first?site.a:site.b,other=first?site.b:site.a;
+    let best=-1,score=.26;
+    for(let i=0;i<nav.nodes.length;i++){
+      const n=nav.nodes[i]!;
+      if(keyY(n.cell)!==1||nav.part[i]!==nav.part[p.node]||n.clutter||!['path','plaza','garden','grass'].includes(n.surface))continue;
+      const c=nodeCentre(nav,i),d=Math.hypot(c.x-spot.x,c.z-spot.z);
+      if(d<score){best=i;score=d;}
+    }
+    if(best<0||!router.find(p.node,best,[p.home,...(p.inside?[p.inside.structure]:[])]))return null;
+    return {kind:'haunt',node:best,haunt:null,door:null,spot:{...spot},face:Math.atan2(other.x-spot.x,other.z-spot.z),pose:'stand',linger:70,seat:-1,coreStop:site.label+' · 好友相聚',coreCell:nav.nodes[best]!.cell,meetingId:m.id};
+  };
+  const beginMeeting=(a:Resident,b:Resident,force=false)=>{
+    if(!now||!now.isDay||meetings.snapshot().active||a===b)return false;
+    const pa=people.find(p=>residentOf(p.id)===a),pb=people.find(p=>residentOf(p.id)===b);
+    if(!pa||!pb||!meetingFree(pa)||!meetingFree(pb))return false;
+    for(let i=0;i<MEET_SITES.length;i++){
+      const probe:Meeting={id:-1,a,b,site:i,kind:force?'visit':'greeting',phase:'approach',age:0,talk:0};
+      const ga=meetingGoal(pa,probe),gb=meetingGoal(pb,probe);
+      if(!ga||!gb||!meetings.request(a,b,i,probe.kind,force))continue;
+      const id=meetings.snapshot().active!.id;ga.meetingId=gb.meetingId=id;
+      for(const [p,g] of [[pa,ga],[pb,gb]] as const){p.want=g;p.timer=0;}
+      return true;
+    }
+    return false;
+  };
+  const releaseMeeting=(m:Meeting)=>{
+    for(const p of people){
+      if(p.want?.meetingId===m.id)p.want=null;
+      if(p.goal?.meetingId===m.id){if(p.mode==='linger'){p.timer=0;p.pose='stand';p.react=null;p.bubble=false;}else if(p.mode==='walk')p.goal.linger=0;}
+    }
+  };
   const coreGoal = (p:Person, time:TimeSignal, override?:Goal['cafeStop'],campOverride=false,photoOverride?:PhotoSite):Goal|null => {
     const routine=routineOf(p.id);
     if(!routine||!nav||p.node<0||(!time.isDay&&!time.isDawn&&!(time.isDusk&&p.id===CORE_PREFIX+'Lumi')))return null;
@@ -867,6 +913,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     p.trips++;
     if (p.leaving) return leaveGoal(p);
     if(routineOf(p.id)){
+      const meeting=meetings.snapshot().active;
+      if(meetingFor(p,meeting)&&time.isDay&&meeting){const goal=meetingGoal(p,meeting);if(goal)return goal;}
       if(p.cafePhase==='drinking'&&p.goal?.cafeStop==='seat'){if(p.timer<=0&&(time.isDay||time.isDawn)){cafeCompleted++;const guest=residentOf(p.id);if(guest)social.record('Milo',guest,'coffee',time.seconds);}clearCoffee(p);}
       if(time.isDusk&&p.id===CORE_PREFIX+'Lumi'){clearCoffee(p);p.cafeRequest=undefined;const photo=coreGoal(p,time);if(photo?.photoSite){photography.assign(photo.photoSite);return photo;}}
       if(!time.isDay&&!time.isDawn){clearCoffee(p);p.cafeRequest=undefined;return fromHome?null:homeGoal(p);}
@@ -1902,6 +1950,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
 
   const crowd: Crowd = {
     get social(){return social.snapshot();},
+    get meeting(){return meetings.snapshot();},
+    requestMeeting(a,b){return beginMeeting(a,b,true);},
+    cancelMeeting(){const result=meetings.cancel();if(!result)return false;releaseMeeting(result.meeting);return true;},
     get drone(){return drone.snapshot();},
     get terraceGuest(){return people.find(p=>p.roofVisit)?.id;},
     get roofActivities(){return {relax:relaxVisits,exhibits,last:lastExhibit,pending:pendingExhibits.length,busy:people.flatMap(p=>p.localVisit&&p.localVisit.purpose!=='work'?[p.localVisit.style]:[])};},
@@ -1910,7 +1961,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     dispatchDrone(){return hasRoof(9)&&lab.snapshot().ready&&interiorStyle!==9&&drone.dispatch();},
     get photography(){return photography.snapshot();},
     requestPhoto(site){
-      const lumi=people.find(p=>p.id===CORE_PREFIX+'Lumi');
+      const lumi=people.find(p=>p.id===CORE_PREFIX+'Lumi');if(lumi&&meetingFor(lumi,meetings.snapshot().active))return false;
       if(!now||!lumi||lumi.leaving||lumi.cafePhase||lumi.cafeRequest||outdoor.snapshot().guest==='Lumi'||!Object.hasOwn(PHOTO_SITES,site)||!coreGoal(lumi,now,undefined,false,site)||!photography.request(site))return false;
       if(!lumi.photoStage&&(lumi.mode==='home'||lumi.mode==='linger'||lumi.mode==='visit'||lumi.mode==='wait'))lumi.timer=Math.min(lumi.timer,0);
       return true;
@@ -1918,7 +1969,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     get studio(){return studio.snapshot();},
     commissionToy(toy){
       const pip=people.find(p=>p.id===CORE_PREFIX+'Pip');
-      if(!pip||pip.leaving||!studio.request(toy))return false;
+      if(!pip||pip.leaving||meetingFor(pip,meetings.snapshot().active)||!studio.request(toy))return false;
       if(!pip.cafePhase&&!pip.cafeRequest&&!pip.outdoorStage&&!pip.goal?.cafeStop&&!pip.goal?.outdoorStop&&(pip.mode==='home'||pip.mode==='linger'||pip.mode==='visit'||pip.mode==='wait'))pip.timer=Math.min(pip.timer,0);
       return true;
     },
@@ -1926,7 +1977,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     requestOuting(guest){
       if(!now||!(now.isDay||now.isDawn)||!['Nini','Pip','Lumi'].includes(guest))return false;
       const host=people.find(p=>p.id===CORE_PREFIX+'Kiki'),friend=people.find(p=>p.id===CORE_PREFIX+guest);
-      if(!host||!friend||[host,friend].some(p=>p.leaving||p.cafePhase||p.cafeRequest||p.goal?.cafeStop||p.mode==='thrown'))return false;
+      if(!host||!friend||[host,friend].some(p=>meetingFor(p,meetings.snapshot().active)||p.leaving||p.cafePhase||p.cafeRequest||p.goal?.cafeStop||p.mode==='thrown'))return false;
       if(!coreGoal(host,now,undefined,true)||!coreGoal(friend,now,undefined,true)||!outdoor.request(guest))return false;
       for(const p of [host,friend])if(!p.labStage&&(p.mode==='home'||p.mode==='linger'||p.mode==='visit'||p.mode==='wait'))p.timer=Math.min(p.timer,0);
       return true;
@@ -1945,7 +1996,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     requestCoffee(id,drink,roof){
       const p=people.find(q=>q.id===id);
       if((outdoor.snapshot().guest&&(id===CORE_PREFIX+'Kiki'||id===CORE_PREFIX+outdoor.snapshot().guest))||!cafeOpen||!now||!p||!routineOf(id)||id===CORE_PREFIX+'Milo'||p.leaving||p.cafePhase||p.cafeRequest||p.goal?.cafeStop||!Object.hasOwn(MENU,drink))return false;
-      if(!coreGoal(p,now,'order')||(roof&&(!hasRoof(7)||interiorStyle===7)))return false;
+      if(meetingFor(p,meetings.snapshot().active)||!coreGoal(p,now,'order')||(roof&&(!hasRoof(7)||interiorStyle===7)))return false;
       p.cafeRequest=drink;p.cafeRequestAt=now.seconds;p.roofPreference=roof;
       if(p.mode==='home'||p.mode==='linger'||p.mode==='visit'||p.mode==='wait')p.timer=Math.min(p.timer,0);
       return true;
@@ -2014,6 +2065,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if (!dressing) return;
       const first = nav === null;
       const old = nav;
+      const meeting=meetings.cancel();if(meeting)releaseMeeting(meeting.meeting);
       seed = shape.world.seed;
       shapeNow = shape;
       const oldTerrain = terrain;
@@ -2240,6 +2292,22 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       });
       const photo=photography.snapshot();
       if(lumi){lumi.photoStage=photo.stage;lumi.photoProgress=photo.progress;if(photo.stage)lumi.timer=Math.max(lumi.timer,2);if(photo.count!==before){lumi.timer=0;if(lumi.goal)lumi.goal.photoSite=undefined;}}
+      const meeting=meetings.snapshot().active;
+      if(meeting){
+        const pa=people.find(p=>residentOf(p.id)===meeting.a),pb=people.find(p=>residentOf(p.id)===meeting.b);
+        const valid=(p:Person|undefined)=>!!p&&!p.leaving&&!p.localVisit&&!p.roofVisit&&!p.cafePhase&&!p.cafeRequest&&!p.tumble&&!p.scuffle&&(p.goal?.meetingId===meeting.id||p.want?.meetingId===meeting.id);
+        const at=(p:Person|undefined,first:boolean)=>{const site=MEET_SITES[meeting.site]!,spot=first?site.a:site.b;return !!p&&p.visible&&p.mode==='linger'&&p.goal?.meetingId===meeting.id&&Math.hypot(p.x-spot.x,p.z-spot.z)<.22&&Math.abs(p.y-.8)<.3;};
+        const arrived=at(pa,true)&&at(pb,false);
+        const result=meetings.step(dt,time.isDay,valid(pa)&&valid(pb),arrived);
+        if(result){if(result.completed)social.record(result.meeting.a,result.meeting.b,result.meeting.kind==='visit'?'visit':'chat',time.seconds);releaseMeeting(result.meeting);}
+        else if(arrived){for(const p of [pa,pb])if(p){p.timer=2;p.pose='chat';p.poseTime+=dt;}}
+      }else{
+        meetings.step(dt,time.isDay,true,false);
+        if(time.isDay&&meetings.snapshot().cooldown<=0){
+          const names=people.filter(meetingFree).map(p=>residentOf(p.id)!);
+          for(const [a,b] of meetings.candidates(names,social.snapshot().bonds))if(beginMeeting(a,b))break;
+        }
+      }
       let plans = Math.max(1, Math.round(PEOPLE.plansPerFrame));
       const n = people.length;
       for (let i = 0; i < n; i++) {
@@ -2390,6 +2458,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         // Reactions (L26). `react` is the pose shown while one lasts.
         p.react = null;
         p.bubble = false;
+        const socialMeeting=meetings.snapshot().active;
+        if(socialMeeting?.phase==='talk'&&p.goal?.meetingId===socialMeeting.id&&p.mode==='linger')p.bubble=(residentOf(p.id)===socialMeeting.a)===(Math.floor(socialMeeting.talk/2.5)%2===0);
         if (p.chatRest > 0) p.chatRest -= dt;
         // A child at a kite spot flies a kite while the wind is up (L28), facing downwind to watch it.
         if (p.child && p.mode === 'linger' && opts.wind && p.goal?.haunt?.type === 'haunt-play' && p.goal.haunt.name === 'kite') {
@@ -2455,6 +2525,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           if (wasWaiting && p.fade < 1) p.visible = true;
           continue;
         }
+        if(goal.meetingId){const failed=meetings.cancel();if(failed)releaseMeeting(failed.meeting);}
         if (goal.errand) opts.errands?.failed(p, goal.errand);
         if(goal.cafeStop)p.cafePhase=undefined;
         // No way there. Home, if that can be reached; else stay a while.
