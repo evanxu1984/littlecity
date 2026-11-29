@@ -58,6 +58,9 @@ import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './anal
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
 import { createMusic } from './music';
+import { createTour,createFocus,createCompanionAudio,type CompanionMode } from './companion';
+import { soundOn,SOUND_EVENT,SOUND_VOLUME_KEY,SOUND_VOLUME_EVENT,SOUND_VOLUME_DEFAULT,MUSIC_VOLUME_KEY,MUSIC_VOLUME_EVENT,MUSIC_VOLUME_DEFAULT,readVolume,writeVolume } from '@/life/sound/volume';
+import type { TimeHold } from '@/life/api';
 import { browserLibrary } from './library';
 import { createKeeper, ID_KEY } from './towns';
 import { dismissLoader } from './loader';
@@ -263,6 +266,7 @@ let grownWorld: World | null = null;
 const fileName = (name: string): string => `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'my-town'}.littlecity`;
 
 function leaveSpecialTown(): void {
+  stopCompanion();
   scn = undefined;
   visiting = false;
   autosave.enabled = true;
@@ -670,8 +674,67 @@ function updateJournal(force=false):void{
  if(day.total>day.events.length){const hint=document.createElement('small');hint.textContent='保留当天最近 '+day.events.length+' 条详情；摘要包含当天全部事件。';journalList.append(hint);}
 }
 for(const el of [journalDay,journalPerson,journalKind])el.addEventListener('change',()=>updateJournal(true));
-type SheetPage='menu'|'cast'|'rustle'|'lab'|'outdoor'|'studio'|'photo'|'journal';
-const pages:Record<Exclude<SheetPage,'menu'>,{panel:HTMLElement;body:HTMLElement;label:string}>={cast:{panel:castPanel,body:castBody,label:'小镇居民'},rustle:{panel:rustlePanel,body:rustleBody,label:'Rustle 咖啡馆'},lab:{panel:labPanel,body:labBody,label:'AI 创意实验室'},outdoor:{panel:outdoorPanel,body:outdoorBody,label:'Whizwave'},studio:{panel:studioPanel,body:studioBody,label:'潮玩工坊'},photo:{panel:photoPanel,body:photoBody,label:'Lumi 相册'},journal:{panel:journalPanel,body:journalBody,label:'小镇日记'}};
+const companionPanel=document.createElement('section'),companionBody=document.createElement('div');
+companionPanel.append(companionBody);
+const companionMode=document.createElement('select'),focusMinutes=document.createElement('select');
+companionMode.setAttribute('aria-label','陪伴时间');focusMinutes.setAttribute('aria-label','专注时长');
+for(const [value,label] of [['cycle','自然昼夜循环'],['dusk','温暖黄昏'],['night','宁静夜晚']]){const o=document.createElement('option');o.value=value!;o.textContent=label!;companionMode.append(o);}
+for(const [value,label] of [['0','自由陪伴 · 不计时'],['15','专注 15 分钟'],['25','专注 25 分钟'],['45','专注 45 分钟'],['60','专注 60 分钟']]){const o=document.createElement('option');o.value=value!;o.textContent=label!;focusMinutes.append(o);}
+const tourCheckbox=document.createElement('input');tourCheckbox.type='checkbox';tourCheckbox.checked=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tourLabel=document.createElement('label');tourLabel.append(tourCheckbox,' 缓慢自动运镜');
+const companionHint=document.createElement('p');companionHint.textContent='安静观察小镇。拖动场景可暂停自动运镜；专注计时按实际时间计算。';
+const companionSound=document.createElement('p');companionSound.style.fontSize='12px';
+const volumeRow=(label:string,key:string,event:string,fallback:number)=>{const row=document.createElement('label'),input=document.createElement('input');input.type='range';input.min='0';input.max='1';input.step='.05';input.value=String(readVolume(key,fallback));input.setAttribute('aria-label',label);Object.assign(input.style,{width:'100%',display:'block'});row.append(label,input);input.addEventListener('input',()=>writeVolume(key,event,Number(input.value)));window.addEventListener(event,e=>input.value=String((e as CustomEvent<number>).detail));return row;};
+const ambienceSlider=volumeRow('环境声音（海浪、风声、鸟鸣、虫鸣）',SOUND_VOLUME_KEY,SOUND_VOLUME_EVENT,SOUND_VOLUME_DEFAULT),musicSlider=volumeRow('背景钢琴',MUSIC_VOLUME_KEY,MUSIC_VOLUME_EVENT,MUSIC_VOLUME_DEFAULT);
+const startCompanion=document.createElement('button');startCompanion.type='button';startCompanion.textContent='进入陪伴模式';
+for(const el of [companionMode,focusMinutes,startCompanion])Object.assign(el.style,{display:'block',width:'100%',padding:'8px',margin:'6px 0',border:'1px solid #c6d4c7',borderRadius:'8px',background:'#edf3ea',color:'#345345'});
+companionBody.append(companionHint,companionMode,focusMinutes,tourLabel,ambienceSlider,musicSlider,companionSound,startCompanion);
+const companionTour=createTour(),companionFocus=createFocus(),companionAudio=createCompanionAudio();
+let companionActive=false,companionOldTime:TimeHold='run',companionOldCamera:CameraPose|null=null,companionAudible=soundOn(),companionLevel=readVolume(SOUND_VOLUME_KEY,SOUND_VOLUME_DEFAULT);
+const companionHUD=document.createElement('div');companionHUD.hidden=true;
+Object.assign(companionHUD.style,{position:'fixed',bottom:'max(12px, env(safe-area-inset-bottom))',left:'50%',transform:'translateX(-50%)',zIndex:'30',width:'min(350px, calc(100vw - 24px))',padding:'8px 10px',borderRadius:'14px',background:'#203b38ce',color:'#fff9e9',font:'12px system-ui',textAlign:'center',boxSizing:'border-box',backdropFilter:'blur(8px)'});
+const companionCaption=document.createElement('div'),companionControls=document.createElement('div');Object.assign(companionControls.style,{display:'flex',justifyContent:'center',gap:'5px',flexWrap:'wrap',marginTop:'5px'});
+const pauseTour=document.createElement('button'),pauseFocus=document.createElement('button'),exitCompanion=document.createElement('button');exitCompanion.textContent='退出陪伴';
+for(const b of [pauseTour,pauseFocus,exitCompanion]){b.type='button';Object.assign(b.style,{padding:'6px 9px',border:'1px solid #ffffff70',borderRadius:'8px',background:'#ffffff15',color:'#fff9e9',cursor:'pointer'});companionControls.append(b);}
+companionHUD.append(companionCaption,companionControls);document.body.append(companionHUD);
+const companionCSS=document.createElement('style');companionCSS.textContent='body.at-companion .lc-ui,body.at-companion .at-town-overlay{display:none!important}';document.head.append(companionCSS);landmarkLayer.classList.add('at-town-overlay');
+function stopCompanion(restore=true):void{
+ if(!companionActive)return;companionActive=false;companionAudio.enable(false);companionFocus.reset();music.setAtmosphere(1);document.body.classList.remove('at-companion');companionHUD.hidden=true;
+ if(restore){signals.hold(companionOldTime);if(companionOldCamera)view.setCamera(companionOldCamera);}companionOldCamera=null;
+}
+function beginCompanion():void{
+ if(scn?.name!=='animal-town-v4'||view.getEyeCamera()||companionActive)return;
+ companionOldTime=signals.holding;companionOldCamera=view.getCamera();setInterior(0);followingCast=false;closeTownSheet();
+ companionActive=true;document.body.classList.add('at-companion');companionHUD.hidden=false;
+ const mode=companionMode.value as CompanionMode;signals.glideTime(mode==='cycle'?'run':mode);
+ companionTour.start(view.getCamera());if(!tourCheckbox.checked)companionTour.pause();
+ const minutes=Number(focusMinutes.value);companionFocus.reset();if(minutes)companionFocus.start(minutes,Date.now());
+ companionAudio.enable(true);companionAudio.setLevel(companionLevel);if(companionAudible)companionAudio.unlock();
+}
+function stepCompanion(dt:number):void{
+ if(!companionActive)return;if(scn?.name!=='animal-town-v4'||view.getEyeCamera()){stopCompanion(false);return;}
+ const pose=companionTour.step(dt);if(pose)view.setCamera(pose);
+ const focus=companionFocus.update(Date.now()),night=signals.time.isNight||signals.time.isDusk;
+ music.setAtmosphere(night?.45:focus.state==='running'?.65:.85);
+ const c=view.getCamera();companionAudio.step(dt,night,Math.hypot(c.target[0]-21,c.target[2]-24)<3,companionAudible);
+ const secs=Math.ceil(focus.remaining/1000),clock=String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0');
+ const title=focus.state==='done'?'专注完成 · 休息一下':focus.state==='idle'?'安静陪伴':(focus.state==='paused'?'已暂停 · ':'专注中 · ')+clock;
+ const caption=title+' · '+(companionTour.paused?'自由观察':companionTour.label);if(companionCaption.textContent!==caption)companionCaption.textContent=caption;
+ const a=companionTour.paused?'开启运镜':'暂停运镜',b=focus.state==='paused'?'继续专注':'暂停专注';if(pauseTour.textContent!==a)pauseTour.textContent=a;if(pauseFocus.textContent!==b)pauseFocus.textContent=b;pauseFocus.hidden=focus.state==='idle'||focus.state==='done';
+}
+startCompanion.addEventListener('click',beginCompanion);
+pauseTour.addEventListener('click',()=>{if(companionTour.paused)companionTour.resume(view.getCamera());else companionTour.pause();});
+pauseFocus.addEventListener('click',()=>{if(companionFocus.update(Date.now()).state==='paused')companionFocus.resume(Date.now());else companionFocus.pause(Date.now());});
+exitCompanion.addEventListener('click',()=>stopCompanion());
+canvas.addEventListener('pointerdown',()=>{if(companionActive)companionTour.pause();});
+canvas.addEventListener('wheel',()=>{if(companionActive)companionTour.pause();},{passive:true});
+window.addEventListener('keydown',e=>{if(companionActive&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();stopCompanion();}},true);
+window.addEventListener(SOUND_EVENT,e=>{companionAudible=(e as CustomEvent<boolean>).detail===true;if(companionActive&&companionAudible)companionAudio.unlock();companionSound.textContent=companionAudible?'环境声音与背景音乐随设置播放。':'总声音已关闭，请在设置中开启。';});
+window.addEventListener(SOUND_VOLUME_EVENT,e=>{companionLevel=(e as CustomEvent<number>).detail;companionAudio.setLevel(companionLevel);});
+document.addEventListener('visibilitychange',()=>{if(companionActive)companionAudio.step(0,true,false,companionAudible);});
+companionSound.textContent=companionAudible?'环境声音与背景音乐随设置播放。':'总声音已关闭，请在设置中开启。';
+type SheetPage='menu'|'cast'|'rustle'|'lab'|'outdoor'|'studio'|'photo'|'journal'|'companion';
+const pages:Record<Exclude<SheetPage,'menu'>,{panel:HTMLElement;body:HTMLElement;label:string}>={cast:{panel:castPanel,body:castBody,label:'小镇居民'},rustle:{panel:rustlePanel,body:rustleBody,label:'Rustle 咖啡馆'},lab:{panel:labPanel,body:labBody,label:'AI 创意实验室'},outdoor:{panel:outdoorPanel,body:outdoorBody,label:'Whizwave'},studio:{panel:studioPanel,body:studioBody,label:'潮玩工坊'},photo:{panel:photoPanel,body:photoBody,label:'Lumi 相册'},journal:{panel:journalPanel,body:journalBody,label:'小镇日记'},companion:{panel:companionPanel,body:companionBody,label:'沉浸陪伴'}};
 for(const {panel} of Object.values(pages)){Object.assign(panel.style,{position:'relative',top:'auto',right:'auto',left:'auto',width:'auto',maxWidth:'none',boxShadow:'none',padding:'0',background:'transparent'});content.append(panel);}
 for(const h of [castHeader,rustleTitle,labTitle,outdoorTitle,studioTitle,photoTitle])h.style.display='none';
 let interiorStyle=0;
@@ -709,6 +772,7 @@ menuButton('🌿 户外生活',()=>{openVenue('WHIZWAVE');view.setCamera({target
 menuButton('🧸 潮玩工坊',()=>{openVenue('Studio');view.setCamera({target:[24,1.5,20.1],zoom:8.5,pitch:35});});
 menuButton('📷 小镇相册',()=>showTownSheet('photo'));
 menuButton('📖 小镇日记',()=>showTownSheet('journal'));
+menuButton('🌿 沉浸陪伴',()=>showTownSheet('companion'));
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
 menuButton('🌙 夜景观察',()=>{setInterior(0);followingCast=false;signals.glideTime('night');view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
 menuButton('🌇 黄昏观察',()=>{setInterior(0);followingCast=false;signals.glideTime('dusk');closeTownSheet();});
@@ -761,7 +825,7 @@ ui = createInterface({
   view,
   game,
   observe(x,y,pick){
-    if(scn?.name!=='animal-town-v4')return;
+    if(companionActive||scn?.name!=='animal-town-v4')return;
     let best:CoreProfile|undefined,score=26;
     for(const p of crowdOf(view.stage)?.people??[]){
       const profile=coreProfileOf(p);if(!profile||!p.visible||p.inCloud||p.fade<.4)continue;
@@ -1022,6 +1086,7 @@ function frame(now: number): void {
   // A frame that dressed the town makes no mischief edit (the two heavy jobs do not share a frame).
   mischief.holdEdits = ready !== null;
   life.update(dt);
+  stepCompanion(real);
   mischief.flush();
   mischief.holdEdits = false;
   ui?.beforeRender();
