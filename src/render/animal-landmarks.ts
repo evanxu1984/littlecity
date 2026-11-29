@@ -75,6 +75,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box(frame,x,y0+.38,z0+.18,.085,.20,.09);
      b.with({pattern:25},()=>box(lamp,x,y0+.55,z0+.23,.10,.09,.08));
    }
+   // Low-intensity entrance lights use existing day/night glow grading.
+   for(const x of [x0+.15,x1-.15]){box(frame,x,y0+.06,z1+.075,.075,.23,.07);b.with({pattern:25},()=>box(lamp,x,y0+.27,z1+.075,.07,.055,.065));}
    // Distinct silhouettes: shallow canopy, timber pavilion, stepped lab, gallery slab.
    if(style===7){
      if(!cutaway&&!authored){box('#c2a584',cx,roof-.07,cz,W+.18,.11,D+.18);
@@ -85,6 +87,12 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box('#e7cda7',x0+.34,y0+.41,cz,.50,.05,D-.36);
      box('#51635a',x0+.34,y0+.46,cz-.42,.26,.20,.28);
      box('#b9c5c1',x0+.34,y0+.63,cz-.42,.26,.06,.28);
+     // Interior espresso machine service face opens toward the barista (+X).
+     box('#9dafb0',x0+.22,y0+.46,cz-.42,.09,.24,.28);
+     box('#c0cdca',x0+.35,y0+.66,cz-.42,.27,.055,.31);
+     box('#506260',x0+.485,y0+.65,cz-.42,.022,.045,.29);
+     box('#a7b6b5',x0+.41,y0+.46,cz-.42,.18,.028,.28);
+     for(const dz of [-.075,.075]){round('#546967',x0+.46,y0+.57,cz-.42+dz,.033,.073);box('#394d4c',x0+.53,y0+.57,cz-.42+dz,.12,.023,.024);round('#f8ead5',x0+.46,y0+.49,cz-.42+dz,.027,.047);}
      for(let i=0;i<3;i++)round('#fff3dc',x0+.34,y0+.46,cz+.12+i*.17,.036,.058);
      // Pastry case on the internal counter, with individual baked goods and clear sides.
      box('#9d7755',x0+.34,y0+.47,cz+.56,.35,.035,.34);
