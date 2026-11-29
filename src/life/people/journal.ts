@@ -47,7 +47,7 @@ export function createJournal(){
        ids.add(e.id);maxId=Math.max(maxId,e.id);events.push({id:e.id,day:d.day,kind:e.kind,members:[...new Set(e.members)],detail:clean(e.detail),seconds:e.seconds,part:e.part,site:e.site&&Object.hasOwn(MEETING_SITES,e.site)?e.site:undefined});
      }
      const counts:JournalDay['counts']={};
-     for(const k of JOURNAL_KINDS){const actual=events.filter(e=>e.kind===k).length,v=d.counts?.[k];counts[k]=Math.max(actual,integer(v)?Math.min(v,100000):0);}
+     for(const k of JOURNAL_KINDS){const actual=events.filter(e=>e.kind===k).length,v=d.counts?.[k];const n=Math.max(actual,integer(v)?Math.min(v,100000):0);if(n>0)counts[k]=n;}
      dates.add(d.day);loaded.push({day:d.day,total:Object.values(counts).reduce((a,b)=>a+b,0),counts,events:events.sort((a,b)=>b.id-a.id)});
    }
    if(!loaded.length)return;loaded.sort((a,b)=>b.day-a.day);days.splice(0,days.length,...loaded);day=days[0]!.day;seq=maxId;revision++;cycle=undefined;sessionKeys.clear();
