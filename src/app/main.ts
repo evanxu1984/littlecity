@@ -37,6 +37,7 @@ import { CORE_ROUTINES } from '@/life/people/animal-routines';
 import { TOYS,type Toy } from '@/life/people/studio';
 import { PHOTO_SITES,type PhotoSite,type PhotoRecord } from '@/life/people/photography';
 import { PERSONALITY,RESIDENTS,MEETING_SITES,type MeetingSite,type Resident } from '@/life/people/social';
+import { CONTRACTS,type ContractKind } from '@/life/people/collaboration';
 import { mischiefOf } from '@/life/mischief/director';
 import { raidsOf } from '@/life/raid/raids';
 import { applyCalendar } from '@/life/season';
@@ -374,7 +375,19 @@ meetingInvite.addEventListener('click',()=>{if(!selectedCast)return;const ok=cro
 meetingWatch.addEventListener('click',()=>{const m=crowdOf(view.stage)?.meeting?.active;if(!m)return;const spots=MEETING_SITES[m.site].spots.slice(0,m.members.length);followingCast=false;setInterior(0);view.setCamera({target:[spots.reduce((n,p)=>n+p.x,0)/spots.length,1.4,spots.reduce((n,p)=>n+p.z,0)/spots.length],zoom:9,pitch:38});closeTownSheet();});
 meetingCancel.addEventListener('click',()=>{crowdOf(view.stage)?.cancelMeeting?.();meetingFeedback.textContent='已取消会面。';});
 meetingBox.append(meetingStatus,meetingFriend,meetingPlace,meetingInvite,meetingWatch,meetingCancel,meetingFeedback);
-castBody.append(castNav,castDetails,castFollow,castHome,meetingBox);castPanel.append(castHeader,castBody);landmarkLayer.append(castPanel);
+const contractBox=document.createElement('details');Object.assign(contractBox.style,{marginTop:'10px',borderTop:'1px solid #d6ddd2',paddingTop:'8px'});
+const contractTitle=document.createElement('summary');contractTitle.textContent='小镇合作与交易';contractTitle.style.cursor='pointer';
+const contractStatus=document.createElement('div');contractStatus.style.whiteSpace='pre-line';contractStatus.style.fontSize='12px';
+const contractSelect=document.createElement('select');contractSelect.setAttribute('aria-label','合作项目');
+for(const [id,d] of Object.entries(CONTRACTS)){const o=document.createElement('option');o.value=id;o.textContent=d.label+' · '+d.price+' 币';contractSelect.append(o);}
+const contractRequest=document.createElement('button'),contractCancel=document.createElement('button');
+contractRequest.textContent='安排合作';contractCancel.textContent='撤销未开始委托';
+for(const el of [contractSelect,contractRequest,contractCancel])Object.assign(el.style,{width:'100%',marginTop:'5px',padding:'6px',border:'1px solid #bacabd',borderRadius:'8px',background:'#f4f6ec',color:'#345345',font:'12px system-ui'});
+const contractFeedback=document.createElement('div');contractFeedback.setAttribute('aria-live','polite');
+contractRequest.addEventListener('click',()=>{contractFeedback.textContent=crowdOf(view.stage)?.requestContract?.(contractSelect.value as ContractKind)?'委托已受理，预算预留，完成后结算。':'已有委托、余额不足、居民忙碌或场所不可用。';});
+contractCancel.addEventListener('click',()=>{contractFeedback.textContent=crowdOf(view.stage)?.cancelContract?.()?'委托撤销，预算已退回。':'制作已开始，不能撤销。';});
+contractBox.append(contractTitle,contractStatus,contractSelect,contractRequest,contractCancel,contractFeedback);
+castBody.append(castNav,castDetails,castFollow,castHome,meetingBox,contractBox);castPanel.append(castHeader,castBody);landmarkLayer.append(castPanel);
 canvas.addEventListener('pointerdown',()=>{followingCast=false;lastCastStatus='';});
 function updateCastPanel():void{
  if(scn?.name!=='animal-town-v4'||!selectedCast||view.getEyeCamera())return;
@@ -395,9 +408,12 @@ function updateCastPanel():void{
  meetingInvite.disabled=!!m||!(signals.time.isDay||signals.time.isDawn||signals.time.isDusk);meetingWatch.disabled=!m;meetingCancel.disabled=!m;
  const mt='已完成会面 '+(meeting?.completed??0)+' 次'+(m?'\n'+m.members.join(' & ')+' · '+MEETING_SITES[m.site].label+'\n'+(m.phase==='approach'?'赴约中':m.topic)+(m.line?'\n'+m.speaker+'：'+m.line:''):'\n居民将在空闲时自主相约');
  if(meetingStatus.textContent!==mt)meetingStatus.textContent=mt;
+ const ledger=crowd?.collaboration,j=ledger?.active;
+ if(ledger){const phase={queued:'等待受理',working:'制作 / 研发 / 拍摄',delivery:'等待交付'};const txt='合作预算：'+ledger.balances[profile.name]+' 币\n已完成 '+ledger.completed+' · 未完成退回 '+ledger.failed+'\n'+(j?CONTRACTS[j.kind].label+' · '+phase[j.phase]+'\n预留 '+ledger.escrow+' 币':'暂无进行中委托')+(ledger.receipts.length?'\n最近交付\n'+ledger.receipts.slice(0,3).map(r=>CONTRACTS[r.kind].label+' · '+r.evidence+' · '+r.price+' 币').join('\n'):'');if(contractStatus.textContent!==txt)contractStatus.textContent=txt;}
+ contractRequest.disabled=!!j||!(signals.time.isDay||signals.time.isDawn);contractCancel.disabled=j?.phase!=='queued';
  const social=crowd?.social;
  const bonds=social?.bonds.filter(b=>b.a===profile.name||b.b===profile.name).sort((a,b)=>b.affinity-a.affinity)??[];
- const labels={chat:'聊天',coffee:'咖啡相聚',outing:'共同露营',visit:'朋友会面'};
+ const labels={chat:'聊天',coffee:'咖啡相聚',outing:'共同露营',visit:'朋友会面',cooperate:'跨店合作',gift:'赠送礼物'};
  const recent=social?.memories.filter(m=>m.a===profile.name||m.b===profile.name).slice(0,3)??[];
  const relationship='\n\n性格：'+PERSONALITY[profile.name]+'\n人际关系\n'+bonds.map(b=>(b.a===profile.name?b.b:b.a)+' · '+b.affinity+'/100 · '+b.interactions+' 次互动').join('\n')+(recent.length?'\n\n最近互动\n'+recent.map(m=>(m.a===profile.name?m.b:m.a)+' · '+labels[m.kind]+(m.site?' · '+MEETING_SITES[m.site].label:'')+(m.topic?' · '+m.topic:'')).join('\n'):'\n暂无互动记录');
  const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status+relationship;
