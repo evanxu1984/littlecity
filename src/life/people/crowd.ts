@@ -33,7 +33,7 @@ import { createLab, type LabSnapshot, type LabStage } from './ai-lab';
 import { createOutdoor,CAMP_HOST,CAMP_GUEST,type OutdoorSnapshot,type OutdoorStage,type Guest } from './whizwave';
 import { createStudio,TOYS,type StudioSnapshot,type StudioStage,type Toy } from './studio';
 import {createPhotoJournal,PHOTO_SITES,type PhotoSite,type PhotoStage,type PhotoSnapshot} from './photography';
-import {createSocial,residentOf,type SocialSnapshot} from './social';
+import {createSocial,residentOf,createMeetings,MEETING_SPOTS,type Resident,type Meeting,type SocialSnapshot} from './social';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
@@ -96,6 +96,7 @@ export interface Goal {
   seat: number;
   /** An errand's step (kind 'errand'). */
   errand?: ErrandStep;
+  meetingSlot?:number;
   coreStop?: string;
   coreCell?: CellKey;
   cafeStop?: 'counter'|'order'|'seat';
@@ -330,6 +331,9 @@ export interface Crowd {
   readonly photography?: PhotoSnapshot;
   requestPhoto?(site:PhotoSite):boolean;
   readonly social?: SocialSnapshot;
+  readonly meeting?:{active:Meeting|null;completed:number};
+  requestMeeting?(a:Resident,b:Resident):boolean;
+  cancelMeeting?():void;
   readonly drone?:DroneSnapshot;
   readonly terraceGuest?:string;
   readonly roofActivities?:{relax:number;exhibits:number;last:Toy|null;pending:number;busy:number[]};
@@ -776,7 +780,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
-  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal(),social=createSocial(),drone=createDrone();
+  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal(),social=createSocial(),drone=createDrone(),meetings=createMeetings();
   let interiorStyle=0;
   let relaxVisits=0,exhibits=0,lastExhibit:Toy|null=null;
   const pendingExhibits:Toy[]=[];
@@ -863,10 +867,58 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if((cafeStop||labWork||shopWork||camping||studioWork||photoSite)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
     return {kind:'haunt',node:best,haunt:null,door:null,spot:photoSite?{x:c.x,z:c.z}:studioWork?{x:c.x,z:c.z-.20}:shopWork?{x:c.x,z:c.z-.20}:camping?{x:c.x,z:c.z}:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:photoSite?Math.atan2(PHOTO_SITES[photoSite].tx-c.x,PHOTO_SITES[photoSite].tz-c.z):cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork||shopWork||studioWork?Math.PI:camping?(p.id===CORE_PREFIX+'Kiki'?Math.PI/2:-Math.PI/2):NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork||shopWork||camping||studioWork||photoSite?'stand':'look',linger:photoSite?6:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{}),...(studioWork?{studioWork:true}:{}),...(photoSite?{photoSite}:{}),...(camping?{outdoorStop:'camp' as const}:shopWork?{outdoorStop:'shop' as const}:{})};
   };
+  // Committed jobs, orders, outings, photographs and roof routes have priority.
+  const meetingFree=(p:Person):boolean=>{
+    const name=residentOf(p.id),outing=outdoor.snapshot();
+    if(!name||p.leaving||p.shutIn||p.localVisit||p.roofVisit||p.cafePhase||p.cafeRequest||p.load||p.scuffle||p.tumble||p.mode==='gone'||p.mode==='thrown'||p.mode==='hop'||p.node<0)return false;
+    if(outing.guest&&(name==='Kiki'||name===outing.guest))return false;
+    if(name==='Nini'&&lab.snapshot().queued||name==='Pip'&&(studio.snapshot().order||studio.snapshot().queued||pendingExhibits.length)||name==='Lumi'&&photography.pending())return false;
+    return !p.brewStage&&!p.labStage&&!p.outdoorStage&&!p.studioStage&&!p.photoStage;
+  };
+  const meetingGoal=(p:Person,slot:number):Goal|null=>{
+    if(!nav||!router||p.node<0)return null;
+    const spot=MEETING_SPOTS[slot];if(!spot)return null;
+    let best=-1,score=.56;
+    for(let i=0;i<nav.nodes.length;i++){
+      const n=nav.nodes[i]!;if(keyY(n.cell)!==1||n.clutter||nav.part[i]!==nav.part[p.node]||!['path','plaza','garden','grass'].includes(n.surface))continue;
+      const c=nodeCentre(nav,i),d=Math.hypot(c.x-spot.x,c.z-spot.z);if(d<score){best=i;score=d;}
+    }
+    if(best<0||!router.find(p.node,best,[p.home]))return null;
+    return {kind:'haunt',node:best,haunt:null,door:null,spot:{x:spot.x,z:spot.z},face:slot===0?Math.PI/2:-Math.PI/2,pose:'stand',linger:2,seat:-1,coreCell:nav.nodes[best]!.cell,coreStop:'中央广场 · 赴约',meetingSlot:slot};
+  };
+  const personFor=(name:Resident)=>people.find(p=>p.id===CORE_PREFIX+name);
+  const meetingCandidate=(p:Person)=>meetingFree(p)&&p.chat<=0&&!p.want&&['home','wait','linger'].includes(p.mode)&&!!meetingGoal(p,0)&&!!meetingGoal(p,1);
+  let meetingScan=0;
+  const stepMeetings=(dt:number,time:TimeSignal)=>{
+    const before=meetings.snapshot().active,open=time.isDay||time.isDawn;
+    meetingScan+=dt;
+    const eligible=!before&&open&&meetingScan>=1?people.filter(meetingCandidate).map(p=>residentOf(p.id)!):[];
+    if(meetingScan>=1)meetingScan=0;
+    const result=meetings.step(dt,open,eligible,(name,slot)=>{
+      const p=personFor(name),spot=MEETING_SPOTS[slot];
+      return !!p&&!!spot&&p.visible&&p.mode==='linger'&&p.goal?.meetingSlot===slot&&Math.hypot(p.x-spot.x,p.z-spot.z)<.22;
+    },name=>{const p=personFor(name);return !!p&&meetingFree(p);});
+    if(result)social.record(result.a,result.b,'visit',time.seconds,result.topic);
+    const active=meetings.snapshot().active;
+    if(active&&!before){
+      for(const [name,slot] of [[active.a,0],[active.b,1]] as const){
+        const p=personFor(name),g=p?meetingGoal(p,slot):null;if(!p||!g){meetings.cancel();break;}
+        p.want=g;
+      }
+    }
+    if(!meetings.snapshot().active){
+      for(const p of people){
+        if(p.want?.meetingSlot!==undefined)p.want=null;
+        if(p.goal?.meetingSlot!==undefined&&p.mode==='linger'){p.goal.meetingSlot=undefined;p.timer=0;p.pose='stand';p.bubble=false;}
+      }
+    }
+  };
   const nextGoal = (p: Person, time: TimeSignal, fromHome: boolean): Goal | null => {
     p.trips++;
     if (p.leaving) return leaveGoal(p);
     if(routineOf(p.id)){
+      const name=residentOf(p.id),slot=name?meetings.slot(name):-1;
+      if(slot>=0&&meetingFree(p)&&(time.isDay||time.isDawn)){const g=meetingGoal(p,slot);if(g)return g;}
       if(p.cafePhase==='drinking'&&p.goal?.cafeStop==='seat'){if(p.timer<=0&&(time.isDay||time.isDawn)){cafeCompleted++;const guest=residentOf(p.id);if(guest)social.record('Milo',guest,'coffee',time.seconds);}clearCoffee(p);}
       if(time.isDusk&&p.id===CORE_PREFIX+'Lumi'){clearCoffee(p);p.cafeRequest=undefined;const photo=coreGoal(p,time);if(photo?.photoSite){photography.assign(photo.photoSite);return photo;}}
       if(!time.isDay&&!time.isDawn){clearCoffee(p);p.cafeRequest=undefined;return fromHome?null:homeGoal(p);}
@@ -1460,7 +1512,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           // L50: a head-on bump, now and then, is a scuffle.
           if (scuffles.bump(p, q, Math.abs(dx * fz - dz * fx), false)) continue;
           const open = (w: Person): boolean =>
-            w.chat <= 0 && w.chatRest <= 0 && w.startled <= 0 && !w.scuffle && w.held < 0 && !w.queued && !w.leaving && !w.carrying && w.fade >= 1 && w.walk![w.at]!.kind === 'move' && !onDutyNow(w);
+            w.goal?.meetingSlot===undefined&&w.chat <= 0 && w.chatRest <= 0 && w.startled <= 0 && !w.scuffle && w.held < 0 && !w.queued && !w.leaving && !w.carrying && w.fade >= 1 && w.walk![w.at]!.kind === 'move' && !onDutyNow(w);
           if (open(p) && open(q) && rand(p.seed, 'chat', q.seed, p.trips) < PEOPLE.chat) {
             const t = PEOPLE.chatTime * (0.6 + 0.4 * rand(p.seed, 'chat-time', q.seed, p.trips));
             p.chat = q.chat = t;
@@ -1902,6 +1954,15 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
 
   const crowd: Crowd = {
     get social(){return social.snapshot();},
+    get meeting(){return meetings.snapshot();},
+    requestMeeting(a,b){
+      if(!now||!(now.isDay||now.isDawn))return false;
+      const pa=personFor(a),pb=personFor(b);if(!pa||!pb||!meetingCandidate(pa)||!meetingCandidate(pb))return false;
+      const ga=meetingGoal(pa,0),gb=meetingGoal(pb,1);
+      if(!ga||!gb||!meetings.start(a,b))return false;
+      pa.want=ga;pb.want=gb;return true;
+    },
+    cancelMeeting(){meetings.cancel();},
     get drone(){return drone.snapshot();},
     get terraceGuest(){return people.find(p=>p.roofVisit)?.id;},
     get roofActivities(){return {relax:relaxVisits,exhibits,last:lastExhibit,pending:pendingExhibits.length,busy:people.flatMap(p=>p.localVisit&&p.localVisit.purpose!=='work'?[p.localVisit.style]:[])};},
@@ -2194,6 +2255,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       doors.step(dt);
       follow(dt);
       stepCafe(dt,time);
+      stepMeetings(dt,time);
       const nini=people.find(p=>p.id===CORE_PREFIX+'Nini');
       if(nini){
         const atWork=nini.visible&&nini.mode==='linger'&&!!nini.goal?.labWork&&localWorking(nini,9);
@@ -2307,6 +2369,14 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             }
             break;
           case 'linger': {
+            if(p.goal?.meetingSlot!==undefined){
+              const m=meetings.snapshot().active,name=residentOf(p.id);
+              if(m&&name&&meetings.slot(name)===p.goal.meetingSlot){
+                p.timer=2;p.poseTime+=dt;p.pose=m.phase==='greeting'?'wave':m.phase==='conversation'?'chat':'stand';
+                turnTo(p,p.goal.face,dt);break;
+              }
+              p.goal.meetingSlot=undefined;p.timer=0;p.pose='stand';
+            }
             p.poseTime += dt;
             p.timer -= dt;
             if (p.goal && !Number.isNaN(p.goal.face) && !p.flying) turnTo(p, p.goal.face, dt);
@@ -2389,7 +2459,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         }
         // Reactions (L26). `react` is the pose shown while one lasts.
         p.react = null;
-        p.bubble = false;
+        const meetup=meetings.snapshot().active;
+        p.bubble=!!meetup&&meetup.phase!=='approach'&&p.mode==='linger'&&p.goal?.meetingSlot!==undefined&&p.id===CORE_PREFIX+meetup.speaker;
         if (p.chatRest > 0) p.chatRest -= dt;
         // A child at a kite spot flies a kite while the wind is up (L28), facing downwind to watch it.
         if (p.child && p.mode === 'linger' && opts.wind && p.goal?.haunt?.type === 'haunt-play' && p.goal.haunt.name === 'kite') {
@@ -2456,6 +2527,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           continue;
         }
         if (goal.errand) opts.errands?.failed(p, goal.errand);
+        if(goal.meetingSlot!==undefined)meetings.cancel();
         if(goal.cafeStop)p.cafePhase=undefined;
         // No way there. Home, if that can be reached; else stay a while.
         if (goal.kind !== 'home' && p.mode !== 'home') {
