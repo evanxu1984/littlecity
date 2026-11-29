@@ -589,7 +589,10 @@ for(const [page,style,x,z] of [['rustle',7,21,24],['lab',9,20,18.5],['outdoor',8
  const b=document.createElement('button');b.type='button';b.textContent='查看室内 · 隐藏屋顶';
  Object.assign(b.style,{width:'100%',padding:'8px',marginBottom:'8px',border:'1px solid #d8dfd2',borderRadius:'8px',background:'#edf3ea',color:'#345345'});
  b.addEventListener('click',()=>{const next=interiorStyle===style?0:style;setInterior(next);if(next){followingCast=false;view.setCamera({target:[x,1.35,z],zoom:9,pitch:65});closeTownSheet();}});
- pages[page].body.prepend(b);interiorButtons.set(style,b);
+ const roofButton=document.createElement('button');roofButton.type='button';roofButton.textContent=({7:'二层露台咖啡',9:'无人机起降平台',8:'屋顶户外水疗露台',10:'屋顶潮玩展区'} as Record<number,string>)[style]??'观察天台';
+ Object.assign(roofButton.style,{width:'100%',padding:'8px',marginBottom:'8px',border:'1px solid #d8dfd2',borderRadius:'8px',background:'#f7f0e3',color:'#345345'});
+ roofButton.addEventListener('click',()=>{setInterior(0);followingCast=false;view.setCamera({target:[x,2.45,z],zoom:9,pitch:62});closeTownSheet();});
+ pages[page].body.prepend(roofButton,b);interiorButtons.set(style,b);
 }
 function showTownSheet(page:SheetPage):void{
  townSheet.hidden=false;townBall.setAttribute('aria-expanded','true');townBall.textContent='×';
