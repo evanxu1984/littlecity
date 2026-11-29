@@ -77,7 +77,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    }
    // Distinct silhouettes: shallow canopy, timber pavilion, stepped lab, gallery slab.
    if(style===7){
-     if(!cutaway){box('#c2a584',cx,roof-.07,cz,W+.18,.11,D+.18);
+     if(!cutaway&&!authored){box('#c2a584',cx,roof-.07,cz,W+.18,.11,D+.18);
      box('#f0e5d0',cx,roof+.04,cz,W+.04,.045,D+.04);
      for(let i=0;i<5;i++)box('#a78b6b',cx-W/2+.18+i*(W-.36)/4,roof-.12,cz,.05,.06,D+.08);}
      // Inside: serving counter, pastry case, wall shelving and two coffee tables.
@@ -92,12 +92,12 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      glass('z',cz+.74,x0+.17,x0+.51,y0+.505,y0+.65,1);
      glass('x',x0+.51,cz+.39,cz+.74,y0+.505,y0+.65,1);
      b.with({pattern:25},()=>box('#ffe6b2',x0+.34,y0+.65,cz+.56,.36,.018,.36));
-     for(const z of [z0+.48,z1-.48])table(x1-.48,z,'#dfbd92');
+     for(const z of [z0+.48,z1-.48])table(x1-.94,z,'#dfbd92');
      if(!cutaway)for(const z of [z0+.58,z1-.58]){box('#725d47',cx,roof-.40,z,.018,.32,.018);b.with({pattern:25},()=>round('#fff1c0',cx,roof-.43,z,.10,.055));}
    }else if(style===9){
      if(!cutaway){box('#dbe9eb',cx,roof-.09,cz,W+.10,.12,D+.10);
      box('#9cbcc2',cx,roof+.03,cz,W-.16,.065,D-.12);
-     box('#eaf4f1',x0+.54,roof+.095,cz,.96,.16,.75);}
+     if(!authored)box('#eaf4f1',x0+.54,roof+.095,cz,.96,.16,.75);}
      // Indoor assembly bench, dual monitors and parts cabinet.
      box('#a5b9bd',x0+.52,y0+.05,cz-.20,.80,.32,.32);
      box('#eff2e9',x0+.52,y0+.37,cz-.20,.84,.05,.35);
@@ -132,6 +132,109 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      for(let i=0;i<3;i++)round('#e0cadf',x1-.30-i*.24,y0+.05,cz+.11,.10,.25+i*.035);
    }
  }
+ // The café staircase occupies the east interior strip. Its last tread meets
+ // the roof deck, with a genuine opening in the slab (visual access, not yet nav).
+ if(authored&&style===7){
+   const top=roof+.085,run=1.35,start=z0+.29,n=12,rise=(top-y0-.05)/n;
+   for(let i=0;i<n;i++)box('#b49672',x1-.20,y0+.05,start+(i+.5)*run/n,.30,(i+1)*rise,run/n+.002);
+   for(let i=0;i<=n;i+=3){
+     const h=y0+.05+i*rise,z=start+i*run/n;
+     box('#86684e',x1-.37,h,z,.027,.23,.027);
+   }
+   for(let i=0;i<n;i++){
+     const h=y0+.28+(i+.5)*rise,z=start+(i+.5)*run/n;
+     box('#86684e',x1-.37,h,z,.027,.030,run/n+.006);
+   }
+ }
+ if(authored&&!cutaway){
+   // Shared primitives preserve the original ground anchors and keep all new
+   // rooftop furnishings in the same selectable cutaway mesh.
+   const deck=style===7?roof+.085:style===9?roof+.095:roof+.03;
+   const rail=(x:number,z:number,w:number,d:number,c:string,front=true)=>{
+     for(const side of [-1,1]){box(c,x+side*(w/2-.035),deck,z,.035,.24,d-.07);
+       for(const dz of [-d/2+.04,0,d/2-.04])box(c,x+side*(w/2-.035),deck,z+dz,.047,.26,.047);}
+     for(const side of [-1,1])if(side===-1||front){box(c,x,deck+.21,z+side*(d/2-.035),w-.07,.035,.035);
+       for(let i=0;i<5;i++)box(c,x-w/2+.05+i*(w-.10)/4,deck,z+side*(d/2-.035),.034,.24,.034);}
+   };
+   const glow=(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>b.with({pattern:25},()=>box(c,x,y,z,w,h,d));
+   const planter=(x:number,z:number,c:string)=>{box('#b49873',x,deck,z,.23,.12,.19);for(let i=0;i<3;i++)round(c,x-.075+i*.075,deck+.105,z,.06,.10+(i%2)*.045);};
+   if(style===7){
+     // Roof slab and east stairwell opening: clear .34 x 1.35 landing approach.
+     box('#c3a17d',x0+.80,roof-.045,cz,1.60,.13,2.06);
+     box('#c3a17d',x1-.20,roof-.045,z0+.13,.40,.13,.26);
+     box('#c3a17d',x1-.20,roof-.045,z1-.17,.40,.13,.34);
+     for(let i=0;i<14;i++)box('#d8ba95',x0+.80,deck-.008,z0+.07+i*.14,1.59,.008,.13);
+     // Rail around the deck, with a stairwell guard on its west edge.
+     rail(cx,cz,1.99,1.99,'#82654b');
+     for(let i=0;i<5;i++)box('#82654b',x1-.40,deck,z0+.28+i*.26,.033,.24,.033);
+     box('#82654b',x1-.40,deck+.21,z0+.80,.036,.035,1.13);
+     for(const z of [z0+.52,z1-.48]){
+       const x=x0+.71;
+       round('#85684c',x,deck,z,.035,.27);round('#f2d5ad',x,deck+.27,z,.17,.045);
+       for(const dx of [-.26,.26]){box('#9a7954',x+dx,deck,z,.16,.18,.19);box('#dbc5a0',x+dx,deck+.18,z,.19,.04,.20);box('#947452',x+dx+Math.sign(dx)*.08,deck+.22,z,.035,.20,.19);}
+       round('#fff1db',x-.04,deck+.315,z+.025,.035,.052);
+       round('#82654b',x,deck+.315,z-.06,.015,.41);
+       b.setColor(z<cz?'#168c86':'#e4bc8d').setInk('roof parasol');
+       b.translate(x,deck+.715,z-.06);b.lathe([[.31,0],[.23,.07],[0,.13]],{segments:16,capBottom:true});b.translate(-x,-deck-.715,-z+.06);
+     }
+     for(const x of [x0+.17,x0+1.35])planter(x,z0+.13,'#74946c');
+     for(let i=0;i<7;i++)glow('#ffe7b3',x0+.13+i*.235,deck+.255,z1-.04,.035,.035,.035);
+   }else if(style===9){
+     // Solar and charging bank occupy the west side; the drone pad stays clear.
+     const px=x1-.53,pz=cz;
+     box('#b1c6cd',x0+.47,deck,z0+.48,.75,.08,.73);
+     for(let i=0;i<2;i++)for(let j=0;j<2;j++)box('#345b78',x0+.30+i*.34,deck+.08,z0+.31+j*.34,.30,.035,.30);
+     round('#536e7c',px,deck,pz,.39,.026);
+     b.with({color:'#b6e7df',ink:'landing ring'},()=>{b.translate(px,deck+.028,pz);b.lathe([[.32,0],[.35,0]],{segments:32});b.translate(-px,-deck-.028,-pz);});
+     for(const dx of [-.105,.105])box('#e6f4e9',px+dx,deck+.029,pz,.044,.007,.29);
+     box('#e6f4e9',px,deck+.029,pz,.22,.007,.045);
+     const droneY=deck+.105;
+     for(const dx of [-.095,.095])box('#526a77',px+dx,deck+.029,pz,.033,.076,.16);
+     box('#ebf1ed',px,droneY,pz,.24,.085,.20);box('#7dabb9',px,droneY+.027,pz+.096,.13,.045,.029);
+     for(const dx of [-1,1])for(const dz of [-1,1]){
+       box('#809ca4',px+dx*.145,droneY+.035,pz+dz*.087,.18,.035,.046);
+       const x=px+dx*.225,z=pz+dz*.125;
+       round('#688893',x,droneY+.034,z,.048,.046);
+       round('#d8e3df',x,droneY+.08,z,.022,.035);
+       box('#46616a',x,droneY+.112,z,.145,.012,.028);
+       glow(dx<0?'#ffd49d':'#9af1df',x,droneY+.035,z+dz*.048,.023,.023,.020);
+     }
+     for(const dx of [-.38,.38])for(const dz of [-.39,.39])glow('#9ceee0',px+dx,deck+.025,pz+dz,.038,.035,.038);
+     round('#788f9e',x0+.12,deck,z0+.13,.028,.38);round('#b8dde1',x0+.12,deck+.37,z0+.13,.06,.07);
+   }else if(style===8){
+     // A shallow outdoor soak pool, timber deck and reclining chairs.
+     box('#c8ad82',cx,roof+.004,cz,1.94,.026,.94);
+     for(let i=0;i<6;i++)box('#d8bd95',cx,deck-.003,z0+.11+i*.15,1.90,.007,.14);
+     const px=x0+.46,pz=cz,py=deck+.012;
+     box('#d6cebc',px,py,pz,.70,.055,.66);
+     for(const side of [-1,1]){box('#e9e2d1',px+side*.33,py,pz,.055,.12,.70);box('#e9e2d1',px,py,pz+side*.33,.70,.12,.055);}
+     box('#6cb7ba',px,py+.064,pz,.60,.009,.60);
+     for(let i=0;i<3;i++)box('#a4e0dc',px-.13+i*.11,py+.075,pz-.14+i*.10,.18,.004,.016);
+     for(const z of [z0+.28,z0+.72]){
+       const x=x1-.48;
+       for(const dx of [-.18,.18])box('#866e50',x+dx,deck,z,.035,.10,.23);
+       box('#e4d5b6',x,deck+.10,z,.40,.034,.22);
+       b.setColor('#a9ba9a').setInk('reclining back');
+       b.quad([x-.18,deck+.13,z-.11],[x+.015,deck+.32,z-.11],[x+.015,deck+.32,z+.11],[x-.18,deck+.13,z+.11]);
+       b.quad([x-.18,deck+.13,z+.11],[x+.015,deck+.32,z+.11],[x+.015,deck+.32,z-.11],[x-.18,deck+.13,z-.11]);
+     }
+     rail(cx,cz,1.96,.96,'#6f8266');
+     round('#526e5c',cx,deck,z1-.16,.065,.12);glow('#ffe4b1',cx,deck+.06,z1-.16,.075,.10,.075);
+   }else{
+     // Art gallery terrace: sculptural plinths and a compact original bear.
+     box('#e4cfdc',cx,roof+.008,cz,1.94,.022,.94);
+     for(let i=0;i<4;i++)box(['#dfc5d8','#e8d7b9','#a7c4b7','#c9b3dc'][i]!,x0+.26+i*.49,deck,cz,.43,.010,.84);
+     const ball=(c:string,x:number,y:number,z:number,r:number)=>{b.setColor(c).setInk('roof collectible');b.translate(x,y,z);b.lathe(Array.from({length:13},(_,i)=>[Math.sin(i*Math.PI/12)*r,(1-Math.cos(i*Math.PI/12))*r] as const),{segments:20});b.translate(-x,-y,-z);};
+     const px=x1-.52,pz=cz;
+     round('#b08eb8',px,deck+.01,pz,.34,.095);round('#f4e5ea',px,deck+.105,pz,.30,.035);
+     ball('#b9a0cc',px,deck+.14,pz,.18);ball('#cf9d80',px,deck+.40,pz,.22);
+     for(const side of [-1,1]){ball('#cf9d80',px+side*.18,deck+.71,pz,.095);ball('#cf9d80',px+side*.17,deck+.22,pz,.085);ball('#392e3d',px+side*.078,deck+.61,pz+.20,.023);}
+     ball('#f2d1b8',px,deck+.48,pz+.17,.09);ball('#392e3d',px,deck+.58,pz+.255,.024);
+     for(const [x,c] of [[x0+.31,'#88aa99'],[x0+.77,'#c5a37e']] as const){round('#f5e6dd',x,deck+.015,cz,.17,.17);ball(c,x,deck+.185,cz,.09);}
+     rail(cx,cz,1.95,.95,'#a78caf');
+     for(let i=0;i<7;i++)glow('#ffe3ee',x0+.15+i*.28,deck+.032,z1-.09,.09,.018,.024);
+   }
+ }
  const sign=(label:string,color:string,y:number)=>{
    const chars=label.toUpperCase().split(''), unit=Math.min(.065,(x1-x0-.2)/(chars.length*4)),w=(chars.length*4-1)*unit;
    box(color,cx,y,z1+.014,w+.15,unit*5+.12,.11);
@@ -139,10 +242,10 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
  };
  if(style===7){
    // Oversized sculptural takeaway cup, lid and coffee band; timber canopy.
-   if(!cutaway){round('#75482f',cx,roof-.06,cz,.32,.12);
+   if(!cutaway){if(!authored){round('#75482f',cx,roof-.06,cz,.32,.12);
    round('#fff2d9',cx,roof+.04,cz,.25,.53);
    round('#b67b4f',cx,roof+.19,cz,.267,.18);
-   round('#493328',cx,roof+.56,cz,.30,.08);
+   round('#493328',cx,roof+.56,cz,.30,.08);}
    box('#e5c79c',cx,authored?roof-.26:y0+.59,z1+.15,x1-x0-.12,.10,.40);
    for(const dx of [-.65,0,.65])box('#a86e48',cx+dx,authored?roof-.25:y0+.60,z1+.15,.10,.035,.40);
    sign('RUSTLE','#795039',authored?roof-.19:y0+.72);}
@@ -206,7 +309,10 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      for(let i=0;i<24;i++){b.quad(p(i,-.065,.04),p(i+1,-.065,.04),p(i+1,.065,.04),p(i,.065,.04));b.quad(p(i,.065,-.04),p(i+1,.065,-.04),p(i+1,-.065,-.04),p(i,-.065,-.04));b.quad(p(i,.065,.04),p(i+1,.065,.04),p(i+1,.065,-.04),p(i,.065,-.04));b.quad(p(i,-.065,-.04),p(i+1,-.065,-.04),p(i+1,-.065,.04),p(i,-.065,.04));}
    };
    if(!cutaway){for(const dx of [-.58,.58])box('#315d4c',cx+dx,roof-.05,z1+.045,.06,.22,.09);
-   ribbon('#34765f',0);ribbon('#8bb5a0',.17);
+   if(!authored){ribbon('#34765f',0);ribbon('#8bb5a0',.17);}else{
+     // Low fascia emblem avoids blocking the rooftop water terrace.
+     for(let i=0;i<12;i++)box('#8bb5a0',cx-.55+i*.10,roof-.13+.035*Math.sin(i*Math.PI/6),z1+.12,.11,.045,.025);
+   }
    box('#315d4c',cx,y0+.58,z1+.13,x1-x0-.12,.13,.32);
    sign('WHIZWAVE','#315d4c',authored?roof-.20:y0+.73);}
    // Low outdoor display and work counter, adjacent to Kiki's navigation node.
@@ -251,9 +357,9 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    }
  }else if(style===9){
    // Rooftop blue solar array with grid, cylindrical antenna and white portal.
-   if(!cutaway){box('#e6f2f4',cx,roof-.03,cz,1.35,.16,.66);
+   if(!cutaway){if(!authored){box('#e6f2f4',cx,roof-.03,cz,1.35,.16,.66);
    for(let i=0;i<3;i++)for(let j=0;j<2;j++)box('#36758e',cx-.42+i*.42,roof+.13,cz-.15+j*.31,.38,.045,.27);
-   round('#d4edf2',cx+.70,roof-.05,cz,.085,.50);round('#68b5bd',cx+.70,roof+.44,cz,.16,.12);
+   round('#d4edf2',cx+.70,roof-.05,cz,.085,.50);round('#68b5bd',cx+.70,roof+.44,cz,.16,.12);}
    for(const dx of [-.82,.82])box('#e4f0f0',cx+dx,y0,z1+.06,.12,.69,.18);
    box('#e4f0f0',cx,y0+.66,z1+.06,1.75,.11,.18);
    sign('AI LAB','#356b81',authored?roof-.20:y0+.78);}
@@ -282,10 +388,10 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
  }else{
    // Original toy bear sculpture: rounded head, ears and eyes, lavender entry.
    const ball=(color:string,x:number,y:number,z:number,r:number)=>{b.setColor(color).setInk(color);b.translate(x,y,z);b.lathe(Array.from({length:13},(_,i)=>[Math.sin(i*Math.PI/12)*r,(1-Math.cos(i*Math.PI/12))*r] as const),{segments:20});b.translate(-x,-y,-z);};
-   if(!cutaway){ball('#cf9d80',cx,roof-.05,cz,.35);
+   if(!cutaway){if(!authored){ball('#cf9d80',cx,roof-.05,cz,.35);
    ball('#cf9d80',cx-.29,roof+.47,cz,.16);ball('#cf9d80',cx+.29,roof+.47,cz,.16);
    ball('#392e3d',cx-.12,roof+.28,cz+.31,.045);ball('#392e3d',cx+.12,roof+.28,cz+.31,.045);
-   ball('#efcdb2',cx,roof+.10,cz+.29,.14);ball('#392e3d',cx,roof+.20,cz+.42,.045);
+   ball('#efcdb2',cx,roof+.10,cz+.29,.14);ball('#392e3d',cx,roof+.20,cz+.42,.045);}
    box('#b9a0cc',cx,y0+.58,z1+.13,x1-x0-.12,.13,.32);
    sign('STUDIO','#815a93',authored?roof-.20:y0+.73);}
    // Workshop bench and a separate display shelf for the three collectible designs.
