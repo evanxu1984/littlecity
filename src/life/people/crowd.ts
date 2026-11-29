@@ -31,7 +31,7 @@ import { CORE_ROUTINES, CORE_PREFIX, routineOf, type TownStop } from './animal-r
 import { MENU, STAGE_LABEL, advanceOrder, orderStage, preferredDrink, type Drink, type BrewStage, type BrewOrder } from './rustle';
 import { createLab, type LabSnapshot, type LabStage } from './ai-lab';
 import { createOutdoor,CAMP_HOST,CAMP_GUEST,type OutdoorSnapshot,type OutdoorStage,type Guest } from './whizwave';
-import { createStudio,type StudioSnapshot,type StudioStage,type Toy } from './studio';
+import { createStudio,TOYS,type StudioSnapshot,type StudioStage,type Toy } from './studio';
 import {createPhotoJournal,PHOTO_SITES,type PhotoSite,type PhotoStage,type PhotoSnapshot} from './photography';
 import {createSocial,residentOf,type SocialSnapshot} from './social';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit,type LocalVisit,type VenueStyle} from './rooftop';
@@ -840,7 +840,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     const camping=campOverride||(!override&&!p.cafeRequest&&!!outing.guest&&(p.id===CORE_PREFIX+'Kiki'||p.id===CORE_PREFIX+outing.guest));
     const labPriority=!camping&&p.id===CORE_PREFIX+'Nini'&&lab.snapshot().queued&&!p.cafeRequest;
     const st=studio.snapshot();
-    const studioPriority=!camping&&p.id===CORE_PREFIX+'Pip'&&!!(st.order||st.queued)&&!p.cafeRequest;
+    const studioPriority=!camping&&p.id===CORE_PREFIX+'Pip'&&!!(st.order||st.queued||pendingExhibits.length&&interiorStyle!==10)&&!p.cafeRequest;
     const takingPhoto=!camping&&!override&&!p.cafeRequest&&p.id===CORE_PREFIX+'Lumi'&&(time.isDusk||!!photoOverride||!!photography.pending()||time.isDawn||p.trips%4!==2);
     const photoSite=takingPhoto?(photoOverride??photography.choose(time.isDusk?'rustle-roof':undefined)):undefined;
     const cafeStop=camping||photoSite?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!studioPriority&&!time.isDawn&&p.trips%4===2))?'order':undefined);
@@ -2229,7 +2229,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         if(site==='rustle-roof'){const visitor=people.find(p=>p.roofVisit?.phase==='seated');return visitor?visitor.id.slice(CORE_PREFIX.length)+' 正在二层喝咖啡。':'露台咖啡馆与天空。';}
         if(site==='lab-roof'){const d=drone.snapshot();return d.phase==='ready'||d.phase==='charging'?'无人机停靠在屋顶平台。':'无人机正在'+d.phase+'。';}
         if(site==='outdoor-roof'){return people.some(p=>p.localVisit?.purpose==='relax'&&p.localVisit.phase==='seated')?'Kiki 在屋顶泡池休息。':'木平台与浅水泡池。';}
-        if(site==='studio-roof'){return lastExhibit?'天台已展示 '+lastExhibit+'。':'天台雕塑与艺术展台。';}
+        if(site==='studio-roof'){return lastExhibit?'天台已展示 '+TOYS[lastExhibit].name+'。':'天台雕塑与艺术展台。';}
         if(site==='rustle'){const barista=people.find(p=>p.id===CORE_PREFIX+'Milo'&&near(p)&&p.brewStage);const customer=people.find(p=>near(p)&&p.cafePhase==='drinking');if(barista&&customer)return 'Milo 正在制作咖啡，'+customer.id.slice(CORE_PREFIX.length)+' 在露台喝咖啡。';if(barista)return 'Milo 正在制作咖啡。';if(customer)return customer.id.slice(CORE_PREFIX.length)+' 在露台喝咖啡。';}
         if(site==='lab'&&nini&&near(nini)&&nini.labStage)return 'Nini 正在'+lab.snapshot().phase+'。';
         if(site==='studio'&&pip&&near(pip)&&pip.studioStage)return 'Pip 正在'+studio.snapshot().phase+'。';
@@ -2248,7 +2248,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           const v=p.localVisit;
           if(!hasRoof(v.style)||p.leaving||p.mode!=='linger'||p.tumble){p.localVisit=undefined;if(p.mode==='linger'&&p.node>=0){standAt(p,p.node);p.timer=0;p.pose='stand';p.seat=-1;}}
           else{
-            const day=(time.isDay||time.isDawn)&&!(v.style===8&&outdoor.snapshot().guest);
+            const day=(time.isDay||time.isDawn)&&!(v.style===8&&outdoor.snapshot().guest)&&!(v.purpose==='work'&&p.cafeRequest);
             // Stay inside during ongoing service or a queued lab job, then walk back.
             if(v.phase==='seated'&&v.purpose==='work'&&day&&(v.style===7||v.style===9&&lab.snapshot().queued))v.elapsed=0;
             const motion=stepRoof(v,dt,day,Math.max(.48,p.speed));
