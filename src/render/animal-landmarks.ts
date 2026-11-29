@@ -188,17 +188,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      b.with({color:'#b6e7df',ink:'landing ring'},()=>{b.translate(px,deck+.028,pz);b.lathe([[.32,0],[.35,0]],{segments:32});b.translate(-px,-deck-.028,-pz);});
      for(const dx of [-.105,.105])box('#e6f4e9',px+dx,deck+.029,pz,.044,.007,.29);
      box('#e6f4e9',px,deck+.029,pz,.22,.007,.045);
-     const droneY=deck+.105;
-     for(const dx of [-.095,.095])box('#526a77',px+dx,deck+.029,pz,.033,.076,.16);
-     box('#ebf1ed',px,droneY,pz,.24,.085,.20);box('#7dabb9',px,droneY+.027,pz+.096,.13,.045,.029);
-     for(const dx of [-1,1])for(const dz of [-1,1]){
-       box('#809ca4',px+dx*.145,droneY+.035,pz+dz*.087,.18,.035,.046);
-       const x=px+dx*.225,z=pz+dz*.125;
-       round('#688893',x,droneY+.034,z,.048,.046);
-       round('#d8e3df',x,droneY+.08,z,.022,.035);
-       box('#46616a',x,droneY+.112,z,.145,.012,.028);
-       glow(dx<0?'#ffd49d':'#9af1df',x,droneY+.035,z+dz*.048,.023,.023,.020);
-     }
+     // The drone is a live instance owned by the rooftop flight controller.
      for(const dx of [-.38,.38])for(const dz of [-.39,.39])glow('#9ceee0',px+dx,deck+.025,pz+dz,.038,.035,.038);
      round('#788f9e',x0+.12,deck,z0+.13,.028,.38);round('#b8dde1',x0+.12,deck+.37,z0+.13,.06,.07);
    }else if(style===8){
