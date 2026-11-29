@@ -28,6 +28,7 @@ import { createCalendar, wrapDelta, type SeasonControls, type SeasonSignal, type
 
 /** The interface's eased time of day (Seasons): nothing it sets switches at once. */
 export interface TimeGlide {
+  restoreClock(phase:number,seconds:number):void;
   /**
    * Holds a part of the day (or lets the cycle run) and eases there over a second or two. A long way
    * is swept forward through the hours in between, quickly, rather than cross-faded.
@@ -154,6 +155,7 @@ export function createSignals(seed: number): TownSignals {
   let back = false;
 
   return {
+    restoreClock(p,s){if(Number.isFinite(p))phase=((p%1)+1)%1;if(Number.isFinite(s)&&s>=0)seconds=s;goal=null;naturalCycle=0;time={...timeAt(phase,seconds),naturalCycle};},
     get time() {
       return time;
     },
