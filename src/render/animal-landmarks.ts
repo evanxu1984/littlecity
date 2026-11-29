@@ -121,7 +121,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      round('#eedfc3',cx,y0+.395,cz+.10,.055,.10);
    }else{
      if(!cutaway){box('#e3d3e8',cx,roof-.07,cz,W+.13,.10,D+.14);
-     box('#f6efeb',cx,roof+.03,cz,W-.05,.06,D-.03);}
+     if(!authored)box('#f6efeb',cx,roof+.03,cz,W-.05,.06,D-.03);}
      // Gallery interior: creative desk, mood board and empty plinths for future products.
      box('#bd9dbf',x0+.44,y0+.05,cz-.20,.73,.32,.35);
      box('#ead7bb',x0+.44,y0+.37,cz-.20,.78,.045,.38);
@@ -151,7 +151,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    // rooftop furnishings in the same selectable cutaway mesh.
    const deck=style===7?roof+.085:style===9?roof+.095:roof+.03;
    const rail=(x:number,z:number,w:number,d:number,c:string,front=true)=>{
-     for(const side of [-1,1]){box(c,x+side*(w/2-.035),deck,z,.035,.24,d-.07);
+     for(const side of [-1,1]){box(c,x+side*(w/2-.035),deck+.21,z,.035,.035,d-.07);
        for(const dz of [-d/2+.04,0,d/2-.04])box(c,x+side*(w/2-.035),deck,z+dz,.047,.26,.047);}
      for(const side of [-1,1])if(side===-1||front){box(c,x,deck+.21,z+side*(d/2-.035),w-.07,.035,.035);
        for(let i=0;i<5;i++)box(c,x-w/2+.05+i*(w-.10)/4,deck,z+side*(d/2-.035),.034,.24,.034);}
@@ -160,8 +160,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    const planter=(x:number,z:number,c:string)=>{box('#b49873',x,deck,z,.23,.12,.19);for(let i=0;i<3;i++)round(c,x-.075+i*.075,deck+.105,z,.06,.10+(i%2)*.045);};
    if(style===7){
      // Roof slab and east stairwell opening: clear .34 x 1.35 landing approach.
-     box('#c3a17d',x0+.80,roof-.045,cz,1.60,.13,2.06);
-     box('#c3a17d',x1-.20,roof-.045,z0+.13,.40,.13,.26);
+     box('#c3a17d',x0+.80,roof-.045,cz,1.60,.122,2.06);
+     box('#c3a17d',x1-.20,roof-.045,z0+.13,.40,.122,.26);
      box('#c3a17d',x1-.20,roof-.045,z1-.17,.40,.13,.34);
      for(let i=0;i<14;i++)box('#d8ba95',x0+.80,deck-.008,z0+.07+i*.14,1.59,.008,.13);
      // Rail around the deck, with a stairwell guard on its west edge.
@@ -308,7 +308,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      b.setColor(color).setInk(color);
      for(let i=0;i<24;i++){b.quad(p(i,-.065,.04),p(i+1,-.065,.04),p(i+1,.065,.04),p(i,.065,.04));b.quad(p(i,.065,-.04),p(i+1,.065,-.04),p(i+1,-.065,-.04),p(i,-.065,-.04));b.quad(p(i,.065,.04),p(i+1,.065,.04),p(i+1,.065,-.04),p(i,.065,-.04));b.quad(p(i,-.065,-.04),p(i+1,-.065,-.04),p(i+1,-.065,.04),p(i,-.065,.04));}
    };
-   if(!cutaway){for(const dx of [-.58,.58])box('#315d4c',cx+dx,roof-.05,z1+.045,.06,.22,.09);
+   if(!cutaway){if(!authored)for(const dx of [-.58,.58])box('#315d4c',cx+dx,roof-.05,z1+.045,.06,.22,.09);
    if(!authored){ribbon('#34765f',0);ribbon('#8bb5a0',.17);}else{
      // Low fascia emblem avoids blocking the rooftop water terrace.
      for(let i=0;i<12;i++)box('#8bb5a0',cx-.55+i*.10,roof-.13+.035*Math.sin(i*Math.PI/6),z1+.12,.11,.045,.025);
