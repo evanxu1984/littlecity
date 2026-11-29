@@ -33,6 +33,7 @@ import { createLab, type LabSnapshot, type LabStage } from './ai-lab';
 import { createOutdoor,CAMP_HOST,CAMP_GUEST,type OutdoorSnapshot,type OutdoorStage,type Guest } from './whizwave';
 import { createStudio,TOYS,type StudioSnapshot,type StudioStage,type Toy } from './studio';
 import {createPhotoJournal,PHOTO_SITES,type PhotoSite,type PhotoStage,type PhotoSnapshot} from './photography';
+import {createJournal,JOURNAL_LABELS,type JournalSnapshot} from './journal';
 import {createMinds,loadResidentMemory,saveResidentMemory,type Activity,type MindSnapshot} from './mind';
 import {createCollaboration,CONTRACTS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
@@ -335,6 +336,8 @@ export interface Crowd {
   commissionToy?(toy:Toy):boolean;
   readonly photography?: PhotoSnapshot;
   requestPhoto?(site:PhotoSite):boolean;
+  readonly journal?:JournalSnapshot;
+  readonly journalRevision?:number;
   readonly minds?:Record<Resident,MindSnapshot>;
   readonly memorySaved?:boolean;
   readonly collaboration?:CollaborationSnapshot;
@@ -790,8 +793,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     return to(w.stations.length > 1 ? (p.station + 1) % w.stations.length : 0);
   };
   /** What a person does next, as a goal waiting for its route. Null: nothing to do, stay. */
-  const minds=createMinds(),resting=new Set<Resident>();let memoryEnabled=false,memorySaved=false,saveClock=0;
-  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal(),social=createSocial(m=>{minds.record(m.a,m.kind,m.topic??m.kind,m.seconds,m.b,m.site);minds.record(m.b,m.kind,m.topic??m.kind,m.seconds,m.a,m.site);}),drone=createDrone(),meetings=createMeetings(),collaboration=createCollaboration();
+  const journal=createJournal(),minds=createMinds(),resting=new Set<Resident>();let memoryEnabled=false,memorySaved=false,saveClock=0;
+  const lab=createLab(),outdoor=createOutdoor(),studio=createStudio(),photography=createPhotoJournal(),social=createSocial(m=>{minds.record(m.a,m.kind,m.topic??JOURNAL_LABELS[m.kind],m.seconds,m.b,m.site);minds.record(m.b,m.kind,m.topic??JOURNAL_LABELS[m.kind],m.seconds,m.a,m.site);if(m.kind!=='visit')journal.record(m.kind,[m.a,m.b],m.topic??JOURNAL_LABELS[m.kind],m.seconds,m.site??(m.kind==='coffee'?'rustle':m.kind==='outing'?'outdoor':undefined));}),drone=createDrone(),meetings=createMeetings(),collaboration=createCollaboration();
   let contractFlight:{id:number;trips:number}|null=null;
   let interiorStyle=0;
   let relaxVisits=0,exhibits=0,lastExhibit:Toy|null=null;
@@ -938,7 +941,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const p=personFor(name),site=before?.site,spot=site?MEETING_SITES[site].spots[slot]:undefined;
       return !!p&&!!spot&&p.visible&&p.mode==='linger'&&p.goal?.meetingSlot===slot&&p.goal.meetingSite===site&&Math.hypot(p.x-spot.x,p.z-spot.z)<.22;
     },name=>{const p=personFor(name);return !!p&&meetingFree(p);},members=>meetingPlan(members,evening),members=>{const bonds=social.snapshot().bonds;let score=members.reduce((n,r)=>n+(100-minds.snapshot(r).connection)*.65,0)/members.length;for(const b of bonds)if(members.includes(b.a)&&members.includes(b.b))score+=b.affinity*.12;return score;});
-    if(result)for(const pair of result.pairs)social.record(pair.a,pair.b,'visit',time.seconds,result.topic,result.site);
+    if(result){for(const pair of result.pairs)social.record(pair.a,pair.b,'visit',time.seconds,result.topic,result.site);journal.record('visit',result.members,result.topic,time.seconds,result.site);}
     const active=meetings.snapshot().active;
     if(active&&!before){
       if(active.evening)duskMeeting=true;
@@ -2065,6 +2068,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
 
   const crowd: Crowd = {
+    get journal(){return journal.snapshot();},
+    get journalRevision(){return journal.revision();},
     get minds(){return minds.all();},
     get memorySaved(){return memorySaved;},
     get collaboration(){return collaboration.snapshot();},
@@ -2221,7 +2226,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       let walkers = 0;
       const animalTown=typeof location!=='undefined'&&new URLSearchParams(location.search).get('scenario')==='animal-town-v4';
       if(animalTown){
-        if(!memoryEnabled){memoryEnabled=true;const saved=loadResidentMemory();if(saved){minds.restore(saved.minds);social.restore(saved.social);memorySaved=true;}}
+        if(!memoryEnabled){memoryEnabled=true;const saved=loadResidentMemory();if(saved){minds.restore(saved.minds);social.restore(saved.social);journal.restore(saved.journal);memorySaved=true;}}
         for(const [name,routine] of Object.entries(CORE_ROUTINES)){
           const preferred=shape.structureAt.get(key(routine.home.x,1,routine.home.z));
           const home=preferred!==undefined&&usableDoors(nav,preferred).length?preferred:
@@ -2371,6 +2376,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if (!nav) return;
       duskClock = time.isDusk || time.isNight ? duskClock + dt : 0;
       now = time;
+      journal.clock(time.naturalCycle,time.part);
       for (const key of shopDoors) doors.stand(key, time.isDay, rand(seed, 'shop-door', key) * DOORS.shopSpread);
       for (const p of people) claimDoors(p);
       doors.step(dt);
@@ -2382,10 +2388,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         const atWork=nini.visible&&nini.mode==='linger'&&!!nini.goal?.labWork&&localWorking(nini,9);
         const previousProjects=lab.snapshot().projects;
         lab.step(dt,nav,time.isDay||time.isDawn,atWork,(x,z)=>people.some(p=>p.visible&&p.mode==='walk'&&Math.hypot(p.x-x,p.z-z)<.27));
-        const status=lab.snapshot();if(status.projects>previousProjects)minds.record('Nini','research','完成一次研发',time.seconds,undefined,'lab');nini.labStage=status.stage;nini.labProgress=status.stageProgress;
+        const status=lab.snapshot();if(status.projects>previousProjects){minds.record('Nini','research','完成一次研发',time.seconds,undefined,'lab');journal.record('research',['Nini'],'完成一次机器人研发',time.seconds,'lab');}nini.labStage=status.stage;nini.labProgress=status.stageProgress;
         if(status.stage)nini.timer=Math.max(nini.timer,2);
       }
-      drone.step(dt,hasRoof(9),time.isDay||time.isDawn,lab.snapshot().ready&&interiorStyle!==9);
+      const previousFlights=drone.snapshot().trips;drone.step(dt,hasRoof(9),time.isDay||time.isDawn,lab.snapshot().ready&&interiorStyle!==9);if(drone.snapshot().trips>previousFlights)journal.record('drone',['Nini'],'无人机完成巡检并降落',time.seconds,'lab');
       const kiki=people.find(p=>p.id===CORE_PREFIX+'Kiki');
       const prior=outdoor.snapshot(),guest=people.find(p=>p.id===CORE_PREFIX+prior.guest);
       const atCamp=(p:Person|undefined)=>!!p&&p.visible&&p.mode==='linger'&&p.goal?.outdoorStop==='camp';
@@ -2402,7 +2408,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const atStudio=studioPresent&&!!pip&&pip.visible&&pip.mode==='linger'&&!!pip.goal?.studioWork&&localWorking(pip,10);
       const prevToy=studio.snapshot().completed;
       studio.step(dt,studioPresent&&(time.isDay||time.isDawn),atStudio);
-      const toy=studio.snapshot();if(toy.completed>prevToy&&toy.last){minds.record('Pip','creation','制作完成 '+TOYS[toy.last].name,time.seconds,undefined,'studio');const job=collaboration.snapshot().active,d=job?CONTRACTS[job.kind]:null;if(!(job?.phase==='working'&&d?.kind==='toy'&&d.toy===toy.last&&toy.counts[d.toy]>job.baseline))pendingExhibits.push(toy.last);if(pip?.localVisit?.purpose==='work')pip.localVisit.dwell=pip.localVisit.elapsed;}
+      const toy=studio.snapshot();if(toy.completed>prevToy&&toy.last){minds.record('Pip','creation','制作完成 '+TOYS[toy.last].name,time.seconds,undefined,'studio');journal.record('creation',['Pip'],'制作完成 '+TOYS[toy.last].name,time.seconds,'studio');const job=collaboration.snapshot().active,d=job?CONTRACTS[job.kind]:null;if(!(job?.phase==='working'&&d?.kind==='toy'&&d.toy===toy.last&&toy.counts[d.toy]>job.baseline))pendingExhibits.push(toy.last);if(pip?.localVisit?.purpose==='work')pip.localVisit.dwell=pip.localVisit.elapsed;}
       if(pip){pip.studioStage=toy.stage;pip.studioProgress=toy.stageProgress;pip.studioToy=toy.order??undefined;if(toy.stage&&atStudio)pip.timer=Math.max(pip.timer,2);}
       const lumi=people.find(p=>p.id===CORE_PREFIX+'Lumi');
       const atPhoto=lumi?.visible&&lumi.mode==='linger'?lumi.goal?.photoSite:undefined;
@@ -2423,9 +2429,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         return names.length?'取景区域内有 '+names.join('、')+'。':'记录小镇此刻的景色。';
       });
       const photo=photography.snapshot();
-      if(lumi){lumi.photoStage=photo.stage;lumi.photoProgress=photo.progress;if(photo.stage)lumi.timer=Math.max(lumi.timer,2);if(photo.count!==before){const latest=photo.records[0];if(latest)minds.record('Lumi','photo',latest.title,time.seconds);lumi.timer=0;if(lumi.goal)lumi.goal.photoSite=undefined;}}
+      if(lumi){lumi.photoStage=photo.stage;lumi.photoProgress=photo.progress;if(photo.stage)lumi.timer=Math.max(lumi.timer,2);if(photo.count!==before){const latest=photo.records[0];if(latest){minds.record('Lumi','photo',latest.title,time.seconds);const place:MeetingSite=latest.site.startsWith('rustle')?'rustle':latest.site.startsWith('lab')?'lab':latest.site.startsWith('studio')?'studio':latest.site==='camp'||latest.site==='outdoor-roof'?'outdoor':latest.site==='waterfront'?'waterfront':'plaza';journal.record('photo',['Lumi'],latest.title+' · '+latest.detail,time.seconds,place);}lumi.timer=0;if(lumi.goal)lumi.goal.photoSite=undefined;}}
       stepCollaboration(dt,time);
-      if(memoryEnabled){saveClock+=dt;if(saveClock>=15){saveClock=0;memorySaved=saveResidentMemory(minds.all(),social.snapshot());}}
+      if(memoryEnabled){saveClock+=dt;if(saveClock>=15){saveClock=0;memorySaved=saveResidentMemory(minds.all(),social.snapshot(),journal.snapshot());}}
       let plans = Math.max(1, Math.round(PEOPLE.plansPerFrame));
       const n = people.length;
       for (let i = 0; i < n; i++) {
@@ -2443,10 +2449,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             if(motion.heading!==undefined)turnTo(p,motion.heading,dt);
             if(v.phase==='seated'){
               p.heading=v.face??Math.PI;p.pose=v.purpose==='relax'?'sit':'stand';p.seat=v.purpose==='relax'?0.08:-1;
-              if(v.purpose==='exhibit'&&v.toy&&v.elapsed>=1){lastExhibit=v.toy;exhibits++;pendingExhibits.shift();v.toy=undefined;}
+              if(v.purpose==='exhibit'&&v.toy&&v.elapsed>=1){lastExhibit=v.toy;exhibits++;journal.record('exhibit',['Pip'],'天台展出 '+TOYS[v.toy].name,time.seconds,'studio');pendingExhibits.shift();v.toy=undefined;}
             }else{p.pose='walk';p.seat=-1;p.stride+=motion.distance*PERSON.stepsPerCell;}
             if(v.phase==='done'){
-              if(v.purpose==='relax'&&v.completed){relaxVisits++;const name=residentOf(p.id);if(name)minds.record(name,'relax','在 Whizwave 屋顶放松',time.seconds,undefined,'outdoor');}
+              if(v.purpose==='relax'&&v.completed){relaxVisits++;const name=residentOf(p.id);if(name){minds.record(name,'relax','在 Whizwave 屋顶放松',time.seconds,undefined,'outdoor');journal.record('relax',[name],'在 Whizwave 屋顶放松',time.seconds,'outdoor');}}
               p.localVisit=undefined;p.pose='stand';p.seat=-1;p.timer=0;
               if(day&&v.style===10&&pendingExhibits.length&&interiorStyle!==10&&v.purpose==='work'){p.localVisit=createLocalVisit(10,'exhibit',{x:p.x,y:p.y,z:p.z},pendingExhibits[0]);}
             }
