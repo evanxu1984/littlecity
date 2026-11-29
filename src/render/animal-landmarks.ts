@@ -140,19 +140,31 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      for(let i=0;i<3;i++)round('#e0cadf',x1-.30-i*.24,y0+.05,cz+.11,.10,.25+i*.035);
    }
  }
+ // Continuous sloping rectangular rail. Each post is anchored to its own tread.
+ const stairRail=(axis:'x'|'z',fixed:number,start:number,run:number,floor:number,rise:number,n:number,c:string)=>{
+   const width=.034,height=.24,step=run/n;
+   const top=(u:number)=>floor+rise*(.5+(u-start)/step)+height;
+   const pt=(u:number,y:number,offset:number):[number,number,number]=>axis==='x'?[u,y,fixed+offset]:[fixed+offset,y,u];
+   const a=start+step*.5,d=start+run-step*.5;
+   const A=pt(a,top(a),-width/2),B=pt(d,top(d),-width/2),C=pt(d,top(d),width/2),D=pt(a,top(a),width/2);
+   const E=pt(a,top(a)-width,-width/2),F=pt(d,top(d)-width,-width/2),G=pt(d,top(d)-width,width/2),H=pt(a,top(a)-width,width/2);
+   b.setColor(c).setInk(c);
+   // Positive outward winding depends on run direction.
+   const face=(a:[number,number,number],d:[number,number,number],e:[number,number,number],f:[number,number,number])=>axis==='x'?b.quad(a,d,e,f):b.quad(f,e,d,a);
+   face(A,D,C,B);face(E,F,G,H);face(A,B,F,E);face(D,H,G,C);face(A,E,H,D);face(B,C,G,F);
+   for(let i=0;i<n;i++){
+     const u=start+(i+.5)*step,y=floor+(i+1)*rise;
+     // A foot plate overlaps the tread, the post overlaps the sloping rail.
+     if(axis==='x'){box(c,u,y-.008,fixed,.064,.014,.064);box(c,u,y,fixed,.034,height,.034);}
+     else{box(c,fixed,y-.008,u,.064,.014,.064);box(c,fixed,y,u,.034,height,.034);}
+   }
+ };
  // The café staircase occupies the east interior strip. Its last tread meets
  // the roof deck, with a genuine opening in the slab (visual access, not yet nav).
  if(authored&&style===7){
    const top=roof+.085,run=1.35,start=z0+.29,n=12,rise=(top-y0-.05)/n;
    for(let i=0;i<n;i++)box('#b49672',x1-.20,y0+.05,start+(i+.5)*run/n,.30,(i+1)*rise,run/n+.002);
-   for(let i=0;i<=n;i+=3){
-     const h=y0+.05+i*rise,z=start+i*run/n;
-     box('#86684e',x1-.37,h,z,.027,.23,.027);
-   }
-   for(let i=0;i<n;i++){
-     const h=y0+.28+(i+.5)*rise,z=start+(i+.5)*run/n;
-     box('#86684e',x1-.37,h,z,.027,.030,run/n+.006);
-   }
+   stairRail('z',x1-.32,start,run,y0+.05,rise,n,'#86684e');
  }
  if(authored&&!cutaway){
    // Shared primitives preserve the original ground anchors and keep all new
@@ -162,17 +174,17 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      for(const side of [-1,1]){box(c,x+side*(w/2-.035),deck+.21,z,.035,.035,d-.07);
        for(const dz of [-d/2+.04,0,d/2-.04])box(c,x+side*(w/2-.035),deck,z+dz,.047,.26,.047);}
      for(const side of [-1,1])if(side===-1||front){const gap=side===-1&&(style===8||style===10)? .40:0;box(c,x-gap/2,deck+.21,z+side*(d/2-.035),w-.07-gap,.035,.035);
-       for(let i=0;i<5;i++){const px=x-w/2+.05+i*(w-.10-gap)/4;box(c,px,deck,z+side*(d/2-.035),.034,.24,.034);}}
+       for(let i=0;i<5;i++){const px=x-w/2+.05+i*(w-.10-gap)/4;box(c,px,deck-.008,z+side*(d/2-.035),.052,.014,.052);box(c,px,deck,z+side*(d/2-.035),.034,.245,.034);}}
    };
    if(style===8||style===10){
      // Exterior stairs aligned to createLocalVisit. Open north-east railing.
      const n=12,run=1.78,rise=(deck-y0)/n,z=z0-.18;
      for(let i=0;i<n;i++){const x=x0+.10+(i+.5)*run/n;
        box('#b89e7f',x,y0,z,run/n+.002,(i+1)*rise,.32);
-       if(i%3===0)box('#7b7768',x,y0+(i+1)*rise,z-.145,.032,.23,.032);
+       // Rail posts are added as a continuous anchored assembly below.
      }
      box('#b89e7f',x0+1.92,deck-.045,z0-.12,.23,.045,.40);
-     for(let i=0;i<n;i++)box('#7b7768',x0+.10+(i+.5)*run/n,y0+(i+1)*rise+.20,z-.145,run/n+.006,.027,.027);
+     stairRail('x',z-.115,x0+.10,run,y0,rise,n,'#7b7768');
    }
    const glow=(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>b.with({pattern:25},()=>box(c,x,y,z,w,h,d));
    const planter=(x:number,z:number,c:string)=>{box('#b49873',x,deck,z,.23,.12,.19);for(let i=0;i<3;i++)round(c,x-.075+i*.075,deck+.105,z,.06,.10+(i%2)*.045);};
