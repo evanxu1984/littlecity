@@ -804,6 +804,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   }else d.brewFx?.setVisible(false);
   if(d.face){
     const motion=faceMotion(d.look,seconds,walking,holdingCoffee,p.bubble,rand(0,p.id,'face-phase')*7);
+    if(p.mood&&!tumble){if(p.mood.energy<35){motion.pitch+=.07;motion.smile=false;}else if(p.mood.joy>=82&&!walking)motion.smile=true;else if(p.mood.joy<45)motion.smile=false;}
     if(tumble){motion.yaw=0;motion.pitch=0;}
     const fm=faceMatrices(world.subarray(0,16),d.rig,motion);
     d.face.head.setMatrix(fm.head);d.face.eyes.setMatrix(fm.eyes);d.face.smile.setMatrix(fm.head);
