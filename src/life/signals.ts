@@ -141,8 +141,9 @@ export function sampleWind(field: WindField, x: number, z: number): Wind {
 export function createSignals(seed: number): TownSignals {
   let phase = 0;
   let seconds = 0;
+  let naturalCycle=0;
   let holding: TimeHold = 'run';
-  let time = timeAt(phase, seconds);
+  let time = {...timeAt(phase, seconds),naturalCycle};
   let field: WindField | null = null;
   const listeners = new Map<SignalEvent, Set<(payload: never) => void>>();
   const calendar = createCalendar(seed);
@@ -193,8 +194,8 @@ export function createSignals(seed: number): TownSignals {
           phase = goal;
           goal = null;
         }
-      } else if (holding === 'run') phase = (phase + step / loopSeconds()) % 1;
-      time = timeAt(phase, seconds);
+      } else if (holding === 'run') {const next=phase+step/loopSeconds();if(next>=1)naturalCycle++;phase=next%1;}
+      time = {...timeAt(phase, seconds),naturalCycle};
       field = null;
       calendar.advance(step, seconds, time, holding === 'run');
       return step;
@@ -203,7 +204,7 @@ export function createSignals(seed: number): TownSignals {
       goal = null;
       holding = mode;
       if (mode !== 'run') phase = partPhases()[mode].mid;
-      time = timeAt(phase, seconds);
+      time = {...timeAt(phase, seconds),naturalCycle};
     },
     get holding() {
       return holding;
@@ -211,7 +212,7 @@ export function createSignals(seed: number): TownSignals {
     setPhase(p) {
       goal = null;
       phase = ((p % 1) + 1) % 1;
-      time = timeAt(phase, seconds);
+      time = {...timeAt(phase, seconds),naturalCycle};
     },
     glideTime(mode) {
       holding = mode;
