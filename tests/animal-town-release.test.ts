@@ -1,0 +1,51 @@
+import {describe,it,expect} from 'vitest';
+import {createCollaboration} from '@/life/people/collaboration';
+import {createMinds} from '@/life/people/mind';
+import {createSocial,createMeetings} from '@/life/people/social';
+import {createJournal} from '@/life/people/journal';
+import {createStudio} from '@/life/people/studio';
+import {createOutdoor} from '@/life/people/whizwave';
+import {createPhotoJournal} from '@/life/people/photography';
+import {createRoofVisit,createLocalVisit,stepRoof,createDrone} from '@/life/people/rooftop';
+import {createTour,createFocus} from '@/app/companion';
+import {createSignals} from '@/life/signals';
+const ports={available:()=>true,begin:()=>0,produced:()=>true,delivered:()=> 'verified',demand:()=>0};
+describe('Animal Town 5.1 release checkpoint',()=>{
+ it('refunds unfinished coffee and contracts without modifying the running simulation',()=>{
+  const c=createCollaboration();expect(c.reserveCoffee('Kiki','americano')).toBe(true);expect(c.request('rustleToy')).toBe(true);
+  const before=c.snapshot();const stable=c.checkpoint();expect(c.snapshot()).toEqual(before);
+  const b=createCollaboration();expect(b.restore(stable)).toBe(true);const s=b.snapshot();
+  expect(s.balances).toEqual({Milo:200,Nini:200,Kiki:200,Pip:200,Lumi:200});expect(s.cafeEscrow+s.escrow).toBe(0);expect(s.pantry).toEqual({beans:12,milk:8,cups:12});expect(s.active).toBeNull();
+ });
+ it('preserves settled coffee, contract inventory, and currency conservation',()=>{
+  const c=createCollaboration();expect(c.reserveCoffee('Nini','latte')).toBe(true);expect(c.settleCoffee('Nini','latte',5)).toBe(true);expect(c.request('rustleToy')).toBe(true);
+  for(let i=0;i<3;i++)c.step(1,true,i,ports);
+  const b=createCollaboration();expect(b.restore(JSON.parse(JSON.stringify(c.checkpoint())))).toBe(true);const a=b.snapshot();
+  expect(a.cafeSales).toBe(1);expect(a.cafeRevenue).toBe(22);expect(a.received.Milo.rustle).toBe(1);expect(a.completed).toBe(1);expect(Object.values(a.balances).reduce((x,y)=>x+y,0)+a.supplyFund).toBe(1000);
+  expect(b.restore({balances:{Milo:99999}})).toBe(false);
+ });
+ it('restores memory, relationships and journal without replaying completed events',()=>{
+  const m=createMinds(),s=createSocial(),j=createJournal();s.record('Milo','Nini','coffee',5);m.record('Nini','coffee','拿铁',5,'Milo','rustle');j.clock(0,'day');j.record('coffee',['Milo','Nini'],'咖啡',5,'rustle');
+  const m2=createMinds(),s2=createSocial(),j2=createJournal();m2.restore(m.all());s2.restore(s.snapshot());j2.restore(j.snapshot());
+  expect(m2.snapshot('Nini').memories).toEqual(m.snapshot('Nini').memories);expect(s2.snapshot()).toEqual(s.snapshot());expect(j2.snapshot().days).toEqual(j.snapshot().days);
+ });
+ it('retains finished toy, outing and photo records with no in-flight jobs',()=>{
+  const studio=createStudio();studio.step(18,true,true);const s2=createStudio();s2.restore(studio.snapshot());expect(s2.snapshot().completed).toBe(1);expect(s2.snapshot().order).toBeNull();
+  const o=createOutdoor();o.step(12,true,true,false,false,true);const o2=createOutdoor();o2.restore(o.snapshot());expect(o2.snapshot().prepared).toBe(1);
+  const p=createPhotoJournal();p.assign('rustle');p.step(4,true,'rustle',12,'日间',()=> 'test');const p2=createPhotoJournal();p2.restore(p.snapshot());expect(p2.snapshot().records).toEqual(p.snapshot().records);expect(p2.pending()).toBeNull();
+ });
+ it('returns interrupted terrace and interior routes continuously',()=>{
+  for(const dt of [.016,.1,.5])for(const route of [createRoofVisit({x:22.5,y:.8,z:22.5}),createLocalVisit(8,'relax',{x:26.5,y:.8,z:26.3}),createLocalVisit(10,'exhibit',{x:23.5,y:.8,z:20.3}),createLocalVisit(7,'work',{x:20.5,y:.8,z:22.5})]){
+   const start={...route.position};let t=0;while(route.phase!=='done'&&t<150){const p={...route.position};stepRoof(route,dt,t<7,.6);expect(Math.hypot(route.position.x-p.x,route.position.y-p.y,route.position.z-p.z)).toBeLessThanOrEqual(.6*dt+1e-6);t+=dt;}
+   expect(route.phase).toBe('done');expect(route.position).toEqual(start);
+  }
+ });
+ it('requires all three residents at a meeting and records one completion',()=>{
+  const m=createMeetings();expect(m.start('Nini','Kiki','plaza','Lumi')).toBe(true);for(let i=0;i<5;i++)m.step(1,true,[],(_,slot)=>slot!==2,()=>true);expect(m.snapshot().active?.phase).toBe('approach');let result=null;for(let i=0;i<25&&m.snapshot().active;i++)result=m.step(1,true,[],()=>true,()=>true);expect(result?.pairs).toHaveLength(3);expect(m.snapshot().completed).toBe(1);
+ });
+ it('keeps clock, focus and camera independently stable',()=>{
+  const s=createSignals(7);s.restoreClock(.8,1000);expect(s.time.seconds).toBe(1000);s.hold('night');s.advance(.1);expect(s.time.naturalCycle).toBe(0);
+  const f=createFocus();f.start(25,0);f.pause(60000);expect(f.update(200000).remaining).toBe(1440000);f.resume(300000);expect(f.update(1740000).state).toBe('done');
+  const tour=createTour();tour.start({target:[23,1,24],zoom:3,yaw:25,pitch:34});expect(tour.step(.1)).not.toBeNull();tour.pause();expect(tour.step(.1)).toBeNull();
+ });
+});
