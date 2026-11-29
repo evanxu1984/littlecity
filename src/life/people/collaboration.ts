@@ -26,12 +26,12 @@ export interface ContractPorts {
 }
 export function createCollaboration(){
  const balances:Record<Resident,number>={Milo:200,Nini:200,Kiki:200,Pip:200,Lumi:200};
- let active:Contract|null=null,seq=0,completed=0,failed=0,cursor=0,cooldown=20,escrow=0;
+ let gifted=false,active:Contract|null=null,seq=0,completed=0,failed=0,cursor=0,cooldown=20,escrow=0;
  const receipts:Receipt[]=[];
  const order=Object.keys(CONTRACTS) as ContractKind[];
  function request(kind:ContractKind){
    if(active||!Object.hasOwn(CONTRACTS,kind))return false;
-   const d=CONTRACTS[kind];if(balances[d.customer]<d.price||kind==='gift'&&receipts.some(r=>r.kind==='gift'))return false;
+   const d=CONTRACTS[kind];if(balances[d.customer]<d.price||kind==='gift'&&gifted)return false;
    balances[d.customer]-=d.price;escrow=d.price;active={id:++seq,kind,phase:'queued',baseline:-1,age:0};return true;
  }
  function abort(){if(!active)return false;balances[CONTRACTS[active.kind].customer]+=escrow;escrow=0;active=null;failed++;cooldown=20;return true;}
@@ -48,7 +48,7 @@ export function createCollaboration(){
    if(j.phase==='working'){if(ports.produced(j))j.phase='delivery';return null;}
    const evidence=ports.delivered(j);if(!evidence)return null;
    const d=CONTRACTS[j.kind],receipt={id:j.id,kind:j.kind,seconds,evidence,price:d.price};
-   balances[d.provider]+=escrow;escrow=0;completed++;receipts.unshift(receipt);if(receipts.length>48)receipts.pop();
+   balances[d.provider]+=escrow;escrow=0;completed++;if(j.kind==='gift')gifted=true;receipts.unshift(receipt);if(receipts.length>48)receipts.pop();
    active=null;cooldown=25;return {...receipt};
  }
  return {request,step,cancelQueued(){return active?.phase==='queued'?abort():false;},snapshot():CollaborationSnapshot{return {active:active?{...active}:null,balances:{...balances},receipts:receipts.map(r=>({...r})),completed,failed,escrow};}};
