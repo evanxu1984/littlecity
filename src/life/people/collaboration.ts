@@ -19,7 +19,7 @@ export type ContractPhase='queued'|'working'|'delivery';
 export interface Contract {id:number;kind:ContractKind;phase:ContractPhase;baseline:number;age:number;}
 export interface Receipt {id:number;kind:ContractKind;seconds:number;evidence:string;price:number;}
 export interface CafeReceipt {id:number;customer:Resident;drink:Drink;price:number;seconds:number;}
-export interface CollaborationSnapshot {active:Contract|null;balances:Record<Resident,number>;receipts:Receipt[];completed:number;failed:number;escrow:number;cafeEscrow:number;cafeRevenue:number;cafeSales:number;cafeReceipts:CafeReceipt[];received:Record<Resident,Record<Toy,number>>;}
+export interface CollaborationSnapshot {active:Contract|null;balances:Record<Resident,number>;receipts:Receipt[];completed:number;failed:number;escrow:number;cafeEscrow:number;cafeRevenue:number;cafeSales:number;pantry:{beans:number;milk:number;cups:number};supplyFund:number;restocks:number;cafeReceipts:CafeReceipt[];received:Record<Resident,Record<Toy,number>>;}
 export interface ContractPorts {
  available:(kind:ContractKind)=>boolean;
  demand?:(kind:ContractKind)=>number;
@@ -32,10 +32,12 @@ export function createCollaboration(){
  const received:Record<Resident,Record<Toy,number>>={Milo:{bear:0,rustle:0,whizwave:0},Nini:{bear:0,rustle:0,whizwave:0},Kiki:{bear:0,rustle:0,whizwave:0},Pip:{bear:0,rustle:0,whizwave:0},Lumi:{bear:0,rustle:0,whizwave:0}};
  let gifted=false,active:Contract|null=null,seq=0,completed=0,failed=0,cursor=0,cooldown=20,escrow=0;
  const receipts:Receipt[]=[],cafeReceipts:CafeReceipt[]=[];
- const holds=new Map<Resident,{drink:Drink;price:number}>();let cafeRevenue=0,cafeSales=0;
- function canBuy(name:Resident,drink:Drink){return name!=='Milo'&&Object.hasOwn(balances,name)&&Object.hasOwn(MENU,drink)&&!holds.has(name)&&balances[name]>=MENU[drink].price;}
- function reserveCoffee(name:Resident,drink:Drink){if(!canBuy(name,drink))return false;const price=MENU[drink].price;balances[name]-=price;holds.set(name,{drink,price});return true;}
- function refundCoffee(name:Resident){const h=holds.get(name);if(!h)return false;balances[name]+=h.price;holds.delete(name);return true;}
+ const holds=new Map<Resident,{drink:Drink;price:number}>();let cafeRevenue=0,cafeSales=0,supplyFund=0,restocks=0;
+ const pantry={beans:12,milk:8,cups:12};
+ function restock(){if(pantry.beans>=4&&pantry.milk>=3&&pantry.cups>=4)return false;if(balances.Milo<24)return false;balances.Milo-=24;supplyFund+=24;pantry.beans+=12;pantry.milk+=8;pantry.cups+=12;restocks++;return true;}
+ function canBuy(name:Resident,drink:Drink){return name!=='Milo'&&Object.hasOwn(balances,name)&&Object.hasOwn(MENU,drink)&&!holds.has(name)&&balances[name]>=MENU[drink].price&&pantry.beans>0&&pantry.cups>0&&(!MENU[drink].milk||pantry.milk>0);}
+ function reserveCoffee(name:Resident,drink:Drink){if(!canBuy(name,drink))return false;const price=MENU[drink].price;balances[name]-=price;pantry.beans--;pantry.cups--;if(MENU[drink].milk)pantry.milk--;holds.set(name,{drink,price});return true;}
+ function refundCoffee(name:Resident){const h=holds.get(name);if(!h)return false;balances[name]+=h.price;pantry.beans++;pantry.cups++;if(MENU[h.drink].milk)pantry.milk++;holds.delete(name);return true;}
  function settleCoffee(name:Resident,drink:Drink,seconds:number){const h=holds.get(name);if(!h||h.drink!==drink||!Number.isFinite(seconds))return false;holds.delete(name);balances.Milo+=h.price;cafeRevenue+=h.price;cafeReceipts.unshift({id:++cafeSales,customer:name,drink,price:h.price,seconds});if(cafeReceipts.length>32)cafeReceipts.pop();return true;}
  function balance(name:Resident){return balances[name];}
  const order=Object.keys(CONTRACTS) as ContractKind[];
@@ -61,5 +63,5 @@ export function createCollaboration(){
    balances[d.provider]+=escrow;escrow=0;completed++;if(j.kind==='gift')gifted=true;if(d.kind==='toy')received[d.customer][d.toy]++;receipts.unshift(receipt);if(receipts.length>48)receipts.pop();
    active=null;cooldown=25;return {...receipt};
  }
- return {request,step,canBuy,reserveCoffee,refundCoffee,settleCoffee,balance,hasCoffeeHold(name:Resident){return holds.has(name);},cancelQueued(){return active?.phase==='queued'?abort():false;},snapshot():CollaborationSnapshot{return {active:active?{...active}:null,balances:{...balances},receipts:receipts.map(r=>({...r})),completed,failed,escrow,cafeEscrow:[...holds.values()].reduce((n,h)=>n+h.price,0),cafeRevenue,cafeSales,cafeReceipts:cafeReceipts.map(r=>({...r})),received:{Milo:{...received.Milo},Nini:{...received.Nini},Kiki:{...received.Kiki},Pip:{...received.Pip},Lumi:{...received.Lumi}}};}};
+ return {request,step,canBuy,reserveCoffee,refundCoffee,settleCoffee,restock,balance,hasCoffeeHold(name:Resident){return holds.has(name);},cancelQueued(){return active?.phase==='queued'?abort():false;},snapshot():CollaborationSnapshot{return {active:active?{...active}:null,balances:{...balances},receipts:receipts.map(r=>({...r})),completed,failed,escrow,cafeEscrow:[...holds.values()].reduce((n,h)=>n+h.price,0),cafeRevenue,cafeSales,pantry:{...pantry},supplyFund,restocks,cafeReceipts:cafeReceipts.map(r=>({...r})),received:{Milo:{...received.Milo},Nini:{...received.Nini},Kiki:{...received.Kiki},Pip:{...received.Pip},Lumi:{...received.Lumi}}};}};
 }
