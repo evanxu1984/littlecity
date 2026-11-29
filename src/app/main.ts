@@ -54,6 +54,7 @@ import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
 import { createInterface, type Interface } from '@/ui/interface';
 import { loadTown } from '@/world/save';
+import {readAnimalCheckpoint,writeAnimalCheckpoint} from './animal-checkpoint';
 import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
@@ -118,13 +119,15 @@ const shared = townFromHash(location.hash);
 let visiting = false;
 let start: GameStart;
 let scenarioCamera: CameraSpec | undefined;
+let animalCheckpoint:ReturnType<typeof readAnimalCheckpoint>=null;
 if (shared?.ok) {
   start = townOf(shared.world);
   visiting = saved !== null;
   scn = undefined;
 } else if (scn) {
   const built = buildScenario(scn);
-  start = { world: built.world, terrain: built.terrain, resolve: scenarioResolveOptions(scn) };
+  animalCheckpoint=scn.name==='animal-town-v4'?readAnimalCheckpoint(storage(),built.world.seed):null;
+  start = { world: animalCheckpoint?.world??built.world, terrain: built.terrain, resolve: scenarioResolveOptions(scn) };
   scenarioCamera = built.cameras[0];
 } else if (saved) {
   start = townOf(saved);
@@ -149,6 +152,7 @@ const view = createTownView(canvas, {
   ...(drawParam === 'packed' || drawParam === 'plain' ? { packed: drawParam === 'packed' } : {}),
 });
 let signals: TownSignals = createSignals(start.world.seed);
+if(animalCheckpoint)signals.restoreClock(animalCheckpoint.data.phase,animalCheckpoint.data.seconds);
 applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
 let life: LifeRuntime = createLife(view.stage, signals);
 let ui: Interface | null = null;
@@ -266,7 +270,7 @@ let grownWorld: World | null = null;
 const fileName = (name: string): string => `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'my-town'}.littlecity`;
 
 function leaveSpecialTown(): void {
-  stopCompanion();
+  saveAnimalNow();stopCompanion();
   scn = undefined;
   visiting = false;
   autosave.enabled = true;
@@ -579,7 +583,7 @@ let albumKey='';
 function captureAlbum():void{
  if(scn?.name!=='animal-town-v4')return;
  const crowd=crowdOf(view.stage);
- if(photoOwner!==crowd){photoOwner=crowd;photoImages.clear();albumKey='';}
+ if(photoOwner!==crowd){photoOwner=crowd;photoImages.clear();albumKey='';const records=crowd?.photography?.records??[];if(animalCheckpoint){for(const rec of records){const img=animalCheckpoint.data.photos?.[String(rec.id)];photoImages.set(rec.id,typeof img==='string'&&img.startsWith('data:image/jpeg;base64,')&&img.length<=250000?img:null);}animalCheckpoint=null;}}
  const journal=crowd?.photography;if(!journal)return;
  const ids=new Set(journal.records.map(r=>r.id));for(const id of photoImages.keys())if(!ids.has(id))photoImages.delete(id);
  const latest=journal.records[0];if(!latest||photoImages.has(latest.id))return;
@@ -590,6 +594,12 @@ function captureAlbum():void{
  catch{pic=null;}
  finally{if(site.height)view.setLandmarkInterior?.(interiorStyle);view.setCamera(old);}
  photoImages.set(latest.id,pic);albumKey='';
+}
+let checkpointElapsed=0;
+function saveAnimalNow():boolean{
+ if(scn?.name!=='animal-town-v4')return false;
+ const crowd=crowdOf(view.stage),lifeData=crowd?.checkpoint?.();if(!lifeData)return false;
+ const saved=writeAnimalCheckpoint(storage(),game.world,signals.time.phase,signals.time.seconds,lifeData,photoImages);crowd?.markSaved?.(saved);return saved;
 }
 function postcard(record:PhotoRecord,url:string):void{
  const img=new Image();
@@ -772,6 +782,7 @@ menuButton('🌿 户外生活',()=>{openVenue('WHIZWAVE');view.setCamera({target
 menuButton('🧸 潮玩工坊',()=>{openVenue('Studio');view.setCamera({target:[24,1.5,20.1],zoom:8.5,pitch:35});});
 menuButton('📷 小镇相册',()=>showTownSheet('photo'));
 menuButton('📖 小镇日记',()=>showTownSheet('journal'));
+menuButton('保存小镇进度',()=>{const ok=saveAnimalNow();ui?.feedback.toast(ok?'小镇进度已保存。':'暂时无法保存，请稍后重试。');closeTownSheet();});
 menuButton('🌿 沉浸陪伴',()=>showTownSheet('companion'));
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
 menuButton('🌙 夜景观察',()=>{setInterior(0);followingCast=false;signals.glideTime('night');view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
@@ -992,9 +1003,9 @@ if (shared && !shared.ok) {
   autosave.schedule();
 }
 
-window.addEventListener('pagehide', () => autosave.flush());
+window.addEventListener('pagehide', () => {saveAnimalNow();autosave.flush();});
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') leaving();
+  if (document.visibilityState === 'hidden') {saveAnimalNow();leaving();}
 });
 
 // ── how sharp ────────────────────────────────────────────────────────────
@@ -1093,6 +1104,7 @@ function frame(now: number): void {
   // A frame that rebuilds what mischief left waiting says nothing of how fast the page draws either.
   if (view.pending() > 0) busyFrames = Math.max(busyFrames, 1);
   render();
+  checkpointElapsed+=real;if(checkpointElapsed>=15){checkpointElapsed=0;saveAnimalNow();}
   // The loading drawing goes when the dressed town is on screen (on Windows the view may still be waiting for its shaders).
   if (ready) loaderDue = true;
   if (loaderDue && view.started?.() !== false) {
