@@ -24,5 +24,6 @@ export function createStudio(){
    const s=STUDIO_STEPS[index]!,done=STUDIO_STEPS.slice(0,index).reduce((a,b)=>a+b.seconds,0);
    return {open,phase:!open?'休息中':!order?(queue.length?'委托等待中':'待接单'):working?s.label:'等待 Pip 到岗',stage:working&&order?s.stage:undefined,progress:order?(done+elapsed)/18:0,stageProgress:order?elapsed/s.seconds:0,order,queued:queue.length,completed,counts:{...counts},last};
  }
- return {step,snapshot,request(toy:Toy){if(!open||!Object.hasOwn(TOYS,toy)||queue.length>=3)return false;queue.push(toy);return true;}};
+ function restore(raw:unknown){if(!raw||typeof raw!=='object')return;const d=raw as Partial<StudioSnapshot>;const number=(v:unknown,max=1000000)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?Math.min(v,max):0;for(const t of Object.keys(counts) as Toy[])counts[t]=number(d.counts?.[t]);completed=counts.bear+counts.rustle+counts.whizwave;last=d.last&&Object.hasOwn(TOYS,d.last)&&counts[d.last]>0?d.last:null;order=completed?null:'bear';queue=[];index=0;elapsed=0;}
+ return {restore,step,snapshot,request(toy:Toy){if(!open||!Object.hasOwn(TOYS,toy)||queue.length>=3)return false;queue.push(toy);return true;}};
 }
