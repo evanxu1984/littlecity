@@ -70,7 +70,7 @@ export type VenueStyle=7|8|9|10;
 export type LocalPurpose='work'|'relax'|'exhibit';
 export interface LocalVisit extends RoofVisit{style:VenueStyle;purpose:LocalPurpose;toy?:'bear'|'rustle'|'whizwave';}
 export const deckOf=(style:VenueStyle)=>.8+(style===7?1.10+.085:style===8?.99+.03:style===9?1.12+.095:1.08+.03);
-export const workPoint=(style:VenueStyle):Point3=>style===7?{x:20.78,y:.85,z:24.05}:style===9?{x:19.52,y:.85,z:18.66}:style===8?{x:27,y:.85,z:25.87}:{x:23.44,y:.85,z:19.66};
+export const workPoint=(style:VenueStyle):Point3=>style===7?{x:20.78,y:.85,z:23.58}:style===9?{x:19.52,y:.85,z:18.66}:style===8?{x:27,y:.85,z:25.87}:{x:23.44,y:.85,z:19.66};
 const footprint=(style:VenueStyle)=>style===8?{x:26,z:25}:style===10?{x:23,z:19}:style===9?{x:19,z:18}:{x:20,z:23};
 export function createLocalVisit(style:VenueStyle,purpose:LocalPurpose,start:Point3,toy?:LocalVisit['toy']):LocalVisit{
  const {x,z}=footprint(style),route:Point3[]=[{...start}];
