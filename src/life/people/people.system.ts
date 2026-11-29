@@ -547,7 +547,7 @@ function updateRoofLife(state:State,stage:LifeStage,seconds:number):void{
  if(pool){
    if(!rippleMesh){const b=new MeshBuilder({ink:'water ripple'});b.setColor('#a4e0dc').box([-.075,0,-.006],[.075,.004,.006]);rippleMesh=b.build();}
    state.poolRipples??=Array.from({length:3},()=>stage.spawnMesh(rippleMesh!,IDENTITY));
-   for(let i=0;i<3;i++){const t=seconds*.85+i*2.1,x=26.46+.10*Math.sin(t),z=25.5-.15+i*.15,k=.70+.32*Math.sin(t+1);const h=state.poolRipples[i]!;h.setMatrix([k,0,0,0,0,1,0,0,0,0,1,0,x,1.897,z,1]);h.setVisible(true);}
+   for(let i=0;i<3;i++){const t=seconds*.85+i*2.1,x=26.46+.10*Math.sin(t),z=25.5-.15+i*.15,k=.70+.32*Math.sin(t+1);const h=state.poolRipples[i]!;h.setMatrix([k,0,0,0,0,1,0,0,0,0,1,0,x,1.907,z,1]);h.setVisible(true);}
  }else for(const h of state.poolRipples??[])h.setVisible(false);
  const toy=activities?.last;
  if(state.roofExhibit&&state.roofExhibit.toy!==toy){state.roofExhibit.handle.release();state.roofExhibit=undefined;}
@@ -684,6 +684,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   });
   if (holding && walking && HEAVY.has(p.load!)) pose.lean += 0.14;
   if(!tumble&&!tool&&!holding&&!longTool)coreMotion(pose,d.look,seconds,walking,name==='stand'||name==='sit',holdingCoffee);
+  if(p.localVisit?.purpose==='exhibit'&&p.localVisit.toy&&!tumble){pose.armL=1.18;pose.armR=1.18;pose.outL=.08;pose.outR=.08;}
   const coffee=holdingCoffee?coffeeGesture(pose,d.look,p.poseTime,drinking):null;
   if(brew)brewPose(pose,brew,p.brewProgress??0);
   if(labWork)labPose(pose,labWork,p.labProgress??0);
@@ -786,7 +787,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   if(d.brewFx&&(d.brewFxKind!==effect||!effect)){d.brewFx.release();d.brewFx=null;}
   if(effect&&Math.abs(p.x-20.5)<.4&&Math.abs(p.z-22.5)<.4){
     const t=p.brewProgress??0,steam=effect==='steam';
-    const m=[1,0,0,0,0,steam?1+t*.8:1,0,0,0,0,1,0,p.localVisit?.purpose==='work'?20.48:steam?20.82:20.81,p.y+(steam?.59+t*.10:.553),p.localVisit?.purpose==='work'?24.05:steam?22.546:22.29,1];
+    const m=[1,0,0,0,0,steam?1+t*.8:1,0,0,0,0,1,0,p.localVisit?.purpose==='work'?20.48:steam?20.82:20.81,p.y+(steam?.59+t*.10:.553),p.localVisit?.purpose==='work'?23.58:steam?22.546:22.29,1];
     if(!d.brewFx){d.brewFx=stage.spawnMesh(brewMesh(effect),m);d.brewFxKind=effect;}
     d.brewFx.setMatrix(m);d.brewFx.setVisible(true);
   }else d.brewFx?.setVisible(false);
