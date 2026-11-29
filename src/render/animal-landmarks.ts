@@ -149,7 +149,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      const a=point(u0,yA-half,-half),b0=point(u0,yA-half,half),c0=point(u0,yA+half,half),d=point(u0,yA+half,-half);
      const e=point(u1,yB-half,-half),f=point(u1,yB-half,half),g=point(u1,yB+half,half),h=point(u1,yB+half,-half);
      b.setColor(c).setInk('stair handrail');
-     const q=(p0:[number,number,number],p1:[number,number,number],p2:[number,number,number],p3:[number,number,number])=>axis==='x'?b.quad(p0,p1,p2,p3):b.quad(p3,p2,p1,p0);
+     const q=(p0:[number,number,number],p1:[number,number,number],p2:[number,number,number],p3:[number,number,number])=>axis==='x'?b.quad(p3,p2,p1,p0):b.quad(p0,p1,p2,p3);
      q(a,d,c0,b0);q(e,f,g,h);q(a,b0,f,e);q(d,h,g,c0);q(a,e,h,d);q(b0,c0,g,f);
    };
    const supports=[0];for(let i=3;i<n-1;i+=3)supports.push(i);supports.push(n-1);
