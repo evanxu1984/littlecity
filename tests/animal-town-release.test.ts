@@ -5,6 +5,8 @@ import {TRAY_AT,TRAY_GRIPS,TRAY_HALF,breadTrayMesh} from '@/parts/people/tray-ho
 import {meshBounds} from '@/gen/mesh';
 import {HOLD_OF,holdAnchor,carriedMesh,NOT_GROWN} from '@/parts/people/loads';
 import {toolMesh} from '@/parts/people/extras';
+import {createHarborVisitors,visitorRoute} from '@/life/people/harbor-visitors';
+import {harborFerryMesh} from '@/render/harbor-life';
 import {createLab,robotPath,LAB_HOME,LAB_DEST} from '@/life/people/ai-lab';
 import {createCrowd} from '@/life/people/crowd';
 import {readAnimalCheckpoint,writeAnimalCheckpoint,migratePristineLayout,ANIMAL_LAYOUT_BACKUP_KEY,ANIMAL_SAVE_KEY} from '@/app/animal-checkpoint';
@@ -22,7 +24,7 @@ import {civicInterior} from '@/render/civic-interiors';
 import {SlotTable} from '@/render/slots';
 import {reachArm,UPPER,FORE,PALM} from '@/parts/people/articulated-arm';
 import {createRoofVisit,createLocalVisit,stepRoof,createDrone, usesRustleDoor, rustleDoorOwner} from '@/life/people/rooftop';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend, HILL,HARBOR,VENUE_SITES,venueCells,ROBOT_LAYOUT } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend, HILL,HARBOR,VENUE_SITES,venueCells,ROBOT_LAYOUT,FERRY,WHIZWAVE_SPORT,VISITOR_STOPS } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
 const ports={available:()=>true,begin:()=>0,produced:()=>true,delivered:()=> 'verified',demand:()=>0};
@@ -185,6 +187,22 @@ describe('Animal Town actual map integration',()=>{
    if(s.trips===1&&p.status==='已返回 · 待命'){returned=true;expect(p.x).toBeCloseTo(LAB_HOME.x);expect(p.z).toBeCloseTo(LAB_HOME.z);break;}
   }
   expect(arrived).toBe(true);expect(returned).toBe(true);expect(lab.snapshot().trips).toBe(1);
+ });
+ it('adds a boat-sized berth and a real Whizwave basketball court without a tenth house',()=>{
+  const town=resolveScenario(scenario),s=WHIZWAVE_SPORT;
+  expect([...town.shape.structures.values()].filter(s=>s.kind==='house')).toHaveLength(9);
+  for(let x=s.x;x<s.x+s.w;x++)for(let z=s.z;z<s.z+s.d;z++)expect(town.world.floors.get(key(x,1,z))).toBe('field');
+  expect([...town.shape.roles.values()].some(r=>r.role==='basketball-court')).toBe(true);
+  expect(town.dressing.actors.filter(a=>a.type==='rowboat'||a.type==='fishing-boat')).toHaveLength(0);
+  const m=meshBounds(harborFerryMesh());expect(m.max[2]-m.min[2]).toBeGreaterThan(2);expect(m.max[0]-m.min[0]).toBeGreaterThan(.8);
+  expect(FERRY.capacity).toBe(4);
+ });
+ it('circulates two staggered visitors from the dock and returns both by the ground graph',()=>{
+  const town=resolveScenario(scenario),nav=town.dressing.nav;
+  for(const stop of ['outdoor','sport','cafe','square'] as const)expect(visitorRoute(nav,'dock',stop),stop).not.toBeNull();
+  const visitors=createHarborVisitors();visitors.sync(nav);let seen=0;const stops=new Set<string>();
+  for(let i=0;i<4500;i++){visitors.step(.1,i<2200);const a=visitors.snapshot();seen=Math.max(seen,a.filter(v=>v.visible).length);for(const v of a)if(v.visible)stops.add(v.stop);if(a.every(v=>v.completed>0&&!v.visible)&&i>2200)break;}
+  expect(seen).toBe(2);expect(stops.has('sport')).toBe(true);expect(stops.has('cafe')).toBe(true);expect(visitors.snapshot().every(v=>v.completed>0&&!v.visible)).toBe(true);
  });
  it('has nine authored buildings, a continuous hill route and a reachable timber pier',()=>{
   const town=resolveScenario(scenario),nav=town.dressing.nav;

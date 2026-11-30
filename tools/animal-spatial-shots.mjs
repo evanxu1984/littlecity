@@ -14,7 +14,7 @@ try{
  await page.evaluate(()=>window.__shot.show('animal-town-v4',0,{time:'day',settle:35}));
  const scenes=[
  ['rustle',7,19,26],['whizwave',8,27,25.5],['lab',9,27,20.5],['studio',10,24,19.5],
- ['hill',0,20,13.5],['harbor',0,31,27.5],['square',0,24.5,23],['town',0,23,23]
+ ['hill',0,20,13.5],['harbor',0,31.5,28.8],['whizwave-sport',0,25,29.5],['square',0,24.5,23],['town',0,23,23]
  ];
  async function shot(name,camera,style,time){
   const stats=await page.evaluate(({camera,style,time})=>window.__shot.spatial(camera,style,time),{camera,style,time});

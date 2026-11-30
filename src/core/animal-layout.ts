@@ -14,7 +14,10 @@ export function isBrandVenue(seed:number,style:number,cells:readonly {x:number;z
 export function venuePoint(style:VenueId,x:number,z:number){const site=VENUE_SITES[style];return {x:site.x+x,z:site.z+z};}
 export function venueCells(style:VenueId){const v=VENUE_SITES[style];return Array.from({length:v.w*v.d},(_,i)=>[v.x+i%v.w,v.z+Math.floor(i/v.w)] as const);}
 export const HILL={x:20,z:12,foot:{x:20.5,z:17.5,level:1},summit:{x:20.5,z:12.5,level:3}} as const;
-export const HARBOR={shore:{x:29.5,z:27.5,level:1},tip:{x:32.5,z:27.5,level:1},cells:[[30,27],[31,27],[32,27],[32,28]]} as const;
+export const HARBOR={shore:{x:29.5,z:27.5,level:1},tip:{x:32.5,z:27.5,level:1},cells:[[30,27],[31,27],[32,27],[32,28],[32,29]]} as const;
+export const FERRY={x:31.48,z:29.45,length:2.20,beam:.92,boarding:{x:32.5,z:29.5},yaw:Math.PI,capacity:4} as const;
+export const WHIZWAVE_SPORT={x:23,z:29,w:4,d:3,entry:{x:24.5,z:28.5},brand:'Whizwave Outdoor Club'} as const;
+export const VISITOR_STOPS={dock:FERRY.boarding,outdoor:{x:25.5,z:26.5},sport:WHIZWAVE_SPORT.entry,cafe:{x:21.5,z:23.5},square:{x:24.5,z:24.5}} as const;
 export const CAFE_STOPS={counter:venuePoint(7,.5,-.5),order:venuePoint(7,1.5,-.5),seat:venuePoint(7,2.5,-.5)} as const;
 export type VenuePoint={x:number;y:number;z:number};
 export const RUSTLE_LAYOUT={

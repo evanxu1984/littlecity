@@ -10,6 +10,9 @@
 // its residents at their doors.
 
 import { shipInFor } from '../ships/news';
+import {HARBOR,WHIZWAVE_SPORT} from '@/core/animal-layout';
+import {createHarborVisitors} from './harbor-visitors';
+import {updateHarborArt,disposeHarborArt,type HarborArt} from '@/render/harbor-life';
 import { DIR4, key, keyX, keyZ, SEA_Y } from '@/core/grid';
 import type { Mat4Like } from '@/core/mat4';
 import { defineSystem, type InstanceHandle, type LifeStage, type Signals, type SignalsDriver } from '@/life/api';
@@ -314,6 +317,7 @@ export function toolOf(p: Person, pose: string): Tool | null {
 const toolMeshes = new Map<Tool, MeshData>();
 
 interface State {
+  harbor:HarborArt; harborPresent:boolean; sportPresent:boolean; animalTown:boolean; tourists:ReturnType<typeof createHarborVisitors>;
   drone?:InstanceHandle;
   droneRotors?:InstanceHandle[];
   robot?: InstanceHandle;
@@ -986,9 +990,12 @@ export default defineSystem<State>({
     // The debug handle for browser tests and for watching (like the app's window.__lc): the newest crowd.
     (globalThis as { __lcPeople?: Crowd }).__lcPeople = crowd;
     (globalThis as { __lcTown?: LivingTown }).__lcTown = town;
-    return { crowd, town, drawn, bubbleMesh: null, lineMesh: null, standIns: [], tick: -1, fresh: true, unsubscribe, art: null };
+    return { harbor:{},harborPresent:false,sportPresent:false,animalTown,tourists:createHarborVisitors(),crowd, town, drawn, bubbleMesh: null, lineMesh: null, standIns: [], tick: -1, fresh: true, unsubscribe, art: null };
   },
   sync(state, next, _prev, ctx) {
+    state.harborPresent=state.animalTown&&HARBOR.cells.every(([x,z])=>next.shape.world.blocks.get(key(x,0,z))?.kind==='dock');
+    const sport=WHIZWAVE_SPORT;state.sportPresent=state.animalTown&&Array.from({length:sport.w*sport.d},(_,i)=>key(sport.x+i%sport.w,1,sport.z+Math.floor(i/sport.w))).every(k=>next.shape.world.floors.get(k)==='field');
+    if(next.dressing)state.tourists.sync(state.harborPresent&&state.sportPresent?next.dressing.nav:null);
     state.rustlePresent=venueCells(7).every(([x,z])=>next.shape.world.blocks.get(key(x!,1,z!))?.style===7);
     state.labPresent=venueCells(9).every(([x,z])=>next.shape.world.blocks.get(key(x,1,z))?.style===9);
     state.poolPresent=next.shape.world.blocks.get(key(26,1,25))?.style===8&&next.shape.world.blocks.get(key(27,1,25))?.style===8;
@@ -1020,6 +1027,8 @@ export default defineSystem<State>({
     sky.rain = weatherOf(signals).rain;
     sky.cold = seasonOf(signals).cold;
     state.town.step(dt, signals.time);
+    state.tourists.step(dt,signals.time.isDay||signals.time.isDawn,(x,z)=>state.crowd.people.some(p=>p.visible&&Math.abs(p.y-.8)<.25&&Math.hypot(p.x-x,p.z-z)<.26));
+    updateHarborArt(state.harbor,ctx.stage,state.harborPresent,state.sportPresent,state.tourists.snapshot(),signals.time.seconds);
     updateLabRobot(state,ctx.stage,state.crowd.lab,signals.time.seconds);
     updateDrone(state,ctx.stage,state.crowd.drone,signals.time.seconds);
     updateStudioArt(state,ctx.stage,state.crowd.studio);
@@ -1110,7 +1119,7 @@ export default defineSystem<State>({
     }
   },
   dispose(state, ctx) {
-    state.unsubscribe();
+    state.unsubscribe();disposeHarborArt(state.harbor);
     state.robot?.release();state.robotLamp?.release();state.drone?.release();for(const h of state.droneRotors??[])h.release();
     for(const h of state.deliveredDisplay?.values()??[])h.release();state.deliveredDisplay?.clear();
     state.roofExhibit?.handle.release();state.carryingExhibit?.handle.release();for(const h of state.poolRipples??[])h.release();
