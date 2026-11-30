@@ -43,6 +43,14 @@ export function followCutaway(p:VenuePoint,blocked:readonly number[]=[]):number{
 export const isAnimalRetailSite=(seed:number,x:number,z:number)=>seed===1984&&[
  [17,23],[17,24],[18,25],[19,24],[25,19],[23,29],[24,29],[20,29],[21,31],[22,31],[14,23],[24,17],
 ].some(([a,b])=>x===a&&z===b);
+// Equipment-side interaction targets; hand anchors, not mesh centres.
+export const BREW_CONTACTS={
+ grind:{x:21.00,y:1.275,z:23.29},tamp:{x:21.00,y:1.25,z:23.46},
+ extract:{x:21.00,y:1.29,z:23.46},water:{x:21.00,y:1.26,z:23.55},
+ steam:{x:21.00,y:1.28,z:23.595},pour:{x:21.01,y:1.26,z:23.72},
+ handoff:{x:21.08,y:1.255,z:23.72},clean:{x:21.00,y:1.215,z:23.80},
+} as const;
+export const WORK_CONTACTS={8:{x:26.85,y:1.23,z:25.44},9:{x:19.40,y:1.24,z:18.41},10:{x:23.44,y:1.24,z:19.44}} as const;
 export const venueHeading=(a:VenuePoint,b:VenuePoint)=>Math.atan2(b.x-a.x,b.z-a.z);
 export function canHandoff(a:VenuePoint,b:VenuePoint):boolean{
  return (a.z>=RUSTLE_LAYOUT.entry.z)===(b.z>=RUSTLE_LAYOUT.entry.z)&&Math.abs(a.y-b.y)<.12&&Math.hypot(a.x-b.x,a.z-b.z)<=RUSTLE_LAYOUT.maxHandoffDistance;

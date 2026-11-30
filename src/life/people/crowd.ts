@@ -38,7 +38,7 @@ import {createMinds,loadResidentMemory,type Activity,type MindSnapshot} from './
 import {readAnimalCheckpoint,count} from '@/app/animal-checkpoint';
 import {createCollaboration,CONTRACTS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, BREW_CONTACTS } from '@/core/animal-layout';
 import { CIVIC_SITES,civicAt } from '@/core/civic-layout';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
@@ -817,7 +817,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if(p.goal?.cafeStop==='counter'){
       const guest=cafeService?people.find(q=>q.id===cafeService!.id&&q.visible):undefined;
       if(guest&&p.brewStage==='handoff')return venueHeading(p,guest);
-      if(p.brewStage){const indoors=p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';return venueHeading(p,indoors?R.indoorMachine:R.outdoorMachine);}
+      if(p.brewStage){const indoors=p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';return venueHeading(p,indoors?BREW_CONTACTS[p.brewStage]:R.outdoorMachine);}
       if(guest)return venueHeading(p,guest);
       if(p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated')return venueHeading(p,R.pickup);
     }
@@ -2497,6 +2497,12 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             // Stay inside during ongoing service or a queued lab job, then walk back.
             if(v.phase==='seated'&&v.purpose==='work'&&day&&(v.style===7&&(!!cafeService||cleanRemaining>0||people.some(q=>q.cafeRequest||q.cafePhase==='waiting'||q.cafePhase==='brewing'))||v.style===9&&lab.snapshot().queued))v.elapsed=0;
             const motion=stepRoof(v,dt,day,Math.max(.48,p.speed));
+            if(v.phase==='seated'&&v.style===7&&v.purpose==='work'){
+              const z=p.brewStage?Math.max(23.43,Math.min(23.80,BREW_CONTACTS[p.brewStage].z)):R.barista.z;
+              const x=p.brewStage?20.90:R.barista.x;
+              const dx=x-v.position.x,dz=z-v.position.z,d=Math.hypot(dx,dz),travel=Math.min(d,.28*dt);
+              if(d>1e-8){v.position.x+=dx/d*travel;v.position.z+=dz/d*travel;}
+            }
             Object.assign(p,v.position);p.react=null;p.lift=0;p.offX=p.offZ=0;p.poseTime+=dt;p.want=null;p.timer=2;
             if(motion.heading!==undefined)turnTo(p,motion.heading,dt);
             if(v.phase==='seated'){

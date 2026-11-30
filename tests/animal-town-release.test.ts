@@ -13,6 +13,7 @@ import {createPhotoJournal,PHOTO_SITES} from '@/life/people/photography';
 import {key} from '@/core/grid';
 import {CIVIC_SITES,civicForCells,civicOccupant} from '@/core/civic-layout';
 import {civicInterior} from '@/render/civic-interiors';
+import {reachArm,UPPER,FORE,PALM} from '@/parts/people/articulated-arm';
 import {createRoofVisit,createLocalVisit,stepRoof,createDrone} from '@/life/people/rooftop';
 import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
@@ -95,6 +96,17 @@ describe('Animal Town actual map integration',()=>{
   const loaded=readAnimalCheckpoint(storage,town.world.seed);
   expect(loaded?.world.blocks).toEqual(town.world.blocks);expect(loaded?.world.floors).toEqual(town.world.floors);expect(loaded?.data.seconds).toBe(123);
   expect(readAnimalCheckpoint(storage,town.world.seed+1)).toBeNull();
+ });
+ it('solves reachable grip targets without stretching the upper or lower arm',()=>{
+  const m=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),angles={bend:.5,wrist:0};
+  for(const target of [[.04,-.04,.02],[2,1,-3],[0,0,0]] as [number,number,number][]){
+    const a=reachArm(m,angles,target),elbow=Array.from(a.fore.slice(12,15)),wrist=Array.from(a.paw.slice(12,15));
+    expect(Math.hypot(...elbow)).toBeCloseTo(UPPER,5);
+    expect(Math.hypot(...wrist.map((v,i)=>v-elbow[i]!))).toBeCloseTo(FORE,5);
+    expect(Math.hypot(...a.grip.map((v,i)=>v-wrist[i]!))).toBeCloseTo(PALM,5);
+    expect([...a.upper,...a.fore,...a.paw,...a.grip].every(Number.isFinite)).toBe(true);
+    if(target[0]===.04)expect(a.error).toBeLessThan(1e-5);else expect(a.error).toBeGreaterThan(0);
+  }
  });
  it('provides thirteen authored civilian interiors without changing saved house styles',()=>{
   const town=resolveScenario(scenario);expect(CIVIC_SITES).toHaveLength(13);

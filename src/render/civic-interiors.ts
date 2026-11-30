@@ -16,8 +16,8 @@ export function civicInterior(site:CivicSite):MeshData{
  switch(site.kind){
  case 'home':{
    // Bed/sleep area at the rear; chairs remain clear of the centre aisle.
-   box(timber,.24,.05,.25,.30,.12,.36);box('#e8e0d4',.24,.17,.25,.29,.055,.35);box('#adbdad',.24,.225,.29,.29,.026,.25);box('#fff4df',.24,.225,.12,.23,.045,.085);
-   if(w>1){box(timber,1.24,.05,.25,.30,.12,.36);box('#e8e0d4',1.24,.17,.25,.29,.055,.35);box('#bdafc8',1.24,.225,.29,.29,.026,.25);}
+   box(timber,.39,.05,.25,.65,.12,.32);box('#e8e0d4',.39,.17,.25,.63,.055,.31);box('#adbdad',.46,.225,.25,.47,.026,.31);box('#fff4df',.145,.225,.25,.13,.045,.25);
+   if(w>1){box(timber,1.39,.05,.25,.65,.12,.32);box('#e8e0d4',1.39,.17,.25,.63,.055,.31);box('#bdafc8',1.46,.225,.25,.47,.026,.31);box('#fff4df',1.145,.225,.25,.13,.045,.25);}
    box(timber,w-.16,.05,.23,.18,.40,.27);table(w-.25,.40);seats();break;}
  case 'grocery':case 'market':shelf(w/2,.17,w-.20);counter(w-.24,.42,.27);box('#63877a',w-.24,.38,.42,.10,.04,.08);break;
  case 'bakery':counter(w/2,.23,w-.19);for(let i=0;i<5;i++)box('#cb9555',.15+i*.17,.38,.23,.10,.045,.10);box(dark,w-.17,.05,.43,.17,.30,.16);break;
