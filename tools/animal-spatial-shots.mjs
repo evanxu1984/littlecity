@@ -13,9 +13,8 @@ try{
  await page.waitForFunction(()=>!!window.__shot,null,{timeout:60000});
  await page.evaluate(()=>window.__shot.show('animal-town-v4',0,{time:'day',settle:35}));
  const scenes=[
-  ['rustle',7,21,24],['whizwave',8,27,25.5],['lab',9,20,18.5],['studio',10,24,19.5],
-  ['grocery-post',0,17.5,24],['diner-bakery',0,19,25],['market-station',0,22,29.5],['clinic',0,14.5,23.5],
-  ['repair-library',0,25,18.5],['cinema',0,22,31.5]
+ ['rustle',7,19,26],['whizwave',8,27,25.5],['lab',9,27,20.5],['studio',10,24,19.5],
+ ['hill',0,20,13.5],['harbor',0,31,27.5],['square',0,24.5,23],['town',0,23,23]
  ];
  async function shot(name,camera,style,time){
   const stats=await page.evaluate(({camera,style,time})=>window.__shot.spatial(camera,style,time),{camera,style,time});
@@ -39,7 +38,7 @@ try{
   for(const yaw of [25,205])await shot(name+'-outside-'+yaw,{target:[x,1.3,z],yaw,pitch:35,zoom:8.5},0,'day');
   if(style)await shot(name+'-interior',{target:[x,1.3,z],yaw:25,pitch:65,zoom:9},style,'day');
  }
- for(const [name,style,x,z] of [['grocery',11,17.5,23.5],['post',12,17.5,24.5],['diner',13,18.5,25.5],['bakery',14,19.5,24.5],['repair',15,25.5,19.5],['apartments',16,16,20.5],['west-home',17,17.5,21.5],['south-home',18,18.5,27.5],['station',19,24,29.5],['market',20,20.5,29.5],['cinema',21,22,31.5],['clinic',22,14.5,23.5],['library',23,24.5,17.5]])await shot(name+'-interior',{target:[x,1.1,z],yaw:25,pitch:65,zoom:9},style,'day');
+ for(const [name,style,x,z] of [['grocery',11,17.5,23.5],['apartments',16,16,20.5],['west-home',17,17.5,21.5],['garden-home',18,15.5,25.5],['community',23,24.5,17.5]])await shot(name+'-interior',{target:[x,1.1,z],yaw:25,pitch:65,zoom:9},style,'day');
  await shot('town-night',{target:[23,1,24],yaw:25,pitch:34,zoom:3.5},0,'night');
  if(errors.length)throw new Error(errors.join('\n'));
 }finally{await browser?.close();await server.close();}

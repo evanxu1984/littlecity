@@ -1,11 +1,13 @@
 import type {CameraPose} from '@/render/api';
 export const SCENES=[
  {label:'小镇全景',target:[23,1,24],yaw:25,pitch:34,zoom:3.8},
- {label:'Rustle 咖啡时光',target:[21,1.7,23.5],yaw:25,pitch:46,zoom:7.1},
- {label:'AI Lab',target:[20,1.65,18.8],yaw:40,pitch:46,zoom:7},
+ {label:'Rustle 咖啡时光',target:[19,1.7,25.5],yaw:25,pitch:46,zoom:7.1},
+ {label:'AI Lab',target:[27,1.65,20.8],yaw:40,pitch:46,zoom:7},
  {label:'Studio 创意工坊',target:[24,1.65,19.8],yaw:25,pitch:42,zoom:7},
  {label:'Whizwave 户外生活',target:[27,1.7,25.6],yaw:20,pitch:45,zoom:7},
  {label:'滨水散步',target:[29,1,28],yaw:10,pitch:30,zoom:5.8},
+ {label:'山坡',target:[20,1.8,13.5],yaw:25,pitch:45,zoom:6},
+ {label:'生活码头',target:[31,1,27.5],yaw:25,pitch:40,zoom:7},
  {label:'中央广场',target:[24.8,1,23.3],yaw:45,pitch:37,zoom:6.2}
 ] as const;
 export type CompanionMode='cycle'|'dusk'|'night';

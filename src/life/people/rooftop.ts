@@ -1,14 +1,14 @@
 // Authored local routes complement the town's ground graph; no artificial vertical jump.
-import { RUSTLE_LAYOUT as R, WORK_VENUES, STORE_FRONT, WHIZWAVE_SERVICE, venueHeading } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, WORK_VENUES, STORE_FRONT, WHIZWAVE_SERVICE, venueHeading, VENUE_SITES, venuePoint } from '@/core/animal-layout';
 export interface Point3{x:number;y:number;z:number;}
 export type RoofPhase='ascending'|'seated'|'descending'|'done';
 export interface RoofVisit{phase:RoofPhase;index:number;elapsed:number;position:Point3;route:Point3[];completed:boolean;dwell?:number;face?:number;}
 export const RUSTLE_DECK=.8+1.10+.085;
-const FLOOR=.85,STAIR_X=21.8,STAIR_START=23.29,STAIR_RUN=1.35,STEPS=12;
+const FLOOR=.85,STAIR_X=VENUE_SITES[7].x+1.8,STAIR_START=VENUE_SITES[7].z+.29,STAIR_RUN=1.35,STEPS=12;
 export function createRoofVisit(start:Point3):RoofVisit{
- const route:Point3[]=[{...start},{x:21.36,y:start.y,z:22.5},{x:21.36,y:FLOOR,z:23.12},{x:STAIR_X,y:FLOOR,z:23.20}];
+ const route:Point3[]=[{...start},{...venuePoint(7,1.36,-.5),y:start.y},{...venuePoint(7,1.36,.12),y:FLOOR},{x:STAIR_X,y:FLOOR,z:VENUE_SITES[7].z+.20}];
  for(let i=0;i<STEPS;i++)route.push({x:STAIR_X,y:FLOOR+(RUSTLE_DECK-FLOOR)*(i+1)/STEPS,z:STAIR_START+(i+.5)*STAIR_RUN/STEPS});
- route.push({x:STAIR_X,y:RUSTLE_DECK,z:24.81},{x:20.97,y:RUSTLE_DECK,z:24.81},{x:20.97,y:RUSTLE_DECK,z:24.52});
+ route.push({x:STAIR_X,y:RUSTLE_DECK,z:VENUE_SITES[7].z+1.81},{...venuePoint(7,.97,1.81),y:RUSTLE_DECK},{...venuePoint(7,.97,1.52),y:RUSTLE_DECK});
  return {phase:'ascending',index:1,elapsed:0,position:{...start},route,completed:false};
 }
 export function stepRoof(v:RoofVisit,dt:number,day:boolean,speed=.6):{moving:boolean;heading?:number;distance:number}{
@@ -35,7 +35,7 @@ export function stepRoof(v:RoofVisit,dt:number,day:boolean,speed=.6):{moving:boo
  }
  return {moving:distance>0,heading,distance};
 }
-export const DRONE_HOME:Point3={x:20.47,y:.8+1.12+.095+.026,z:18.5};
+export const DRONE_HOME:Point3={...venuePoint(9,1.47,.5),y:.8+1.12+.095+.026};
 export type FlightPhase='ready'|'takeoff'|'patrol'|'return'|'landing'|'charging';
 export interface DroneSnapshot extends Point3{phase:FlightPhase;heading:number;battery:number;trips:number;visible:boolean;progress:number;}
 const HEIGHT=4.15;
@@ -80,7 +80,7 @@ export function rustleDoorOwner<T extends {id:string;localVisit?:LocalVisit}>(pe
  return candidates.sort((a,b)=>Math.hypot(a.localVisit!.position.x-R.entry.x,a.localVisit!.position.z-R.entry.z)-Math.hypot(b.localVisit!.position.x-R.entry.x,b.localVisit!.position.z-R.entry.z)||a.id.localeCompare(b.id))[0]?.id;
 }
 export const workPoint=(style:VenueStyle):Point3=>style===7?{...R.barista}:{...WORK_VENUES[style].work};
-const footprint=(style:VenueStyle)=>style===7?{x:20,z:23}:WORK_VENUES[style].origin;
+const footprint=(style:VenueStyle)=>VENUE_SITES[style];
 export function createLocalVisit(style:VenueStyle,purpose:LocalPurpose,start:Point3,toy?:LocalVisit['toy']):LocalVisit{
  const {x,z}=footprint(style),route:Point3[]=[{...start}];
  let dwell=purpose==='work'?55:purpose==='relax'?12:3,face=Math.PI;

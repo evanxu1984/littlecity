@@ -1,12 +1,12 @@
 name: Animal Town - Spatial QA
 on:
   push:
-    branches: [animal-town-spatial-qa]
+    branches: [animal-town-v53]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: animal-town-spatial-qa
+  group: animal-town-v53
   cancel-in-progress: true
 jobs:
   check:

@@ -38,7 +38,7 @@ import {createMinds,loadResidentMemory,type Activity,type MindSnapshot} from './
 import {readAnimalCheckpoint,count} from '@/app/animal-checkpoint';
 import {createCollaboration,CONTRACTS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, BREW_CONTACTS } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, VENUE_SITES, venueCells, CAFE_STOPS, type VenueId, BREW_CONTACTS } from '@/core/animal-layout';
 import { CIVIC_SITES,civicAt,civicOccupant,type CivicActivity } from '@/core/civic-layout';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit, usesRustleDoor, rustleDoorOwner,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
@@ -808,7 +808,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   let interiorStyle=0;
   let relaxVisits=0,exhibits=0,lastExhibit:Toy|null=null;
   const pendingExhibits:Toy[]=[];
-  const hasRoof=(style:number)=>{const cells=style===7?[[20,23],[21,23],[20,24],[21,24]]:style===8?[[26,25],[27,25]]:style===10?[[23,19],[24,19]]:[[19,18],[20,18]];return !!shapeNow&&cells.every(([x,z])=>shapeNow!.world.blocks.get(key(x!,1,z!))?.style===style);};
+  const hasRoof=(style:number)=>!!shapeNow&&Object.hasOwn(VENUE_SITES,style)&&venueCells(style as VenueId).every(([x,z])=>shapeNow!.world.blocks.get(key(x,1,z))?.style===style);
   let cafeService:BrewOrder|null=null,cleanRemaining=0;
   let localDoorOwner:string|undefined;
   let cafeServed=0,cafeCompleted=0,cafeOpen=false,cafeRevenue=0;
@@ -905,9 +905,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     const name=residentOf(p.id),mind=name?minds.metrics(name):null;
     const leisure=!!mind&&(mind.joy<45||mind.inspiration<35)&&!labPriority&&!studioPriority&&!time.isDawn;
     const cafeStop=camping||photoSite?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!studioPriority&&!time.isDawn&&wantsCoffee(p)))?'order':undefined);
-    const stop:TownStop = photoSite?PHOTO_SITES[photoSite]:camping?{label:'Whizwave 滨水营地',...(p.id===CORE_PREFIX+'Kiki'?CAMP_HOST:CAMP_GUEST)}:cafeStop==='counter'?{label:'Rustle 咖啡操作台',x:20.5,z:22.5}:
-      cafeStop==='order'?{label:'Rustle 点单区',x:21.5,z:22.5}:
-      cafeStop==='seat'?{label:'Rustle 露台座位',x:22.5,z:22.5}:
+    const stop:TownStop = photoSite?PHOTO_SITES[photoSite]:camping?{label:'Whizwave 滨水营地',...(p.id===CORE_PREFIX+'Kiki'?CAMP_HOST:CAMP_GUEST)}:cafeStop==='counter'?{label:'Rustle 咖啡操作台',...CAFE_STOPS.counter}:
+      cafeStop==='order'?{label:'Rustle 点单区',...CAFE_STOPS.order}:
+      cafeStop==='seat'?{label:'Rustle 露台座位',...CAFE_STOPS.seat}:
       labPriority||studioPriority||time.isDawn||!leisure&&p.trips%4<2?routine.work:routine.hobby;
     const studioWork=!camping&&!cafeStop&&p.id===CORE_PREFIX+'Pip'&&stop===routine.work;
     const labWork=!cafeStop&&p.id===CORE_PREFIX+'Nini'&&stop===routine.work;
@@ -1057,7 +1057,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const civicGoal=(p:Person,requested?:number):Goal|null=>{
     if(!nav||!router||!memoryEnabled||p.node<0||(requested===undefined&&p.trips%7!==0)||p.cafeRequest||p.cafePhase||p.localVisit||p.roofVisit)return null;
     const name=residentOf(p.id);if(!name||(!requested&&(name==='Milo'||name==='Lumi'))||outdoor.snapshot().guest||lab.snapshot().queued||studio.snapshot().queued||collaboration.snapshot().active)return null;
-    const ids=requested!==undefined?[requested]:name==='Nini'?[15,23,12]:name==='Pip'?[20,23,21]:[11,14,13,19];
+    const ids=requested!==undefined?[requested]:name==='Nini'||name==='Pip'?[23,11]:[11,23];
     const start=Math.floor(p.trips/7)%ids.length;
     for(let i=0;i<ids.length;i++){
       const id=ids[(start+i)%ids.length],site=CIVIC_SITES.find(s=>s.id===id);if(!site||site.kind==='home')continue;
@@ -2505,8 +2505,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             const blockedDoor=usesRustleDoor(v)&&localDoorOwner!==p.id;
             const motion=blockedDoor?{distance:0,moving:false,heading:undefined}:stepRoof(v,dt,day,Math.max(.48,p.speed));
             if(v.phase==='seated'&&v.style===7&&v.purpose==='work'){
-              const z=p.brewStage?Math.max(23.43,Math.min(23.80,BREW_CONTACTS[p.brewStage].z)):R.barista.z;
-              const x=p.brewStage?20.90:R.barista.x;
+              const z=p.brewStage?Math.max(VENUE_SITES[7].z+.43,Math.min(VENUE_SITES[7].z+.80,BREW_CONTACTS[p.brewStage].z)):R.barista.z;
+              const x=p.brewStage?VENUE_SITES[7].x+.90:R.barista.x;
               const dx=x-v.position.x,dz=z-v.position.z,d=Math.hypot(dx,dz),travel=Math.min(d,.28*dt);
               if(d>1e-8){v.position.x+=dx/d*travel;v.position.z+=dz/d*travel;}
             }

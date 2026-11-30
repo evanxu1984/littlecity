@@ -1,5 +1,5 @@
 import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
-import { RUSTLE_LAYOUT as R, STORE_FRONT as S, LAB_DOCK, WHIZWAVE_SERVICE as WZ, CAMP_LAYOUT } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, STORE_FRONT as S, LAB_DOCK, WHIZWAVE_SERVICE as WZ, CAMP_LAYOUT, VENUE_SITES, type VenueId } from '@/core/animal-layout';
 import { MeshBuilder, meshBounds, type MeshData } from '@/gen/mesh';
 import { civicForCells } from '@/core/civic-layout';
 import { civicInterior } from './civic-interiors';
@@ -22,10 +22,9 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
  const y0=Math.min(...s.cells.map(keyY))*CELL_H, cx=(x0+x1)/2,cz=(z0+z1)/2;
  const originalRoof=meshBounds(original).max[1];if(!Number.isFinite(originalRoof))return original;
  // Only the four authored single-storey rectangles replace their residential shell.
- const authored=style===7?x0===20&&z0===23&&x1===22&&z1===25&&s.cells.length===4:
- style===8?x0===26&&z0===25&&x1===28&&z1===26&&s.cells.length===2:
- style===9?x0===19&&z0===18&&x1===21&&z1===19&&s.cells.length===2:
- x0===23&&z0===19&&x1===25&&z1===20&&s.cells.length===2;
+ const v=VENUE_SITES[style as VenueId];
+ const authored=plan.world.seed===1984&&x0===v.x&&z0===v.z&&x1===v.x+v.w&&z1===v.z+v.d&&s.cells.length===v.w*v.d;
+ if(!authored)return original;
  const cutaway=authored&&interiorStyle===style;
  const roof=authored?y0+(style===7?1.10:style===9?1.12:style===8?.99:1.08):originalRoof;
  const b=new MeshBuilder({ink:'landmark-'+s.id});if(!authored)b.add(original);
@@ -45,6 +44,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    const beam=(c:string,u:number,v:number,w:number,h:number)=>axis==='z'?box(c,u,v,fixed,w,h,t):box(c,fixed,v,u,t,h,w);
    beam(base,(a+d)/2,y0+.035,d-a,.05);
    if(!cutaway)beam(base,(a+d)/2,hi,d-a,roof-hi);
+   if(entry&&axis==='z'&&!cutaway){const center=style===7?x0+1.25:cx,half=.33;for(const [l,h] of [[a,center-half],[center+half,d]]){if(h!>l!){beam(frame,l!,lo,.065,hi-lo);beam(frame,h!,lo,.065,hi-lo);if(!open)glass(axis,fixed,l!+.035,h!-.035,lo,hi,side);}}return;}
    const span=(d-a)/divisions;
    if(!cutaway)for(let i=0;i<=divisions;i++)beam(frame,a+i*span,lo,.065,hi-lo);
    if(cutaway)return;
@@ -107,18 +107,18 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      round('#c6d2d2',R.indoorSteam.x,R.indoorSteam.y,R.indoorSteam.z,.008,.07);
      box('#d1d9d8',R.indoorSteam.x-.015,R.indoorSteam.y,R.indoorSteam.z,.032,.009,.009);
      // Side grinder, low pastry case and a clearly open pickup section.
-     round('#546967',c.x,c.y,23.29,.042,.075);
-     round('#83634a',c.x,c.y+.075,23.29,.037,.045);
-     box('#9d7755',c.x,c.y,24.12,.20,.025,.22);
-     for(const dz of [-.05,.05])round('#d49a58',c.x,c.y+.025,24.12+dz,.032,.030);
-     glass('x',c.x+.10,24.01,24.23,c.y+.025,c.y+.09,1);
-     box('#d3b38f',c.x,c.y+.09,24.12,.20,.012,.22);
+     round('#546967',c.x,c.y,z0+.29,.042,.075);
+     round('#83634a',c.x,c.y+.075,z0+.29,.037,.045);
+     box('#9d7755',c.x,c.y,z0+1.12,.20,.025,.22);
+     for(const dz of [-.05,.05])round('#d49a58',c.x,c.y+.025,z0+1.12+dz,.032,.030);
+     glass('x',c.x+.10,z0+1.01,z0+1.23,c.y+.025,c.y+.09,1);
+     box('#d3b38f',c.x,c.y+.09,z0+1.12,.20,.012,.22);
      // Pickup mat, no tall equipment between the two faces.
      box('#82a69a',c.x,c.y+.002,R.pickup.z,.19,.006,.18);
      // Back counter for spare cups, supplies and storage rather than the main machine.
-     box('#af9475',20.20,y0+.05,24.01,.26,.30,1.03);
-     box('#e7cda7',20.20,y0+.35,24.01,.28,.05,1.06);
-     for(let i=0;i<4;i++)round('#fff3dc',20.20,y0+.40,23.85+i*.13,.031,.047);
+     box('#af9475',x0+.20,y0+.05,z0+1.01,.26,.30,1.03);
+     box('#e7cda7',x0+.20,y0+.35,z0+1.01,.28,.05,1.06);
+     for(let i=0;i<4;i++)round('#fff3dc',x0+.20,y0+.40,z0+.85+i*.13,.031,.047);
      // Clear the north entrance and pickup lane; keep seating in the south.
      for(const z of authored?[z1-.45]:[z0+.48,z1-.48])table(x1-.94,z,'#dfbd92');
      if(!cutaway)for(const z of [z0+.58,z1-.58]){box('#725d47',cx,roof-.40,z,.018,.32,.018);b.with({pattern:25},()=>round('#fff1c0',cx,roof-.43,z,.10,.055));}
@@ -299,7 +299,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    round('#493328',cx,roof+.56,cz,.30,.08);}
    box('#e5c79c',cx,authored?roof-.26:y0+.59,z1+.15,x1-x0-.12,.10,.40);
    for(const dx of [-.65,0,.65])box('#a86e48',cx+dx,authored?roof-.25:y0+.60,z1+.15,.10,.035,.40);
-   sign('RUSTLE','#795039',authored?roof-.19:y0+.72);}
+   sign('RUSTLE','#087f80',authored?roof-.19:y0+.72);}
    // Outdoor service terrace on the north side; positions match navigable service nodes.
    // Furniture is kept to the side of each walking cell.
    const terrace=z0-.5;

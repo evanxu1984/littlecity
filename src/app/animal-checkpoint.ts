@@ -1,7 +1,7 @@
 // Scenario-specific, atomic checkpoint. Legacy Little City saves remain separate.
 import {encodeTown,decodeTown} from '@/world/save';
 import type {World} from '@/core/world';
-export const ANIMAL_SAVE_KEY='animal-town-v4:checkpoint:v1';
+export const ANIMAL_SAVE_KEY='animal-town-v53:checkpoint:v1';
 export const ANIMAL_LAYOUT_BACKUP_KEY=ANIMAL_SAVE_KEY+':before-living-space';
 export interface AnimalCheckpoint {version:1;world:string;phase:number;seconds:number;life:unknown;photos:Record<string,string>;}
 export const count=(v:unknown,max=1000000):number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?Math.min(v,max):0;

@@ -1,5 +1,5 @@
 // Relationship changes are based on simulation events, not a random timer.
-import { CAMP_LAYOUT } from '@/core/animal-layout';
+import { CAMP_LAYOUT,venuePoint } from '@/core/animal-layout';
 export const RESIDENTS=['Milo','Nini','Kiki','Pip','Lumi'] as const;
 export type Resident=typeof RESIDENTS[number];
 export type SocialEvent='chat'|'coffee'|'outing'|'visit'|'cooperate'|'gift';
@@ -29,8 +29,8 @@ export function createSocial(onRecord?:(memory:SocialMemory)=>void){
 // One shared rendezvous: real ground destinations, two or three participants.
 export const MEETING_SITES={
  plaza:{label:'中央广场',spots:[{x:24.5,z:23.5},{x:25.5,z:23.5},{x:25.5,z:24.5}]},
- rustle:{label:'Rustle 咖啡馆外街角',spots:[{x:23.5,z:22.5},{x:23.5,z:23.5}]},
- lab:{label:'AI Lab 外步道',spots:[{x:21.5,z:19.5},{x:21.5,z:20.5}]},
+ rustle:{label:'Rustle 咖啡馆外街角',spots:[venuePoint(7,2.5,-1.5),venuePoint(7,3.5,-1.5)]},
+ lab:{label:'AI Lab 外步道',spots:[venuePoint(9,2.5,1.5),venuePoint(9,2.5,2.5)]},
  outdoor:{label:'Whizwave 营地入口',spots:[{x:25.5,z:26.5},{x:26.5,z:27.5}]},
  studio:{label:'Studio 展厅外',spots:[{x:24.5,z:20.5},{x:25.5,z:20.5}]},
  waterfront:{label:'滨水散步道',spots:CAMP_LAYOUT.waterfrontMeeting}

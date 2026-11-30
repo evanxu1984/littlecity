@@ -46,13 +46,13 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   const p=createPhotoJournal();p.assign('rustle');p.step(4,true,'rustle',12,'日间',()=> 'test');const p2=createPhotoJournal();p2.restore(p.snapshot());expect(p2.snapshot().records).toEqual(p.snapshot().records);expect(p2.pending()).toBeNull();
  });
  it('returns interrupted terrace and interior routes continuously',()=>{
-  for(const dt of [.016,.1,.5])for(const route of [createRoofVisit({x:22.5,y:.8,z:22.5}),createLocalVisit(8,'relax',{x:26.5,y:.8,z:26.3}),createLocalVisit(10,'exhibit',{x:23.5,y:.8,z:20.3}),createLocalVisit(7,'work',{x:20.5,y:.8,z:22.5})]){
+  for(const dt of [.016,.1,.5])for(const route of [createRoofVisit({x:20.5,y:.8,z:24.5}),createLocalVisit(8,'relax',{x:26.5,y:.8,z:26.3}),createLocalVisit(10,'exhibit',{x:23.5,y:.8,z:20.3}),createLocalVisit(7,'work',{x:18.5,y:.8,z:24.5})]){
    const start={...route.position};let t=0;while(route.phase!=='done'&&t<150){const p={...route.position};stepRoof(route,dt,t<7,.6);expect(Math.hypot(route.position.x-p.x,route.position.y-p.y,route.position.z-p.z)).toBeLessThanOrEqual(.6*dt+1e-6);t+=dt;}
    expect(route.phase).toBe('done');expect(route.position).toEqual(start);
   }
  });
  it('reserves the shared café door and interpolates the single cup transfer',()=>{
-  const a={id:'Milo',localVisit:createLocalVisit(7,'work',{x:20.5,y:.8,z:22.5})},b={id:'Nini',localVisit:createLocalVisit(7,'pickup',{x:21.5,y:.8,z:22.5})};
+  const a={id:'Milo',localVisit:createLocalVisit(7,'work',{x:18.5,y:.8,z:24.5})},b={id:'Nini',localVisit:createLocalVisit(7,'pickup',{x:19.5,y:.8,z:24.5})};
   expect(usesRustleDoor(a.localVisit)).toBe(true);
   const owner=rustleDoorOwner([a,b]);expect(owner).toBeTruthy();
   expect(rustleDoorOwner([b,a],owner)).toBe(owner);
@@ -62,7 +62,7 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   expect(pickupCupBlend(0)).toBe(0);expect(pickupCupBlend(.5)).toBe(.5);expect(pickupCupBlend(1)).toBe(1);
  });
  it('keeps Rustle pickup inside the door and returns continuously',()=>{
-  const start={x:21.5,y:.8,z:22.5},v=createLocalVisit(7,'pickup',start);
+  const start={x:19.5,y:.8,z:24.5},v=createLocalVisit(7,'pickup',start);
   expect(canHandoff(R.barista,start)).toBe(false);expect(canHandoff(R.barista,R.pickup)).toBe(true);
   const service=venueHeading(R.barista,R.pickup),machine=venueHeading(R.barista,R.indoorMachine);
   expect(service).toBeCloseTo(Math.PI/2);expect(Math.abs(machine-service)).toBeLessThan(Math.PI/3);
@@ -86,7 +86,7 @@ describe('Animal Town 5.1 release checkpoint',()=>{
  });
  it('only cuts away a focused ground-floor resident, never an occupied roof',()=>{
   expect(followCutaway(R.barista)).toBe(7);expect(followCutaway(R.barista,[7])).toBe(0);
-  expect(followCutaway({...R.barista,y:2})).toBe(0);expect(followCutaway({x:21.5,y:.8,z:22.5})).toBe(0);
+  expect(followCutaway({...R.barista,y:2})).toBe(0);expect(followCutaway({x:19.5,y:.8,z:24.5})).toBe(0);
   for(const style of [8,9,10] as const)expect(followCutaway(WORK_VENUES[style].work)).toBe(style);
   expect(isAnimalRetailSite(1984,17,23)).toBe(true);expect(isAnimalRetailSite(1,17,23)).toBe(false);
  });
@@ -139,8 +139,8 @@ describe('Animal Town actual map integration',()=>{
     if(target[0]===.04)expect(a.error).toBeLessThan(1e-5);else expect(a.error).toBeGreaterThan(0);
   }
  });
- it('provides thirteen authored civilian interiors without changing saved house styles',()=>{
-  const town=resolveScenario(scenario);expect(CIVIC_SITES).toHaveLength(13);
+ it('provides five retained civilian interiors without changing saved house styles',()=>{
+  const town=resolveScenario(scenario);expect(CIVIC_SITES).toHaveLength(5);
   for(const site of CIVIC_SITES){
    const cells=[];for(let dx=0;dx<site.w;dx++)for(let dz=0;dz<site.d;dz++)for(let y=1;y<=site.floors;y++){const k=key(site.x+dx,y,site.z+dz);cells.push(k);expect(town.world.blocks.get(k)?.style).toBe(site.style);}
    expect(civicForCells(town.world.seed,cells,site.style)?.id).toBe(site.id);

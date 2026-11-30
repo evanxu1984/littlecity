@@ -1,26 +1,38 @@
-// Shared authored venue anchors, in world units.
+// V5.3 venue registry: existing footprint geometry, new world placement.
+export const VENUE_SITES={
+ 7:{x:18,z:25,w:2,d:2,name:'Rustle'},
+ 8:{x:26,z:25,w:2,d:1,name:'Whizwave'},
+ 9:{x:26,z:20,w:2,d:1,name:'AI Lab'},
+ 10:{x:23,z:19,w:2,d:1,name:'Studio'},
+} as const;
+export type VenueId=keyof typeof VENUE_SITES;
+export function venuePoint(style:VenueId,x:number,z:number){const site=VENUE_SITES[style];return {x:site.x+x,z:site.z+z};}
+export function venueCells(style:VenueId){const v=VENUE_SITES[style];return Array.from({length:v.w*v.d},(_,i)=>[v.x+i%v.w,v.z+Math.floor(i/v.w)] as const);}
+export const HILL={x:20,z:12,foot:{x:20.5,z:17.5},summit:{x:20.5,z:12.5}} as const;
+export const HARBOR={shore:{x:29.5,z:27.5},tip:{x:32.5,z:27.5},cells:[[30,27],[31,27],[32,27],[32,28]]} as const;
+export const CAFE_STOPS={counter:venuePoint(7,.5,-.5),order:venuePoint(7,1.5,-.5),seat:venuePoint(7,2.5,-.5)} as const;
 export type VenuePoint={x:number;y:number;z:number};
 export const RUSTLE_LAYOUT={
- floor:.85, entry:{x:21.25,z:23.035}, approach:{x:21.25,z:22.5},
- inside:{x:21.25,y:.85,z:23.13},staffEntry:{x:20.82,y:.85,z:23.13},guestEntry:{x:21.42,y:.85,z:23.13},barista:{x:20.82,y:.85,z:23.72},pickup:{x:21.42,y:.85,z:23.72},
- counter:{x:21.12,y:1.20,z:23.76,width:.24,depth:1.08},display:{x:20.20,y:1.20,z:23.60},
- indoorMachine:{x:21.12,y:1.20,z:23.46},outdoorMachine:{x:20.90,y:1.20,z:22.38},
+ floor:.85, entry:{x:VENUE_SITES[7].x+1.25,z:VENUE_SITES[7].z+0.035}, approach:{x:VENUE_SITES[7].x+1.25,z:VENUE_SITES[7].z+-0.5},
+ inside:{x:VENUE_SITES[7].x+1.25,y:.85,z:VENUE_SITES[7].z+0.13},staffEntry:{x:VENUE_SITES[7].x+0.82,y:.85,z:VENUE_SITES[7].z+0.13},guestEntry:{x:VENUE_SITES[7].x+1.42,y:.85,z:VENUE_SITES[7].z+0.13},barista:{x:VENUE_SITES[7].x+0.82,y:.85,z:VENUE_SITES[7].z+0.72},pickup:{x:VENUE_SITES[7].x+1.42,y:.85,z:VENUE_SITES[7].z+0.72},
+ counter:{x:VENUE_SITES[7].x+1.12,y:1.20,z:VENUE_SITES[7].z+0.76,width:.24,depth:1.08},display:{x:VENUE_SITES[7].x+0.2,y:1.20,z:VENUE_SITES[7].z+0.6},
+ indoorMachine:{x:VENUE_SITES[7].x+1.12,y:1.20,z:VENUE_SITES[7].z+0.46},outdoorMachine:{x:VENUE_SITES[7].x+0.9,y:1.20,z:VENUE_SITES[7].z+-0.62},
  indoorScale:{x:.90,y:.68,z:.90},outdoorScale:{x:.88,y:.60,z:.85},
- indoorExtract:{x:21.012,y:1.2748,z:23.46},indoorSteam:{x:21.012,y:1.251,z:23.595},outdoorExtract:{x:20.8208,y:1.269,z:22.3035},
- outdoorSteam:{x:20.8296,y:1.251,z:22.5211},maxHandoffDistance:.62,
+ indoorExtract:{x:VENUE_SITES[7].x+1.012,y:1.2748,z:VENUE_SITES[7].z+0.46},indoorSteam:{x:VENUE_SITES[7].x+1.012,y:1.251,z:VENUE_SITES[7].z+0.595},outdoorExtract:{x:VENUE_SITES[7].x+0.8208,y:1.269,z:VENUE_SITES[7].z+-0.6965},
+ outdoorSteam:{x:VENUE_SITES[7].x+0.8296,y:1.251,z:VENUE_SITES[7].z+-0.4789},maxHandoffDistance:.62,
 } as const;
 // Authored 2×1 storefronts. X offsets are relative to the west wall.
 export type WorkVenue=8|9|10;
 export const STORE_FRONT={left:.33,right:1.67,fixtureMaxWidth:.62,entryX:1,entryHalfWidth:.33,worktop:.40,staffClearance:.14} as const;
 export const WORK_VENUES={
  8:{origin:{x:26,z:25},work:{x:26.85,y:.85,z:25.22},target:{x:26.85,y:1.20,z:25.56}},
- 9:{origin:{x:19,z:18},work:{x:19.52,y:.85,z:18.78},target:{x:19.52,y:1.22,z:18.30}},
+ 9:{origin:venuePoint(9,0,0),work:{...venuePoint(9,.52,.78),y:.85},target:{...venuePoint(9,.52,.30),y:1.22}},
  10:{origin:{x:23,z:19},work:{x:23.44,y:.85,z:19.78},target:{x:23.44,y:1.215,z:19.30}},
 } as const;
 export const WHIZWAVE_SERVICE={x:26.85,z:25.56,sideX:27.32,guest:{x:26.85,y:.85,z:25.90}} as const;
 export const STUDIO_DISPLAY={x:24.67,y:1.203,z:20.07,spacing:.18,scale:.78} as const;
 export const STUDIO_PROTOTYPE=WORK_VENUES[10].target;
-export const LAB_DOCK={x:19.5,z:19.5} as const;
+export const LAB_DOCK=venuePoint(9,.5,1.5);
 // Keep stationary activities off the centre of the waterfront walking lane.
 // The campsite's north apron is accessible from the existing two path cells.
 export const CAMP_LAYOUT={
@@ -36,7 +48,7 @@ export const PUBLIC_LAYOUT={
 // Focus mode only cuts the building containing the selected resident.
 export function followCutaway(p:VenuePoint,blocked:readonly number[]=[]):number{
  if(p.y<.79||p.y>1.05)return 0;
- const venues=[[7,20,23,2,2],[8,26,25,2,1],[9,19,18,2,1],[10,23,19,2,1]] as const;
+ const venues=([7,8,9,10] as const).map(style=>{const v=VENUE_SITES[style];return [style,v.x,v.z,v.w,v.d] as const;});
  return venues.find(([style,x,z,w,d])=>!blocked.includes(style)&&p.x>x+.04&&p.x<x+w-.04&&p.z>z+.04&&p.z<z+d-.04)?.[0]??0;
 }
 // Limit compact shop dressing to authored civic/retail sites, not base-game towns.
@@ -45,16 +57,16 @@ export const isAnimalRetailSite=(seed:number,x:number,z:number)=>seed===1984&&[
 ].some(([a,b])=>x===a&&z===b);
 // Equipment-side interaction targets; hand anchors, not mesh centres.
 export const BREW_CONTACTS={
- grind:{x:21.00,y:1.275,z:23.29},tamp:{x:21.00,y:1.25,z:23.46},
- extract:{x:21.00,y:1.29,z:23.46},water:{x:21.00,y:1.26,z:23.55},
- steam:{x:21.00,y:1.28,z:23.595},pour:{x:21.01,y:1.26,z:23.72},
- handoff:{x:21.08,y:1.255,z:23.72},clean:{x:21.00,y:1.215,z:23.80},
+ grind:{x:VENUE_SITES[7].x+1,y:1.275,z:VENUE_SITES[7].z+0.29},tamp:{x:VENUE_SITES[7].x+1,y:1.25,z:VENUE_SITES[7].z+0.46},
+ extract:{x:VENUE_SITES[7].x+1,y:1.29,z:VENUE_SITES[7].z+0.46},water:{x:VENUE_SITES[7].x+1,y:1.26,z:VENUE_SITES[7].z+0.55},
+ steam:{x:VENUE_SITES[7].x+1,y:1.28,z:VENUE_SITES[7].z+0.595},pour:{x:VENUE_SITES[7].x+1.01,y:1.26,z:VENUE_SITES[7].z+0.72},
+ handoff:{x:VENUE_SITES[7].x+1.08,y:1.255,z:VENUE_SITES[7].z+0.72},clean:{x:VENUE_SITES[7].x+1,y:1.215,z:VENUE_SITES[7].z+0.8},
 } as const;
-export const PICKUP_TRAY={x:21.12,y:1.208,z:23.72} as const;
-export const PICKUP_GRIP={x:21.22,y:1.255,z:23.72} as const;
+export const PICKUP_TRAY={x:VENUE_SITES[7].x+1.12,y:1.208,z:VENUE_SITES[7].z+0.72} as const;
+export const PICKUP_GRIP={x:VENUE_SITES[7].x+1.22,y:1.255,z:VENUE_SITES[7].z+0.72} as const;
 // Smooth transition: the producer owns the cup until the settled sale.
 export function pickupCupBlend(progress:number):number{const t=Math.max(0,Math.min(1,progress));return t*t*(3-2*t);}
-export const WORK_CONTACTS={8:{x:26.85,y:1.23,z:25.44},9:{x:19.40,y:1.24,z:18.41},10:{x:23.44,y:1.24,z:19.44}} as const;
+export const WORK_CONTACTS={8:{x:26.85,y:1.23,z:25.44},9:{...venuePoint(9,.40,.41),y:1.24},10:{x:23.44,y:1.24,z:19.44}} as const;
 export const venueHeading=(a:VenuePoint,b:VenuePoint)=>Math.atan2(b.x-a.x,b.z-a.z);
 export function canHandoff(a:VenuePoint,b:VenuePoint):boolean{
  return (a.z>=RUSTLE_LAYOUT.entry.z)===(b.z>=RUSTLE_LAYOUT.entry.z)&&Math.abs(a.y-b.y)<.12&&Math.hypot(a.x-b.x,a.z-b.z)<=RUSTLE_LAYOUT.maxHandoffDistance;

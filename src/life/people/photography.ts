@@ -1,20 +1,22 @@
 // Lumi's local photo journal. Records are created only after reaching an authored viewpoint.
-import { CAMP_LAYOUT } from '@/core/animal-layout';
-export type PhotoSite='square'|'waterfront'|'rustle'|'lab'|'studio'|'camp'|'rustle-roof'|'lab-roof'|'outdoor-roof'|'studio-roof';
+import { CAMP_LAYOUT,VENUE_SITES,HILL,HARBOR } from '@/core/animal-layout';
+export type PhotoSite='hill'|'harbor'|'square'|'waterfront'|'rustle'|'lab'|'studio'|'camp'|'rustle-roof'|'lab-roof'|'outdoor-roof'|'studio-roof';
 export type PhotoStage='frame'|'focus'|'shoot';
 export const PHOTO_SITES:Record<PhotoSite,{label:string;x:number;z:number;tx:number;tz:number;yaw:number;height?:number;pitch?:number}> = {
+ hill:{label:'山脚步道',...HILL.foot,tx:HILL.x,tz:HILL.z,yaw:25},
+ harbor:{label:'生活码头',...HARBOR.shore,tx:HARBOR.tip.x,tz:HARBOR.tip.z,yaw:45},
  square:{label:'中央广场',x:24.5,z:23.5,tx:25, tz:22.5,yaw:0},
  waterfront:{label:'滨水花园',x:29.5,z:26.5,tx:30,tz:27.5,yaw:210},
- rustle:{label:'Rustle 咖啡馆',x:23.5,z:22.5,tx:21.5,tz:22.7,yaw:90},
- lab:{label:'AI Creative Lab',x:21.5,z:19.5,tx:20.1,tz:19.4,yaw:90},
+ rustle:{label:'Rustle 咖啡馆',x:VENUE_SITES[7].x+3.5,z:VENUE_SITES[7].z-1.5,tx:VENUE_SITES[7].x+1.5,tz:VENUE_SITES[7].z-.3,yaw:90},
+ lab:{label:'AI Creative Lab',x:VENUE_SITES[9].x+2.5,z:VENUE_SITES[9].z+1.5,tx:VENUE_SITES[9].x+1.1,tz:VENUE_SITES[9].z+1.4,yaw:90},
  studio:{label:'Studio 潮玩工坊',x:25.5,z:20.5,tx:24,tz:20.1,yaw:90},
  camp:{label:'Whizwave 滨水营地',...CAMP_LAYOUT.photo,tx:29,tz:28.4,yaw:260},
- 'rustle-roof':{label:'Rustle · 二层露台取景',x:23.5,z:22.5,tx:21,tz:24,yaw:25,height:2.45,pitch:58},
- 'lab-roof':{label:'AI Lab · 无人机平台取景',x:21.5,z:19.5,tx:20,tz:18.5,yaw:25,height:2.45,pitch:58},
+ 'rustle-roof':{label:'Rustle · 二层露台取景',x:VENUE_SITES[7].x+3.5,z:VENUE_SITES[7].z-1.5,tx:VENUE_SITES[7].x+1,tz:VENUE_SITES[7].z+1,yaw:25,height:2.45,pitch:58},
+ 'lab-roof':{label:'AI Lab · 无人机平台取景',x:VENUE_SITES[9].x+2.5,z:VENUE_SITES[9].z+1.5,tx:VENUE_SITES[9].x+1,tz:VENUE_SITES[9].z+.5,yaw:25,height:2.45,pitch:58},
  'outdoor-roof':{label:'Whizwave · 泡池天台取景',x:27.5,z:27.5,tx:27,tz:25.5,yaw:25,height:2.45,pitch:58},
  'studio-roof':{label:'Studio · 天台展览取景',x:25.5,z:20.5,tx:24,tz:19.5,yaw:25,height:2.45,pitch:58}
 };
-const ORDER:PhotoSite[]=['square','rustle-roof','lab','lab-roof','studio','studio-roof','camp','outdoor-roof','waterfront','rustle'];
+const ORDER:PhotoSite[]=['hill','harbor','square','rustle-roof','lab','lab-roof','studio','studio-roof','camp','outdoor-roof','waterfront','rustle'];
 export interface PhotoRecord {id:number;site:PhotoSite;title:string;detail:string;seconds:number;light:string;}
 export interface PhotoSnapshot {open:boolean;target:PhotoSite|null;activeTarget:PhotoSite|null;queued:PhotoSite|null;stage?:PhotoStage;progress:number;count:number;records:PhotoRecord[];}
 export function createPhotoJournal(){

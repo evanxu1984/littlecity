@@ -25,7 +25,7 @@ import { easeIn } from '../motion/ease';
 import { setOccupied } from '../dusk/occupancy';
 import { type Crowd, type Person } from './crowd';
 import { MENU, type Drink, type BrewStage } from './rustle';
-import { RUSTLE_LAYOUT as R, STUDIO_DISPLAY as D, STUDIO_PROTOTYPE as P, BREW_CONTACTS, WORK_CONTACTS, PICKUP_TRAY, PICKUP_GRIP, pickupCupBlend } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, STUDIO_DISPLAY as D, STUDIO_PROTOTYPE as P, VENUE_SITES, venueCells, CAFE_STOPS, BREW_CONTACTS, WORK_CONTACTS, PICKUP_TRAY, PICKUP_GRIP, pickupCupBlend } from '@/core/animal-layout';
 import { civicAt,civicOccupant } from '@/core/civic-layout';
 import type { LabStage,LabSnapshot } from './ai-lab';
 import type { DroneSnapshot } from './rooftop';
@@ -556,7 +556,7 @@ function updateRoofLife(state:State,stage:LifeStage,seconds:number):void{
  const activities=state.crowd.roofActivities;
  const inventory=state.crowd.collaboration?.received;
  state.deliveredDisplay??=new Map();
- for(const [owner,toy,present,x,y,z] of [['Milo','rustle',state.rustlePresent,R.display.x,R.display.y,R.display.z],['Kiki','whizwave',state.poolPresent,27.70,1.475,25.36],['Nini','bear',state.labPresent,20.70,1.455,18.32]] as const){
+ for(const [owner,toy,present,x,y,z] of [['Milo','rustle',state.rustlePresent,R.display.x,R.display.y,R.display.z],['Kiki','whizwave',state.poolPresent,27.70,1.475,25.36],['Nini','bear',state.labPresent,VENUE_SITES[9].x+1.70,1.455,VENUE_SITES[9].z+.32]] as const){
    const count=inventory?.[owner][toy]??0,show=!!present&&count>0;
    let h=state.deliveredDisplay.get(owner);if(show&&!h){h=stage.spawnMesh(collectibleMesh(toy,false),[.75,0,0,0,0,.75,0,0,0,0,.75,0,x,y,z,1]);state.deliveredDisplay.set(owner,h);}h?.setVisible(show);
  }
@@ -816,7 +816,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   const effect=brew==='extract'?'stream':brew==='steam'?'steam':null;
   if(d.brewFx&&(d.brewFxKind!==effect||!effect)){d.brewFx.release();d.brewFx=null;}
   const indoorBrew=p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';
-  if(effect&&(indoorBrew||Math.abs(p.x-20.5)<.4&&Math.abs(p.z-22.5)<.4)){
+  if(effect&&(indoorBrew||Math.abs(p.x-CAFE_STOPS.counter.x)<.4&&Math.abs(p.z-CAFE_STOPS.counter.z)<.4)){
     const t=p.brewProgress??0,steam=effect==='steam';
     const anchor=indoorBrew?(steam?R.indoorSteam:R.indoorExtract):steam?R.outdoorSteam:R.outdoorExtract;
     const m=[1,0,0,0,0,steam?.6+t*.4:indoorBrew?.28:.10,0,0,0,0,1,0,anchor.x,anchor.y,anchor.z,1];
@@ -989,8 +989,8 @@ export default defineSystem<State>({
     return { crowd, town, drawn, bubbleMesh: null, lineMesh: null, standIns: [], tick: -1, fresh: true, unsubscribe, art: null };
   },
   sync(state, next, _prev, ctx) {
-    state.rustlePresent=[[20,23],[21,23],[20,24],[21,24]].every(([x,z])=>next.shape.world.blocks.get(key(x!,1,z!))?.style===7);
-    state.labPresent=next.shape.world.blocks.get(key(19,1,18))?.style===9&&next.shape.world.blocks.get(key(20,1,18))?.style===9;
+    state.rustlePresent=venueCells(7).every(([x,z])=>next.shape.world.blocks.get(key(x!,1,z!))?.style===7);
+    state.labPresent=venueCells(9).every(([x,z])=>next.shape.world.blocks.get(key(x,1,z))?.style===9);
     state.poolPresent=next.shape.world.blocks.get(key(26,1,25))?.style===8&&next.shape.world.blocks.get(key(27,1,25))?.style===8;
     state.studioPresent=next.shape.world.blocks.get(key(23,1,19))?.style===10&&next.shape.world.blocks.get(key(24,1,19))?.style===10;
     if (!next.dressing) {

@@ -57,7 +57,7 @@ import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
 import { createInterface, type Interface } from '@/ui/interface';
 import { loadTown } from '@/world/save';
-import {readAnimalCheckpoint,writeAnimalCheckpoint,migratePristineLayout} from './animal-checkpoint';
+import {readAnimalCheckpoint,writeAnimalCheckpoint} from './animal-checkpoint';
 import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
@@ -130,10 +130,7 @@ if (shared?.ok) {
 } else if (scn) {
   const built = buildScenario(scn);
   animalCheckpoint=scn.name==='animal-town-v4'?readAnimalCheckpoint(storage(),built.world.seed):null;
-  if(animalCheckpoint&&scn.name==='animal-town-v4'){
-    const {legacyAnimalScenario}=await import('../../scenarios/core/animal-town-v4.scenario');
-    animalCheckpoint=migratePristineLayout(storage(),animalCheckpoint,buildScenario(legacyAnimalScenario()).world,built.world);
-  }
+
   start = { world: animalCheckpoint?.world??built.world, terrain: built.terrain, resolve: scenarioResolveOptions(scn) };
   scenarioCamera = built.cameras[0];
 } else if (saved) {
@@ -300,9 +297,9 @@ view.setCamera(scenarioCamera ?? homeCamera());
 
 // Animal Town: camera-anchored bilingual landmark wayfinding.
 const landmarkSites = [
-  { name:'Rustle', sub:'咖啡馆', x:21,z:24, color:'#8b5437', floor:1 },
+  { name:'Rustle', sub:'咖啡馆', x:19,z:26, color:'#8b5437', floor:1 },
   { name:'WHIZWAVE', sub:'户外生活', x:27,z:25.5, color:'#336b58', floor:1 },
-  { name:'AI Creative Lab', sub:'AI 创意实验室', x:20,z:18.5, color:'#375f85', floor:1 },
+  { name:'AI Creative Lab', sub:'AI 创意实验室', x:27,z:20.5, color:'#375f85', floor:1 },
   { name:'Studio', sub:'潮玩工坊', x:24,z:19.5, color:'#825c91', floor:1 },
 ] as const;
 const landmarkLayer = document.createElement('div');
@@ -496,7 +493,7 @@ const rustleFeedback=document.createElement('div');rustleFeedback.setAttribute('
 for(const el of [rustleGuest,rustleDrink,rustleSeat,rustleInvite])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #d4c1a9',borderRadius:'6px',padding:'4px',color:'#5d4634',background:'#fffaf0',font:'12px system-ui'});
 rustleInvite.addEventListener('click',()=>{const drink=rustleDrink.value as import('@/life/people/rustle').Drink;const ok=crowdOf(view.stage)?.requestCoffee?.(rustleGuest.value,drink,rustleSeat.value==='auto'?undefined:rustleSeat.value==='roof');rustleFeedback.textContent=ok?'已安排，居民将在当前活动结束后前来。':'暂时无法安排：咖啡馆休息、居民已有订单或道路不通。';});
 rustleBody.append(rustleStatus,rustleProgress,rustleGuest,rustleDrink,rustleSeat,rustleInvite,rustleFeedback);
-rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;photoBody.hidden=true;labBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[21.4,1.5,22.8],zoom:8.5,pitch:35});});
+rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;photoBody.hidden=true;labBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[19.4,1.5,25.8],zoom:8.5,pitch:35});});
 rustlePanel.append(rustleTitle,rustleBody);landmarkLayer.append(rustlePanel);
 let rustleText='';
 function updateRustle():void{
@@ -522,7 +519,7 @@ const droneDispatch=document.createElement('button'),droneTrack=document.createE
 for(const el of [droneDispatch,droneTrack]){el.type='button';Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #a9c4ce',borderRadius:'6px',padding:'5px',color:'#385469',background:'#f0f8fa',font:'12px system-ui'});}
 droneDispatch.textContent='派遣无人机巡检';droneTrack.textContent='查看无人机';
 const labFeedback=document.createElement('div');labFeedback.setAttribute('aria-live','polite');
-labTitle.addEventListener('click',()=>{labBody.hidden=!labBody.hidden;photoBody.hidden=true;rustleBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!labBody.hidden)view.setCamera({target:[20,1.5,19.2],zoom:8.5,pitch:35});});
+labTitle.addEventListener('click',()=>{labBody.hidden=!labBody.hidden;photoBody.hidden=true;rustleBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!labBody.hidden)view.setCamera({target:[27,1.5,21.2],zoom:8.5,pitch:35});});
 labResearch.addEventListener('click',()=>{labFeedback.textContent=crowdOf(view.stage)?.requestResearch?.()?'研发已安排，等待 Nini 到岗。':'暂时无法开始，请等待当前任务结束、机器人归位。';});
 labDispatch.addEventListener('click',()=>{labFeedback.textContent=crowdOf(view.stage)?.dispatchRobot?.()?'已规划去程与返程，开始巡检。':'尚未就绪、任务进行中或没有可通行路线。';});
 labTrack.addEventListener('click',()=>{const r=crowdOf(view.stage)?.lab?.robot;if(r?.visible){followingCast=false;view.setCamera({target:[r.x,r.y/.8+.2,r.z],zoom:9,pitch:35});}});
@@ -771,7 +768,7 @@ function setInterior(style:number):void{
  interiorStyle=style;renderedInterior=style;view.setLandmarkInterior?.(style);crowd?.setInteriorStyle?.(style);
  for(const [id,b] of interiorButtons)b.textContent=id===style?'恢复屋顶':'查看室内 · 隐藏屋顶';
 }
-for(const [page,style,x,z] of [['rustle',7,21,24],['lab',9,20,18.5],['outdoor',8,27,25.5],['studio',10,24,19.5]] as const){
+for(const [page,style,x,z] of [['rustle',7,19,26],['lab',9,27,20.5],['outdoor',8,27,25.5],['studio',10,24,19.5]] as const){
  const b=document.createElement('button');b.type='button';b.textContent='查看室内 · 隐藏屋顶';
  Object.assign(b.style,{width:'100%',padding:'8px',marginBottom:'8px',border:'1px solid #d8dfd2',borderRadius:'8px',background:'#edf3ea',color:'#345345'});
  b.addEventListener('click',()=>{const next=interiorStyle===style?0:style;setInterior(next);if(next){followingCast=false;view.setCamera({target:[x,1.35,z],zoom:9,pitch:65});closeTownSheet();}});
@@ -793,15 +790,17 @@ function menuButton(label:string,action:()=>void):HTMLButtonElement{
  const b=document.createElement('button');b.type='button';b.textContent=label;Object.assign(b.style,{border:'1px solid #d8dfd2',borderRadius:'10px',background:'#f4f6ee',color:'#345345',padding:'10px 5px',font:'600 12px system-ui',cursor:'pointer',minHeight:'42px'});b.addEventListener('click',action);menuGrid.append(b);return b;
 }
 menuButton('👥 居民',()=>{showTownSheet('cast');if(!selectedCast)selectCast(CORE_CAST[0]!,false);});
-menuButton('☕ 咖啡馆',()=>{openVenue('Rustle');view.setCamera({target:[21.4,1.5,22.8],zoom:8.5,pitch:35});});
-menuButton('🤖 AI 实验室',()=>{openVenue('AI Creative Lab');view.setCamera({target:[20,1.5,19.2],zoom:8.5,pitch:35});});
+menuButton('⛰ 山坡',()=>{followingCast=false;setInterior(0);view.setCamera({target:[20,1.8,13.5],yaw:25,pitch:45,zoom:6});closeTownSheet();});
+menuButton('⚓ 生活码头',()=>{followingCast=false;setInterior(0);view.setCamera({target:[31,1,27.5],yaw:25,pitch:40,zoom:7});closeTownSheet();});
+menuButton('☕ 咖啡馆',()=>{openVenue('Rustle');view.setCamera({target:[19.4,1.5,25.8],zoom:8.5,pitch:35});});
+menuButton('🤖 AI 实验室',()=>{openVenue('AI Creative Lab');view.setCamera({target:[27,1.5,21.2],zoom:8.5,pitch:35});});
 menuButton('🌿 户外生活',()=>{openVenue('WHIZWAVE');view.setCamera({target:[27,1.5,26],zoom:8.5,pitch:35});});
 menuButton('🧸 潮玩工坊',()=>{openVenue('Studio');view.setCamera({target:[24,1.5,20.1],zoom:8.5,pitch:35});});
 menuButton('📷 小镇相册',()=>showTownSheet('photo'));
 menuButton('📖 小镇日记',()=>showTownSheet('journal'));
 menuButton('保存小镇进度',()=>{const ok=saveAnimalNow();ui?.feedback.toast(ok?'小镇进度已保存。':'暂时无法保存，请稍后重试。');closeTownSheet();});
 menuButton('🌿 沉浸陪伴',()=>showTownSheet('companion'));
-const versionNote=document.createElement('small');versionNote.textContent='Animal Town · Living Space QA';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
+const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.3 Hills & Harbor';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
 menuButton('🌙 夜景观察',()=>{setInterior(0);followingCast=false;signals.glideTime('night');view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
 menuButton('🌇 黄昏观察',()=>{setInterior(0);followingCast=false;signals.glideTime('dusk');closeTownSheet();});

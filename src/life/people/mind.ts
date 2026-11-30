@@ -42,6 +42,6 @@ export function createMinds(){
 }
 // Only completed personal/social history is stored. In-flight work and money
 // are deliberately excluded until the unified world save is implemented.
-const SAVE_KEY='animal-town-v4:resident-memory:v1';
+const SAVE_KEY='animal-town-v53:resident-memory:v1';
 export function loadResidentMemory():{minds:unknown;social:unknown;journal?:unknown}|null{try{const raw=globalThis.localStorage?.getItem(SAVE_KEY);if(!raw)return null;const v=JSON.parse(raw);return v?.version===1?v:null;}catch{return null;}}
 export function saveResidentMemory(minds:Record<Resident,MindSnapshot>,social:SocialSnapshot,journal?:unknown):boolean{try{if(!globalThis.localStorage)return false;globalThis.localStorage.setItem(SAVE_KEY,JSON.stringify({version:1,minds,social,journal}));return true;}catch{return false;}}
