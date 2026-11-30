@@ -38,7 +38,8 @@ try{
   for(const yaw of [25,205])await shot(name+'-outside-'+yaw,{target:[x,1.3,z],yaw,pitch:35,zoom:8.5},0,'day');
   if(style)await shot(name+'-interior',{target:[x,1.3,z],yaw:25,pitch:65,zoom:9},style,'day');
  }
- for(const [name,style,x,z] of [['grocery',11,17.5,23.5],['apartments',16,16,20.5],['west-home',17,17.5,21.5],['garden-home',18,15.5,25.5],['community',23,24.5,17.5]])await shot(name+'-interior',{target:[x,1.1,z],yaw:25,pitch:65,zoom:9},style,'day');
- await shot('town-night',{target:[23,1,24],yaw:25,pitch:34,zoom:3.5},0,'night');
+ for(const [name,style,x,z] of [['grocery',11,18,23.5],['apartments',16,16,20.5],['west-home',17,17.5,21.5],['garden-home',18,15.5,25.5],['community',23,25,17.5]])await shot(name+'-interior',{target:[x,1.1,z],yaw:25,pitch:65,zoom:9},style,'day');
+ await shot('town-default',{target:[23,1,22.5],yaw:25,pitch:36,zoom:2.9},0,'day');
+ await shot('town-night',{target:[23,1,22.5],yaw:25,pitch:36,zoom:2.9},0,'night');
  if(errors.length)throw new Error(errors.join('\n'));
 }finally{await browser?.close();await server.close();}

@@ -54,7 +54,7 @@ function buildHillsHarbor(b:TownBuilder){
 const definition:ScenarioDef={
  name:'animal-town-v4',seed:1984,
  terrain(t){t.disc(22,23,10,1).disc(29,26,7,1).disc(18,18,6,1);t.water(33,29,37,36);t.water(30,27,33,32);t.disc(20,12,5,1).disc(20,12,3,2).disc(20,12,1,3);},
- build:b=>buildHillsHarbor(b),cameras:[{yaw:25,pitch:34,zoom:3.3,target:[23,1,23]}],
+ build:b=>buildHillsHarbor(b),cameras:[{yaw:25,pitch:36,zoom:2.9,target:[23,1,22.5]}],
  about:'Hills & Harbor: nine buildings, dual-brand foreground, hill walks and a waterfront pier.'
 };
 export default scenario(definition);

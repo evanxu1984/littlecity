@@ -194,6 +194,21 @@ describe('Animal Town actual map integration',()=>{
    expect(c.journal?.days.flatMap(d=>d.events).some(e=>e.kind==='civic'&&e.members.includes(chosen!.slice(12) as 'Kiki'|'Pip'|'Nini'|'Lumi'))).toBe(true);
   }finally{vi.unstubAllGlobals();}
  });
+ it('records real summit and harbor photography only after Lumi reaches the destination',()=>{
+  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:7}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
+   for(const site of ['hill','harbor'] as const){let observed=false;
+    for(let i=0;i<16000;i++){
+      c.step(s.advance(.1),s.time);
+      if(i%20===0&&!c.photography?.records.some(p=>p.site===site))c.requestPhoto?.(site);
+      const p=c.people.find(p=>p.id==='animal-town:Lumi');
+      if(p?.photoStage&&p.goal?.photoSite===site){observed=true;expect(Math.hypot(p.x-PHOTO_SITES[site].x,p.z-PHOTO_SITES[site].z)).toBeLessThan(.45);expect(Math.abs(p.y-(PHOTO_SITES[site].level??1)*.8)).toBeLessThan(.18);}
+      if(c.photography?.records.some(p=>p.site===site))break;
+    }
+    expect(observed,site+' reached').toBe(true);expect(c.photography?.records.some(p=>p.site===site),site+' recorded').toBe(true);
+   }
+  }finally{vi.unstubAllGlobals();}
+ });
  it('actually completes a Rustle pickup and sale in the authored town',()=>{
   vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
   try{const town=resolveScenario(scenario),c=createCrowd({cap:7}),s=createSignals(town.world.seed);

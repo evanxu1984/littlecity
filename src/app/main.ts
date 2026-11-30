@@ -603,7 +603,7 @@ function captureAlbum():void{
  if(view.getEyeCamera()||(PHOTO_SITES[latest.site].height&&interiorStyle!==0)){photoImages.set(latest.id,null);return;}
  const site=PHOTO_SITES[latest.site],old=view.getCamera();
  let pic:string|null=null;
- try{if(site.height)view.setLandmarkInterior?.(0);view.setCamera({target:[site.tx,site.height??1.35,site.tz],yaw:site.yaw,pitch:site.pitch??29,zoom:8.5});pic=townPicture(canvas,()=>view.render(signals),640);}
+ try{if(site.height)view.setLandmarkInterior?.(0);view.setCamera({target:[site.tx,site.height??1.35,site.tz],yaw:site.yaw,pitch:site.pitch??29,zoom:site.zoom??8.5});pic=townPicture(canvas,()=>view.render(signals),640);}
  catch{pic=null;}
  finally{if(site.height)view.setLandmarkInterior?.(renderedInterior);view.setCamera(old);}
  photoImages.set(latest.id,pic);albumKey='';
@@ -641,7 +641,7 @@ function updatePhotoAlbum():void{
    const url=photoImages.get(r.id);
    if(url){const img=document.createElement('img');img.src=url;img.alt=r.title+' 拍摄画面';Object.assign(img.style,{width:'100%',borderRadius:'4px',display:'block',marginTop:'4px'});item.append(img);}
    const note=document.createElement('div');note.textContent=r.detail+(url?'':'（仅文字记录）');item.append(note);
-   const go=document.createElement('button');go.type='button';go.textContent='查看取景点';go.addEventListener('click',()=>{const site=PHOTO_SITES[r.site];followingCast=false;if(site.height)setInterior(0);view.setCamera({target:[site.tx,site.height??1.35,site.tz],yaw:site.yaw,pitch:site.pitch??29,zoom:8.5});});item.append(go);
+   const go=document.createElement('button');go.type='button';go.textContent='查看取景点';go.addEventListener('click',()=>{const site=PHOTO_SITES[r.site];followingCast=false;if(site.height)setInterior(0);view.setCamera({target:[site.tx,site.height??1.35,site.tz],yaw:site.yaw,pitch:site.pitch??29,zoom:site.zoom??8.5});});item.append(go);
    if(url){const save=document.createElement('button');save.type='button';save.textContent='导出明信片';save.addEventListener('click',()=>postcard(r,url));item.append(save);}
    photoList.append(item);
  }

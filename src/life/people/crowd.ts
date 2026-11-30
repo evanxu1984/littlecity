@@ -2468,7 +2468,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const toy=studio.snapshot();if(toy.completed>prevToy&&toy.last){minds.record('Pip','creation','制作完成 '+TOYS[toy.last].name,time.seconds,undefined,'studio');journal.record('creation',['Pip'],'制作完成 '+TOYS[toy.last].name,time.seconds,'studio');const job=collaboration.snapshot().active,d=job?CONTRACTS[job.kind]:null;if(!(job?.phase==='working'&&d?.kind==='toy'&&d.toy===toy.last&&toy.counts[d.toy]>job.baseline))pendingExhibits.push(toy.last);if(pip?.localVisit?.purpose==='work')pip.localVisit.dwell=pip.localVisit.elapsed;}
       if(pip){pip.studioStage=toy.stage;pip.studioProgress=toy.stageProgress;pip.studioToy=toy.order??undefined;if(toy.stage&&atStudio)pip.timer=Math.max(pip.timer,2);}
       const lumi=people.find(p=>p.id===CORE_PREFIX+'Lumi');
-      const atPhoto=lumi?.visible&&lumi.mode==='linger'?lumi.goal?.photoSite:undefined;
+      const photoGoal=lumi?.visible&&lumi.mode==='linger'?lumi.goal?.photoSite:undefined;
+      const photoStop=photoGoal?PHOTO_SITES[photoGoal]:undefined;
+      const atPhoto=photoGoal&&photoStop&&lumi&&Math.hypot(lumi.x-photoStop.x,lumi.z-photoStop.z)<.45&&Math.abs(lumi.y-(photoStop.level??1)*.8)<.18?photoGoal:undefined;
       if(atPhoto&&!photography.snapshot().activeTarget)photography.assign(atPhoto);
       const before=photography.snapshot().count;
       photography.step(dt,time.isDay||time.isDawn||time.isDusk,atPhoto,time.seconds,time.isDusk?'暮色':time.isDawn?'晨光':'日间',site=>{

@@ -2,8 +2,8 @@
 import { CAMP_LAYOUT,VENUE_SITES,HILL,HARBOR } from '@/core/animal-layout';
 export type PhotoSite='hill'|'harbor'|'square'|'waterfront'|'rustle'|'lab'|'studio'|'camp'|'rustle-roof'|'lab-roof'|'outdoor-roof'|'studio-roof';
 export type PhotoStage='frame'|'focus'|'shoot';
-export const PHOTO_SITES:Record<PhotoSite,{label:string;x:number;z:number;tx:number;tz:number;yaw:number;height?:number;pitch?:number;level?:number}> = {
- hill:{label:'山顶远眺',...HILL.summit,tx:HILL.x,tz:HILL.z,yaw:205,height:3,pitch:35},
+export const PHOTO_SITES:Record<PhotoSite,{label:string;x:number;z:number;tx:number;tz:number;yaw:number;height?:number;pitch?:number;level?:number;zoom?:number}> = {
+ hill:{label:'山顶远眺',...HILL.summit,tx:23,tz:22,yaw:205,height:1.5,pitch:35,zoom:3.3},
  harbor:{label:'生活码头',...HARBOR.tip,tx:HARBOR.tip.x,tz:HARBOR.tip.z,yaw:45},
  square:{label:'中央广场',x:24.5,z:23.5,tx:25, tz:22.5,yaw:0},
  waterfront:{label:'滨水花园',x:29.5,z:26.5,tx:30,tz:27.5,yaw:210},

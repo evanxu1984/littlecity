@@ -289,10 +289,10 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    }
  }
  const sign=(label:string,color:string,y:number,north=false)=>{
-   const chars=label.toUpperCase().split(''), unit=Math.min(.065,(x1-x0-.2)/(chars.length*4)),w=(chars.length*4-1)*unit;
+   const chars=label.toUpperCase().split(''), unit=Math.min(.065,(x1-x0+.04)/(chars.length*4)),w=(chars.length*4-1)*unit;
    const face=north?z0-.014:z1+.014,depth=north?-.063:.063;
    box(color,cx,y,face,w+.15,unit*5+.12,.11);
-   for(let j=0;j<chars.length;j++){const glyph=FONT[chars[j]!]??[];for(let row=0;row<5;row++)for(let col=0;col<3;col++)if(glyph[row]?.[col]==='1')box('#fff3d9',cx+(north?-1:1)*(-w/2+(j*4+col+.5)*unit),y+.06+(4-row)*unit,face+depth,unit*.94,unit*.94,.018);}
+   for(let j=0;j<chars.length;j++){const glyph=FONT[chars[j]!]??[];for(let row=0;row<5;row++){let col=0;while(col<3){if(glyph[row]?.[col]!=='1'){col++;continue;}const first=col;while(col<3&&glyph[row]?.[col]==='1')col++;box('#fff9ec',cx+(north?-1:1)*(-w/2+(j*4+(first+col)/2)*unit),y+.06+(4-row)*unit,face+depth,(col-first)*unit,unit,.018);}}}
  };
  if(style===7){
    // Oversized sculptural takeaway cup, lid and coffee band; timber canopy.
@@ -306,7 +306,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    // Outdoor service terrace on the north side; positions match navigable service nodes.
    // Furniture is kept to the side of each walking cell.
    // Keep the active pickup route on the north; the public-facing deck remains open.
-   if(authored){box('#d4b68c',cx,y0+.006,z1+.50,1.98,.025,.94);table(x0+.43,z1+.54,'#ead2a9');table(x1-.43,z1+.54,'#ead2a9');}
+   if(authored){box('#d4b68c',cx,y0+.006,z1+.50,1.98,.025,.94);table(x0+.36,z1+.54,'#ead2a9');} // Keep the entire south entry corridor free.
    const terrace=z0-.5;
    box('#d4b68c',cx,y0+.006,terrace,1.96,.025,.96);
    // Authored Rustle has one production kitchen, not a duplicate on its pedestrian terrace.

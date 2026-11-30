@@ -1,6 +1,6 @@
 import type {CameraPose} from '@/render/api';
 export const SCENES=[
- {label:'小镇全景',target:[23,1,24],yaw:25,pitch:34,zoom:3.8},
+ {label:'小镇全景',target:[23,1,22.5],yaw:25,pitch:36,zoom:2.9},
  {label:'Rustle 咖啡时光',target:[19,1.7,25.5],yaw:25,pitch:46,zoom:7.1},
  {label:'AI Lab',target:[27,1.65,20.8],yaw:40,pitch:46,zoom:7},
  {label:'Studio 创意工坊',target:[24,1.65,19.8],yaw:25,pitch:42,zoom:7},
