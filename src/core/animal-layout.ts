@@ -6,6 +6,11 @@ export const VENUE_SITES={
  10:{x:23,z:19,w:2,d:1,name:'Studio'},
 } as const;
 export type VenueId=keyof typeof VENUE_SITES;
+// Exact authored footprint: never suppress decorations on unrelated houses.
+export function isBrandVenue(seed:number,style:number,cells:readonly {x:number;z:number}[]):boolean{
+ if(seed!==1984||(style!==7&&style!==8))return false;
+ const v=VENUE_SITES[style];return cells.length===v.w*v.d&&new Set(cells.map(p=>`${p.x},${p.z}`)).size===cells.length&&cells.every(p=>p.x>=v.x&&p.x<v.x+v.w&&p.z>=v.z&&p.z<v.z+v.d);
+}
 export function venuePoint(style:VenueId,x:number,z:number){const site=VENUE_SITES[style];return {x:site.x+x,z:site.z+z};}
 export function venueCells(style:VenueId){const v=VENUE_SITES[style];return Array.from({length:v.w*v.d},(_,i)=>[v.x+i%v.w,v.z+Math.floor(i/v.w)] as const);}
 export const HILL={x:20,z:12,foot:{x:20.5,z:17.5,level:1},summit:{x:20.5,z:12.5,level:3}} as const;

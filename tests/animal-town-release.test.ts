@@ -1,6 +1,10 @@
 import {describe,it,expect,vi} from 'vitest';
 import {resolveScenario} from '@/scenario';
 import scenario,{legacyAnimalScenario} from '../scenarios/core/animal-town-v4.scenario';
+import {TRAY_AT,TRAY_GRIPS,TRAY_HALF,breadTrayMesh} from '@/parts/people/tray-hold';
+import {meshBounds} from '@/gen/mesh';
+import {HOLD_OF,holdAnchor,carriedMesh,NOT_GROWN} from '@/parts/people/loads';
+import {toolMesh} from '@/parts/people/extras';
 import {createCrowd} from '@/life/people/crowd';
 import {readAnimalCheckpoint,writeAnimalCheckpoint,migratePristineLayout,ANIMAL_LAYOUT_BACKUP_KEY,ANIMAL_SAVE_KEY} from '@/app/animal-checkpoint';
 import {createCollaboration} from '@/life/people/collaboration';
@@ -148,6 +152,20 @@ describe('Animal Town actual map integration',()=>{
    const mesh=civicInterior(site);expect(mesh.position.length).toBeGreaterThan(0);
    const p=civicOccupant(site,0,0,false);expect(p.x).toBeGreaterThan(site.x);expect(p.x).toBeLessThan(site.x+site.w);expect(p.z).toBeLessThan(site.z+site.d);
   }
+ });
+ it('keeps both brand facades free of generated bakery signs and awnings',()=>{
+  const town=resolveScenario(scenario);
+  const brandIds=new Set([...town.shape.structures.values()].filter(s=>s.kind==='house'&&[7,8].includes(town.world.blocks.get(s.cells[0]!)?.style??0)).map(s=>s.id));
+  expect(brandIds.size).toBe(2);
+  const sockets=new Set(town.shape.sockets.filter(s=>s.structure!==undefined&&brandIds.has(s.structure)).map(s=>s.id));
+  expect(town.dressing.props.filter(p=>['awning','hanging-sign'].includes(p.type)&&'socket' in p.at&&sockets.has(p.at.socket))).toHaveLength(0);
+ });
+ it('uses the same compact forward tray for delivery loads and baker tools',()=>{
+  expect(HOLD_OF.tray).toBe('tray');expect(NOT_GROWN.has('tray')).toBe(true);expect(holdAnchor('tray')).toEqual(TRAY_AT);
+  const mesh=meshBounds(breadTrayMesh()),load=meshBounds(carriedMesh('tray')),tool=meshBounds(toolMesh('tray'));
+  expect(load.min[2]).toBeCloseTo(mesh.min[2]);expect(tool.min[2]).toBeCloseTo(TRAY_AT[2]+mesh.min[2]);
+  expect(tool.min[2]).toBeGreaterThan(.075);expect(tool.max[1]).toBeLessThan(.27);expect(TRAY_AT[2]-TRAY_HALF.z).toBeGreaterThan(.075);
+  for(const g of TRAY_GRIPS){expect(Math.abs(g[0])).toBeLessThan(TRAY_HALF.x);expect(g[2]).toBeCloseTo(TRAY_AT[2]-TRAY_HALF.z);}
  });
  it('has nine authored buildings, a continuous hill route and a reachable timber pier',()=>{
   const town=resolveScenario(scenario),nav=town.dressing.nav;

@@ -8,6 +8,7 @@
 // pixels. Figure units (a person is 0.42 tall; the figure's scale takes
 // them to the world).
 
+import { TRAY_AT,drawBreadTray } from './tray-hold';
 import { compose, multiply, rotationX, translation, type Mat4Like } from '@/core/mat4';
 import { MeshBuilder, PATTERN, type MeshData } from '@/gen/mesh';
 import { smoothBall, smoothLathe, soft } from '@/gen/soft';
@@ -269,7 +270,7 @@ const isBeach = (kind: Load): boolean => (BEACH_LOADS as readonly string[]).incl
  *   pole       up on a pole before them (the lantern)
  *   push       a handcart pushed ahead of them on its wheels
  */
-export type Hold = 'shoulder' | 'shoulderL' | 'head' | 'high' | 'yoke' | 'side' | 'chest' | 'pole' | 'push';
+export type Hold = 'shoulder' | 'shoulderL' | 'head' | 'high' | 'yoke' | 'side' | 'chest' | 'pole' | 'push' | 'tray';
 const BEACH_HOLD = (kind: BeachLoad): Hold => (kind.startsWith('parasol-open-') ? 'high' : kind.startsWith('parasol-') ? 'shoulder' : kind.startsWith('deckchair-') ? 'shoulderL' : kind === 'beachball' ? 'chest' : 'side');
 export const HOLD_OF: Readonly<Record<Load, Hold>> = {
   ...(Object.fromEntries(BEACH_LOADS.map((k) => [k, BEACH_HOLD(k)])) as Record<BeachLoad, Hold>),
@@ -282,7 +283,7 @@ export const HOLD_OF: Readonly<Record<Load, Hold>> = {
   basket: 'head',
   washing: 'head',
   petals: 'head',
-  tray: 'high',
+  tray: 'tray',
   bucket: 'yoke',
   fishes: 'side',
   loaf: 'chest',
@@ -313,7 +314,7 @@ export const HOLD_OF: Readonly<Record<Load, Hold>> = {
   candlestick: 'high',
 };
 /** Loads drawn at their own size whatever the camera's distance (they are big enough, or would swamp their carrier). */
-export const NOT_GROWN: ReadonlySet<Load> = new Set<Load>(['icecart', 'cart', 'cart-1', 'cart-2', 'cart-3', ...BEACH_LOADS.filter((k) => k.startsWith('parasol-open-'))]);
+export const NOT_GROWN: ReadonlySet<Load> = new Set<Load>(['tray','icecart', 'cart', 'cart-1', 'cart-2', 'cart-3', ...BEACH_LOADS.filter((k) => k.startsWith('parasol-open-'))]);
 /** Loads heavy enough that their carrier leans into them and walks slower. */
 export const HEAVY: ReadonlySet<Load> = new Set<Load>(['trestle', 'sack', 'crate', 'sheaf', 'hod', 'fish', 'bucket', 'washing', 'ladder', 'barrel', 'cart-2', 'cart-3', 'chest']);
 
@@ -348,7 +349,7 @@ const HOLD: Record<Load, Mat4Like> = {
   washing: translation(0, 0.41, 0),
   petals: translation(0, 0.41, 0),
   // On the flat of the right hand, up at the shoulder.
-  tray: translation(0.085, 0.335, 0.05),
+  tray: translation(...TRAY_AT),
   bucket: translation(0, 0, 0),
   fishes: translation(0.115, -0.03, 0.03),
   // A long loaf held up across the chest, one end up past the shoulder.
@@ -406,7 +407,8 @@ export function carriedMesh(kind: Load): MeshData {
         b.setInk('ropes').setColor(PALETTE.ink).setPattern(PATTERN.none);
         for (const x of [-0.19, 0.19]) b.box([x - 0.003, 0.11, -0.003], [x + 0.003, 0.26, 0.003]);
         for (const x of [-0.19, 0.19]) b.at(translation(x, 0.02, 0), () => drawLoad(b, kind, 1.3));
-      } else if (isBeach(kind)) drawLoadAt(b, kind);
+      } else if (kind==='tray') drawBreadTray(b);
+      else if (isBeach(kind)) drawLoadAt(b, kind);
       else if (kind === 'ladder') drawLoad(b, kind, 1.25);
       else if (HOLD_OF[kind] === 'push') drawLoad(b, kind, 1.15);
       else if (kind === 'lantern') {

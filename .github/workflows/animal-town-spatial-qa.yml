@@ -22,7 +22,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npx vitest run --project unit tests/animal-town-release.test.ts
+      - run: npx vitest run --project unit tests/animal-town-release.test.ts src/parts/people/hands.test.ts
       - run: npm run build -- --base=/littlecity/
       - run: npx playwright install --with-deps chromium
       - run: node tools/animal-spatial-shots.mjs

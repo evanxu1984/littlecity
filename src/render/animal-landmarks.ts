@@ -109,10 +109,12 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      // Side grinder, low pastry case and a clearly open pickup section.
      round('#546967',c.x,c.y,z0+.29,.042,.075);
      round('#83634a',c.x,c.y+.075,z0+.29,.037,.045);
-     box('#9d7755',c.x,c.y,z0+1.12,.20,.025,.22);
-     for(const dz of [-.065,0,.065]){const z=z0+1.12+dz;round('#d49a58',c.x,c.y+.025,z,.027,.029);box('#f4d4a2',c.x,c.y+.052,z,.038,.009,.025);}
-     glass('x',c.x+.10,z0+1.01,z0+1.23,c.y+.025,c.y+.09,1);
-     box('#d3b38f',c.x,c.y+.09,z0+1.12,.20,.012,.22);
+     // Pastry display is moved to the west interior prep counter, away from the front fascia and pickup.
+     const bx=x0+.20,bz=z0+1.35;
+     box('#9d7755',bx,c.y,bz,.23,.025,.32);
+     for(const dz of [-.10,0,.10]){round('#d49a58',bx,c.y+.025,bz+dz,.032,.028);box('#f4d4a2',bx,c.y+.052,bz+dz,.04,.009,.025);}
+     glass('x',bx+.115,bz-.16,bz+.16,c.y+.025,c.y+.09,1);
+     box('#d3b38f',bx,c.y+.09,bz,.23,.012,.32);
      // Pickup mat, no tall equipment between the two faces.
      box('#82a69a',c.x,c.y+.002,R.pickup.z,.19,.006,.18);
      // Back counter for spare cups, supplies and storage rather than the main machine.
@@ -120,7 +122,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box('#e7cda7',x0+.20,y0+.35,z0+1.01,.28,.05,1.06);
      for(let i=0;i<3;i++)round('#fff3dc',x0+.20,y0+.40,z0+.85+i*.13,.031,.047);
      // Compact ingredient bins and tray: bakery prep shares the existing kitchen.
-     for(const [dz,color] of [[1.25,'#d6b98e'],[1.39,'#e8e0d1']] as const){box(color,x0+.20,y0+.40,z0+dz,.16,.075,.105);box('#f4eee0',x0+.20,y0+.475,z0+dz,.16,.014,.105);}
+     for(const [dz,color] of [[.57,'#d6b98e'],[.71,'#e8e0d1']] as const){box(color,x0+.20,y0+.40,z0+dz,.16,.075,.105);box('#f4eee0',x0+.20,y0+.475,z0+dz,.16,.014,.105);}
      // Clear the north entrance and pickup lane; keep seating in the south.
      for(const z of authored?[z1-.45]:[z0+.48,z1-.48])table(x1-.94,z,'#dfbd92');
      if(!cutaway)for(const z of [z0+.58,z1-.58]){box('#725d47',cx,roof-.40,z,.018,.32,.018);b.with({pattern:25},()=>round('#fff1c0',cx,roof-.43,z,.10,.055));}
@@ -290,7 +292,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
  }
  const sign=(label:string,color:string,y:number,north=false)=>{
    const chars=label.toUpperCase().split(''), unit=Math.min(.065,(x1-x0+.04)/(chars.length*4)),w=(chars.length*4-1)*unit;
-   const face=north?z0-.014:z1+.014,depth=north?-.063:.063;
+   const prominent=style===7||style===8;
+   const face=north?z0-(prominent?.18:.014):z1+(prominent?.18:.014),depth=north?-.063:.063;
    box(color,cx,y,face,w+.15,unit*5+.12,.11);
    for(let j=0;j<chars.length;j++){const glyph=FONT[chars[j]!]??[];for(let row=0;row<5;row++){let col=0;while(col<3){if(glyph[row]?.[col]!=='1'){col++;continue;}const first=col;while(col<3&&glyph[row]?.[col]==='1')col++;box('#fff9ec',cx+(north?-1:1)*(-w/2+(j*4+(first+col)/2)*unit),y+.06+(4-row)*unit,face+depth,(col-first)*unit,unit,.018);}}}
  };
@@ -302,7 +305,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    round('#493328',cx,roof+.56,cz,.30,.08);}
    box('#e5c79c',cx,authored?roof-.26:y0+.59,z1+.15,x1-x0-.12,.10,.40);
    for(const dx of [-.65,0,.65])box('#a86e48',cx+dx,authored?roof-.25:y0+.60,z1+.15,.10,.035,.40);
-   sign('RUSTLE','#087f80',authored?roof-.19:y0+.72);sign('RUSTLE','#087f80',roof-.19,true);}
+   sign('RUSTLE','#087f80',roof-.08);sign('RUSTLE','#087f80',roof-.08,true);}
    // Outdoor service terrace on the north side; positions match navigable service nodes.
    // Furniture is kept to the side of each walking cell.
    // Keep the active pickup route on the north; the public-facing deck remains open.
@@ -371,10 +374,10 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    if(!cutaway){if(!authored)for(const dx of [-.58,.58])box('#315d4c',cx+dx,roof-.05,z1+.045,.06,.22,.09);
    if(!authored){ribbon('#34765f',0);ribbon('#8bb5a0',.17);}else{
      // Low fascia emblem avoids blocking the rooftop water terrace.
-     for(let i=0;i<12;i++)box('#8bb5a0',cx-.55+i*.10,roof-.13+.035*Math.sin(i*Math.PI/6),z1+.12,.11,.045,.025);
+     for(let i=0;i<12;i++)box('#8bb5a0',cx-.55+i*.10,roof-.21+.035*Math.sin(i*Math.PI/6),z1+.30,.11,.035,.025);
    }
    box('#315d4c',cx,y0+.58,z1+.13,x1-x0-.12,.13,.32);
-   sign('WHIZWAVE','#315d4c',authored?roof-.20:y0+.73);sign('WHIZWAVE','#315d4c',roof-.20,true);}
+   sign('WHIZWAVE','#315d4c',roof-.035);sign('WHIZWAVE','#315d4c',roof-.035,true);}
    // Low outdoor display and work counter, adjacent to Kiki's navigation node.
    const wx=x0+(authored?S.left:.50),wz=z1+.09;
    b.push().translate(wx,y0,wz).scale(authored?.76:1,1,1).translate(-wx,-y0,-wz);
