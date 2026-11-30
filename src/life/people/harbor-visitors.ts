@@ -34,7 +34,7 @@ export function createHarborVisitors(){
    if(!p){a.stop=plan[a.leg]!;if(a.stop==='dock'){a.visible=false;a.completed++;a.wait=38+a.id*12;continue;}
     // Visitors leave by the pier after dusk, not by vanishing in the street.
     const leg=day?a.leg+1:plan.length-1;const r=visitorRoute(graph,a.stop,plan[leg]!);
-    if(!r){a.wait=2;continue;}a.leg=leg;a.route=r;a.at=1;a.wait=day?6+a.id*2:0;continue;
+    if(!r){a.wait=2;continue;}a.leg=leg;a.route=r;a.at=1;if(a.stop==='sport')a.heading=0;a.wait=day?(a.stop==='sport'?14:6+a.id*2):0;continue;
    }
    const dx=p.x-a.position.x,dz=p.z-a.position.z,d=Math.hypot(dx,dz),move=Math.min(d,.64*t);
    if(d<1e-6){a.position={...p};a.at++;continue;}

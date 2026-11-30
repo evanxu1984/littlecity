@@ -6,6 +6,7 @@ import {drawHull} from '@/parts/actors/boats/hull';
 import {buildPerson,lookOf,PIECES,rigOf,DESIGN_HEIGHT,type Look} from '@/parts/people/person';
 import {poseOf,rigMatrices} from '@/parts/people/pose';
 import type {LifeStage,InstanceHandle} from '@/life/api';
+import type {OutdoorSnapshot} from '@/life/people/whizwave';
 import type {Visitor} from '@/life/people/harbor-visitors';
 const box=(b:MeshBuilder,c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>{b.setColor(c).setInk(c).box([x-w/2,y,z-d/2],[x+w/2,y+h,z+d/2]);};
 let ferry:MeshData|undefined,marker:MeshData|undefined;
@@ -31,11 +32,14 @@ function sportsMarker():MeshData{
  for(let i=0;i<9;i++)box(b,'#f1efdb',-.27+i*.068,.18+.04*Math.sin(i*.78),.12,.072,.027,.016);
  return marker=b.build();
 }
-export interface HarborArt {boat?:InstanceHandle;gear?:InstanceHandle;visitors?:{handles:InstanceHandle[];look:Look}[]}
-export function updateHarborArt(art:HarborArt,stage:LifeStage,present:boolean,sport:boolean,visitors:Visitor[],seconds:number){
+let practiceBall:MeshData|undefined;
+export function practiceBallPosition(seconds:number){const t=Math.max(0,seconds)%2,reverse=Math.floor(Math.max(0,seconds)/2)%2===1,a=reverse?WHIZWAVE_SPORT.guest:WHIZWAVE_SPORT.host,b=reverse?WHIZWAVE_SPORT.host:WHIZWAVE_SPORT.guest,dir=Math.sign(b.x-a.x),u=Math.max(0,Math.min(1,(t-.35)/.85));return {x:a.x+dir*.20+(b.x-a.x-dir*.40)*u,y:.8+.37+.20*Math.sin(Math.PI*u),z:a.z};}
+export interface HarborArt {ball?:InstanceHandle;boat?:InstanceHandle;gear?:InstanceHandle;visitors?:{handles:InstanceHandle[];look:Look}[]}
+export function updateHarborArt(art:HarborArt,stage:LifeStage,present:boolean,sport:boolean,visitors:Visitor[],seconds:number,outing?:OutdoorSnapshot){
  const matrix=(x:number,y:number,z:number,yaw:number)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return [c,0,-s,0,0,1,0,0,s,0,c,0,x,y,z,1];};
  if(present){const m=matrix(FERRY.x,SEA_Y+.012*Math.sin(seconds*1.5),FERRY.z,FERRY.yaw);art.boat??=stage.spawnMesh(harborFerryMesh(),m);art.boat.setMatrix(m);art.boat.setVisible(true);}else art.boat?.setVisible(false);
  if(sport){const m=matrix(WHIZWAVE_SPORT.x+3.55,.83,WHIZWAVE_SPORT.z+.15,0);art.gear??=stage.spawnMesh(sportsMarker(),m);art.gear.setMatrix(m);art.gear.setVisible(true);}else art.gear?.setVisible(false);
+ if(sport&&outing?.kind==='sport'&&outing.active){if(!practiceBall){const b=new MeshBuilder({ink:'practice basketball'});b.setColor('#c98748').lathe(Array.from({length:13},(_,i)=>[.083*Math.sin(i*Math.PI/12),-.083*Math.cos(i*Math.PI/12)] as const),{segments:16});practiceBall=b.build();}const p=practiceBallPosition(outing.sportSeconds),m=matrix(p.x,p.y,p.z,0);art.ball??=stage.spawnMesh(practiceBall,m);art.ball.setMatrix(m);art.ball.setVisible(true);}else art.ball?.setVisible(false);
  art.visitors??=[];
  for(const v of visitors){
    let d=art.visitors[v.id];if(!present||!v.visible){for(const h of d?.handles??[])h.setVisible(false);continue;}
@@ -47,4 +51,4 @@ export function updateHarborArt(art:HarborArt,stage:LifeStage,present:boolean,sp
    for(let i=0;i<5;i++){const m=new Float32Array(16);for(let j=0;j<4;j++){const k=i*16+j*4,x=local[k]!,y=local[k+1]!,z=local[k+2]!;m[j*4]=c*x+s*z+(j===3?v.position.x:0);m[j*4+1]=d.look.scale*y+(j===3?v.position.y:0);m[j*4+2]=-s*x+c*z+(j===3?v.position.z:0);m[j*4+3]=j===3?1:0;}d.handles[i]!.setMatrix(m);d.handles[i]!.setVisible(true);}
  }
 }
-export function disposeHarborArt(art:HarborArt){art.boat?.release();art.gear?.release();for(const d of art.visitors??[])for(const h of d.handles)h.release();}
+export function disposeHarborArt(art:HarborArt){art.ball?.release();art.boat?.release();art.gear?.release();for(const d of art.visitors??[])for(const h of d.handles)h.release();}

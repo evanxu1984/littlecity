@@ -6,7 +6,7 @@ import {meshBounds} from '@/gen/mesh';
 import {HOLD_OF,holdAnchor,carriedMesh,NOT_GROWN} from '@/parts/people/loads';
 import {toolMesh} from '@/parts/people/extras';
 import {createHarborVisitors,visitorRoute} from '@/life/people/harbor-visitors';
-import {harborFerryMesh} from '@/render/harbor-life';
+import {harborFerryMesh,practiceBallPosition} from '@/render/harbor-life';
 import {createLab,robotPath,LAB_HOME,LAB_DEST} from '@/life/people/ai-lab';
 import {createCrowd} from '@/life/people/crowd';
 import {readAnimalCheckpoint,writeAnimalCheckpoint,migratePristineLayout,ANIMAL_LAYOUT_BACKUP_KEY,ANIMAL_SAVE_KEY} from '@/app/animal-checkpoint';
@@ -196,6 +196,14 @@ describe('Animal Town actual map integration',()=>{
   expect(town.dressing.actors.filter(a=>a.type==='rowboat'||a.type==='fishing-boat')).toHaveLength(0);
   const m=meshBounds(harborFerryMesh());expect(m.max[2]-m.min[2]).toBeGreaterThan(2);expect(m.max[0]-m.min[0]).toBeGreaterThan(.8);
   expect(FERRY.capacity).toBe(4);
+ });
+ it('counts Whizwave sport only after both players arrive, and ends without credit when interrupted',()=>{
+  const o=createOutdoor();o.step(.1,true,true,false,false,true);expect(o.request('Nini','sport')).toBe(true);
+  o.step(10,true,false,true,false,true);expect(o.snapshot().sports).toBe(0);expect(o.snapshot().active).toBe(false);
+  o.step(8,true,false,true,true,true);expect(o.snapshot().active).toBe(true);expect(o.snapshot().sports).toBe(0);
+  o.step(8,true,false,true,true,true);expect(o.snapshot().sports).toBe(1);expect(o.snapshot().guest).toBeNull();expect(o.snapshot().outings).toBe(0);
+  expect(o.request('Pip','sport')).toBe(true);o.step(2,true,false,true,true,true);o.step(.1,true,false,false,true,true);expect(o.snapshot().sports).toBe(1);
+  for(let t=0;t<16;t+=.05){const p=practiceBallPosition(t);expect(p.x).toBeGreaterThan(WHIZWAVE_SPORT.host.x);expect(p.x).toBeLessThan(WHIZWAVE_SPORT.guest.x);expect(p.y).toBeGreaterThan(1.1);}
  });
  it('circulates two staggered visitors from the dock and returns both by the ground graph',()=>{
   const town=resolveScenario(scenario),nav=town.dressing.nav;
