@@ -38,6 +38,7 @@ import {createMinds,loadResidentMemory,type Activity,type MindSnapshot} from './
 import {readAnimalCheckpoint,count} from '@/app/animal-checkpoint';
 import {createCollaboration,CONTRACTS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading } from '@/core/animal-layout';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
@@ -813,13 +814,13 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const cafeFacing=(p:Person,fallback:number):number=>{
     if(p.goal?.cafeStop==='counter'){
       const guest=cafeService?people.find(q=>q.id===cafeService!.id&&q.visible):undefined;
-      if(guest&&p.brewStage==='handoff')return Math.atan2(guest.x-p.x,guest.z-p.z);
-      if(p.brewStage){const indoors=p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';return Math.atan2((indoors?20.34:20.90)-p.x,(indoors?23.58:22.38)-p.z);}
-      if(guest)return Math.atan2(guest.x-p.x,guest.z-p.z);
+      if(guest&&p.brewStage==='handoff')return venueHeading(p,guest);
+      if(p.brewStage){const indoors=p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';return venueHeading(p,indoors?R.indoorMachine:R.outdoorMachine);}
+      if(guest)return venueHeading(p,guest);
     }
     if(p.goal?.cafeStop==='order'&&(p.cafePhase==='waiting'||p.cafePhase==='brewing')){
       const barista=people.find(q=>q.id===CORE_PREFIX+'Milo'&&q.visible);
-      if(barista)return Math.atan2(barista.x-p.x,barista.z-p.z);
+      if(barista&&(!hasRoof(7)||p.localVisit?.purpose==='pickup'))return venueHeading(p,barista);
     }
     return fallback;
   };
@@ -856,7 +857,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if(cafeService){
       const p=people.find(q=>q.id===cafeService!.id);
       if(!p||!atCafe(p,'order')||p.cafePhase!=='brewing'){const name=residentOf(cafeService.id);if(name)collaboration.refundCoffee(name);cafeService=null;}
-      else if(available&&advanceOrder(cafeService,dt)){
+      else if(available&&(!hasRoof(7)||p.localVisit?.purpose==='pickup'&&p.localVisit.phase==='seated'&&canHandoff(milo!,p))&&advanceOrder(cafeService,dt)){
         const name=residentOf(p.id);
         if(name&&collaboration.settleCoffee(name,cafeService.drink,time.seconds)){
           p.cafePhase='ready';p.cafeSince=time.seconds;p.timer=0;coffeeNeed.set(name,0);
@@ -869,12 +870,13 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if(!cafeService&&cleanRemaining<=0&&available&&!people.some(p=>p.roofVisit||p.cafePhase==='ready'||p.cafePhase==='drinking'||p.mode==='walk'&&p.goal?.cafeStop==='seat')){
       const p=people.filter(q=>q.cafePhase==='waiting'&&atCafe(q,'order')).sort((a,b)=>(a.cafeSince??0)-(b.cafeSince??0)||a.id.localeCompare(b.id))[0];
       if(p){const name=residentOf(p.id),drink=p.cafeDrink??preferredDrink(p.id);
-        if(name&&collaboration.reserveCoffee(name,drink)){p.cafePhase='brewing';p.cafeSince=time.seconds;p.cafeDrink=drink;cafeService={id:p.id,drink,step:0,elapsed:0};}
+        if(name&&collaboration.reserveCoffee(name,drink)){p.cafePhase='brewing';p.cafeSince=time.seconds;p.cafeDrink=drink;cafeService={id:p.id,drink,step:0,elapsed:0};if(hasRoof(7)){p.localVisit=createLocalVisit(7,'pickup',{x:p.x,y:p.y,z:p.z});p.pose='walk';p.seat=-1;}}
         else{clearCoffee(p);p.timer=0;if(name)coffeeNeed.set(name,0);}
       }
     }
     if(milo&&available){
-      const st=cafeService?orderStage(cafeService):null;
+      const guest=cafeService?people.find(q=>q.id===cafeService!.id):undefined;
+      const st=cafeService&&(!hasRoof(7)||guest?.localVisit?.purpose==='pickup'&&guest.localVisit.phase==='seated'&&canHandoff(milo,guest))?orderStage(cafeService):null;
       milo.brewStage=st?.stage??(cleanRemaining>0?'clean':undefined);
       milo.brewDrink=cafeService?.drink;
       milo.brewProgress=st?.progress??(cleanRemaining>0?1-cleanRemaining/2.2:0);
@@ -2109,7 +2111,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     cancelMeeting(){meetings.cancel();},
     get drone(){return drone.snapshot();},
     get terraceGuest(){return people.find(p=>p.roofVisit)?.id;},
-    get roofActivities(){return {relax:relaxVisits,exhibits,last:lastExhibit,pending:pendingExhibits.length,busy:people.flatMap(p=>p.localVisit&&p.localVisit.purpose!=='work'?[p.localVisit.style]:[])};},
+    get roofActivities(){return {relax:relaxVisits,exhibits,last:lastExhibit,pending:pendingExhibits.length,busy:people.flatMap(p=>p.localVisit&&(p.localVisit.purpose==='relax'||p.localVisit.purpose==='exhibit')?[p.localVisit.style]:[])};},
     get interiorStyle(){return interiorStyle;},
     setInteriorStyle(style){interiorStyle=style;},
     dispatchDrone(){return hasRoof(9)&&lab.snapshot().ready&&interiorStyle!==9&&drone.dispatch();},
@@ -2473,14 +2475,14 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
           const v=p.localVisit;
           if(!hasRoof(v.style)||p.leaving||p.mode!=='linger'||p.tumble){p.localVisit=undefined;if(p.mode==='linger'&&p.node>=0){standAt(p,p.node);p.timer=0;p.pose='stand';p.seat=-1;}}
           else{
-            const day=(time.isDay||time.isDawn)&&!(v.style===8&&outdoor.snapshot().guest)&&!(v.purpose==='work'&&p.cafeRequest);
+            const day=(time.isDay||time.isDawn)&&!(v.style===8&&outdoor.snapshot().guest)&&!(v.purpose==='work'&&p.cafeRequest)&&!(v.purpose==='pickup'&&p.cafePhase!=='brewing');
             // Stay inside during ongoing service or a queued lab job, then walk back.
             if(v.phase==='seated'&&v.purpose==='work'&&day&&(v.style===7&&(!!cafeService||cleanRemaining>0||people.some(q=>q.cafeRequest||q.cafePhase==='waiting'||q.cafePhase==='brewing'))||v.style===9&&lab.snapshot().queued))v.elapsed=0;
             const motion=stepRoof(v,dt,day,Math.max(.48,p.speed));
             Object.assign(p,v.position);p.react=null;p.lift=0;p.offX=p.offZ=0;p.poseTime+=dt;p.want=null;p.timer=2;
             if(motion.heading!==undefined)turnTo(p,motion.heading,dt);
             if(v.phase==='seated'){
-              if(v.style===7&&v.purpose==='work')turnTo(p,cafeFacing(p,v.face??Math.PI),dt);else p.heading=v.face??Math.PI;p.pose=v.purpose==='relax'?'sit':'stand';p.seat=v.purpose==='relax'?0.08:-1;
+              if(v.style===7&&(v.purpose==='work'||v.purpose==='pickup'))turnTo(p,cafeFacing(p,v.face??Math.PI),dt);else p.heading=v.face??Math.PI;p.pose=v.purpose==='relax'?'sit':'stand';p.seat=v.purpose==='relax'?0.08:-1;
               if(v.purpose==='exhibit'&&v.toy&&v.elapsed>=1){lastExhibit=v.toy;exhibits++;journal.record('exhibit',['Pip'],'天台展出 '+TOYS[v.toy].name,time.seconds,'studio');pendingExhibits.shift();v.toy=undefined;}
             }else{p.pose='walk';p.seat=-1;p.stride+=motion.distance*PERSON.stepsPerCell;}
             if(v.phase==='done'){

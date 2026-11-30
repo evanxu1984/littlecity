@@ -11,6 +11,7 @@ import {createStudio} from '@/life/people/studio';
 import {createOutdoor} from '@/life/people/whizwave';
 import {createPhotoJournal} from '@/life/people/photography';
 import {createRoofVisit,createLocalVisit,stepRoof,createDrone} from '@/life/people/rooftop';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
 const ports={available:()=>true,begin:()=>0,produced:()=>true,delivered:()=> 'verified',demand:()=>0};
@@ -43,6 +44,16 @@ describe('Animal Town 5.1 release checkpoint',()=>{
    const start={...route.position};let t=0;while(route.phase!=='done'&&t<150){const p={...route.position};stepRoof(route,dt,t<7,.6);expect(Math.hypot(route.position.x-p.x,route.position.y-p.y,route.position.z-p.z)).toBeLessThanOrEqual(.6*dt+1e-6);t+=dt;}
    expect(route.phase).toBe('done');expect(route.position).toEqual(start);
   }
+ });
+ it('keeps Rustle pickup inside the door and returns continuously',()=>{
+  const start={x:21.5,y:.8,z:22.5},v=createLocalVisit(7,'pickup',start);
+  expect(canHandoff(R.barista,start)).toBe(false);expect(canHandoff(R.barista,R.pickup)).toBe(true);
+  expect(venueHeading(R.barista,R.indoorMachine)).toBeCloseTo(-Math.PI/2);expect(venueHeading(R.barista,R.pickup)).toBeCloseTo(Math.PI/2);
+  for(let i=0;i<100&&v.phase!=='seated';i++)stepRoof(v,.1,true,.6);
+  expect(v.phase).toBe('seated');expect(v.position).toEqual(R.pickup);
+  for(let i=0;i<100;i++)stepRoof(v,.1,true,.6);expect(v.phase).toBe('seated');
+  for(let i=0;i<100&&v.phase!=='done';i++)stepRoof(v,.1,false,.6);
+  expect(v.phase).toBe('done');expect(v.position).toEqual(start);
  });
  it('requires all three residents at a meeting and records one completion',()=>{
   const m=createMeetings();expect(m.start('Nini','Kiki','plaza','Lumi')).toBe(true);for(let i=0;i<5;i++)m.step(1,true,[],(_,slot)=>slot!==2,()=>true);expect(m.snapshot().active?.phase).toBe('approach');let result=null;for(let i=0;i<25&&m.snapshot().active;i++)result=m.step(1,true,[],()=>true,()=>true);expect(result?.pairs).toHaveLength(3);expect(m.snapshot().completed).toBe(1);

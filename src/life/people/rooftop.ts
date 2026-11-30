@@ -1,4 +1,5 @@
 // Authored local routes complement the town's ground graph; no artificial vertical jump.
+import { RUSTLE_LAYOUT as R } from '@/core/animal-layout';
 export interface Point3{x:number;y:number;z:number;}
 export type RoofPhase='ascending'|'seated'|'descending'|'done';
 export interface RoofVisit{phase:RoofPhase;index:number;elapsed:number;position:Point3;route:Point3[];completed:boolean;dwell?:number;face?:number;}
@@ -68,16 +69,18 @@ export function createDrone(){
 // Coordinates share the authored landmark footprints. Ground graph remains the
 // owner of the approach/return cell; the local route owns the interior/stairs.
 export type VenueStyle=7|8|9|10;
-export type LocalPurpose='work'|'relax'|'exhibit';
+export type LocalPurpose='work'|'relax'|'exhibit'|'pickup';
 export interface LocalVisit extends RoofVisit{style:VenueStyle;purpose:LocalPurpose;toy?:'bear'|'rustle'|'whizwave';}
 export const deckOf=(style:VenueStyle)=>.8+(style===7?1.10+.085:style===8?.99+.03:style===9?1.12+.095:1.08+.03);
-export const workPoint=(style:VenueStyle):Point3=>style===7?{x:20.78,y:.85,z:23.58}:style===9?{x:19.52,y:.85,z:18.66}:style===8?{x:27,y:.85,z:25.87}:{x:23.44,y:.85,z:19.66};
+export const workPoint=(style:VenueStyle):Point3=>style===7?{...R.barista}:style===9?{x:19.52,y:.85,z:18.66}:style===8?{x:27,y:.85,z:25.87}:{x:23.44,y:.85,z:19.66};
 const footprint=(style:VenueStyle)=>style===8?{x:26,z:25}:style===10?{x:23,z:19}:style===9?{x:19,z:18}:{x:20,z:23};
 export function createLocalVisit(style:VenueStyle,purpose:LocalPurpose,start:Point3,toy?:LocalVisit['toy']):LocalVisit{
  const {x,z}=footprint(style),route:Point3[]=[{...start}];
  let dwell=purpose==='work'?55:purpose==='relax'?12:3,face=Math.PI;
- if(purpose==='work'){
-   if(style===7){route.push({x:21.25,y:start.y,z:22.50},{x:21.25,y:.85,z:23.13},{x:20.78,y:.85,z:23.23},workPoint(style));face=-Math.PI/2;}
+ if(purpose==='pickup'){
+   route.push({...R.approach,y:start.y},{...R.inside},{...R.pickup});dwell=Infinity;face=-Math.PI/2;
+ }else if(purpose==='work'){
+   if(style===7){route.push({...R.approach,y:start.y},{...R.inside},{x:R.barista.x,y:R.floor,z:23.23},workPoint(style));face=-Math.PI/2;}
    else{route.push({x:x+1,y:start.y,z:z+1.31},{x:x+1,y:.85,z:z+.86},workPoint(style));}
  }else{
    // Exterior north-wall stairs, rising west to east. The last tread

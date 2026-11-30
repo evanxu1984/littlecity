@@ -1,4 +1,5 @@
 import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
+import { RUSTLE_LAYOUT as R } from '@/core/animal-layout';
 import { MeshBuilder, meshBounds, type MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 const FONT: Record<string,string[]> = {
@@ -90,7 +91,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box('#af9475',x0+.34,y0+.05,cz,.44,.36,D-.42);
      box('#e7cda7',x0+.34,y0+.41,cz,.50,.05,D-.36);
      // Scale espresso assembly around its counter contact.
-     b.push().translate(x0+.34,y0+.46,cz-.42).scale(.90,.68,.90).translate(-x0-.34,-y0-.46,-cz+.42);
+     b.push().translate(x0+.34,y0+.46,cz-.42).scale(R.indoorScale.x,R.indoorScale.y,R.indoorScale.z).translate(-x0-.34,-y0-.46,-cz+.42);
      box('#51635a',x0+.34,y0+.46,cz-.42,.26,.20,.28);
      box('#b9c5c1',x0+.34,y0+.63,cz-.42,.26,.06,.28);
      // Interior espresso machine service face opens toward the barista (+X).
@@ -107,7 +108,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      glass('z',cz+.74,x0+.17,x0+.51,y0+.505,y0+.65,1);
      glass('x',x0+.51,cz+.39,cz+.74,y0+.505,y0+.65,1);
      b.with({pattern:25},()=>box('#ffe6b2',x0+.34,y0+.65,cz+.56,.36,.018,.36));
-     for(const z of [z0+.48,z1-.48])table(x1-.94,z,'#dfbd92');
+     // Clear the north entrance and pickup lane; keep seating in the south.
+     for(const z of authored?[z1-.45]:[z0+.48,z1-.48])table(x1-.94,z,'#dfbd92');
      if(!cutaway)for(const z of [z0+.58,z1-.58]){box('#725d47',cx,roof-.40,z,.018,.32,.018);b.with({pattern:25},()=>round('#fff1c0',cx,roof-.43,z,.10,.055));}
    }else if(style===9){
      if(!cutaway){box('#dbe9eb',cx,roof-.09,cz,W+.10,.12,D+.10);
@@ -290,7 +292,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    // Detailed two-group espresso machine; front faces the barista (negative X).
    const mx=x0+.90,my=y0+.40,mz=terrace-.12;
    // Preserve worktop contact and reduce head-level occlusion.
-   b.push().translate(mx,my,mz).scale(.88,.60,.85).translate(-mx,-my,-mz);
+   b.push().translate(mx,my,mz).scale(R.outdoorScale.x,R.outdoorScale.y,R.outdoorScale.z).translate(-mx,-my,-mz);
    box('#263e3b',mx,my,mz,.29,.035,.46); // base
    box('#a3aeb0',mx+.09,my+.035,mz,.095,.29,.44); // rear housing
    for(const side of [-1,1])box('#e5e8e4',mx,my+.035,mz+side*.21,.26,.27,.045);

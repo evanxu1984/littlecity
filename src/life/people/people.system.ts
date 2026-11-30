@@ -25,6 +25,7 @@ import { easeIn } from '../motion/ease';
 import { setOccupied } from '../dusk/occupancy';
 import { type Crowd, type Person } from './crowd';
 import { MENU, type Drink, type BrewStage } from './rustle';
+import { RUSTLE_LAYOUT as R } from '@/core/animal-layout';
 import type { LabStage,LabSnapshot } from './ai-lab';
 import type { DroneSnapshot } from './rooftop';
 import { CONTRACTS } from './collaboration';
@@ -796,9 +797,11 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   // Effects anchored to the espresso group's drip tray and wand, only while that recipe step runs.
   const effect=brew==='extract'?'stream':brew==='steam'?'steam':null;
   if(d.brewFx&&(d.brewFxKind!==effect||!effect)){d.brewFx.release();d.brewFx=null;}
-  if(effect&&Math.abs(p.x-20.5)<.4&&Math.abs(p.z-22.5)<.4){
+  const indoorBrew=p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';
+  if(effect&&(indoorBrew||Math.abs(p.x-20.5)<.4&&Math.abs(p.z-22.5)<.4)&&(!indoorBrew||effect==='stream')){
     const t=p.brewProgress??0,steam=effect==='steam';
-    const m=[1,0,0,0,0,steam?1+t*.8:1,0,0,0,0,1,0,p.localVisit?.purpose==='work'?20.48:steam?20.82:20.81,p.y+(steam?.59+t*.10:.553),p.localVisit?.purpose==='work'?23.58:steam?22.546:22.29,1];
+    const anchor=indoorBrew?R.indoorExtract:steam?R.outdoorSteam:R.outdoorExtract;
+    const m=[1,0,0,0,0,steam?.6+t*.4:indoorBrew?.28:.10,0,0,0,0,1,0,anchor.x,anchor.y,anchor.z,1];
     if(!d.brewFx){d.brewFx=stage.spawnMesh(brewMesh(effect),m);d.brewFxKind=effect;}
     d.brewFx.setMatrix(m);d.brewFx.setVisible(true);
   }else d.brewFx?.setVisible(false);
