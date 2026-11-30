@@ -14,6 +14,7 @@ import {key} from '@/core/grid';
 import {buildScenario} from '@/scenario';
 import {CIVIC_SITES,civicForCells,civicOccupant} from '@/core/civic-layout';
 import {civicInterior} from '@/render/civic-interiors';
+import {SlotTable} from '@/render/slots';
 import {reachArm,UPPER,FORE,PALM} from '@/parts/people/articulated-arm';
 import {createRoofVisit,createLocalVisit,stepRoof,createDrone, usesRustleDoor, rustleDoorOwner} from '@/life/people/rooftop';
 import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend } from '@/core/animal-layout';
@@ -118,6 +119,14 @@ describe('Animal Town actual map integration',()=>{
   const loaded=readAnimalCheckpoint(storage,town.world.seed);
   expect(loaded?.world.blocks).toEqual(town.world.blocks);expect(loaded?.world.floors).toEqual(town.world.floors);expect(loaded?.data.seconds).toBe(123);
   expect(readAnimalCheckpoint(storage,town.world.seed+1)).toBeNull();
+ });
+ it('keeps roof attachments suppressed without changing their simulation visibility',()=>{
+  const slots=new SlotTable(),id=slots.alloc();
+  slots.setSuppressed(id,true);expect(slots.isVisible(id)).toBe(false);
+  slots.setVisible(id,false);slots.setVisible(id,true);expect(slots.isVisible(id)).toBe(false);
+  slots.setSuppressed(id,false);expect(slots.isVisible(id)).toBe(true);
+  slots.setVisible(id,false);slots.setSuppressed(id,true);slots.setSuppressed(id,false);expect(slots.isVisible(id)).toBe(false);
+  slots.release(id);expect(slots.alloc()).toBe(id);expect(slots.isVisible(id)).toBe(true);
  });
  it('solves reachable grip targets without stretching the upper or lower arm',()=>{
   const m=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),angles={bend:.5,wrist:0};

@@ -1087,6 +1087,20 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
    * `onlyMoved` (a drain's sync, with no life.sync after it): an item whose mesh and place are as they
    * were keeps whatever pose and visibility life gave it.
    */
+  // Hide only visual attachments owned by the currently opened civilian shell.
+  // The separate slot mask preserves each actor's live visibility and transforms.
+  const refreshCivicSuppression=(next:DressingPlan|null=dressing):void=>{
+    if(!shape||!next)return;
+    const site=civicById(landmarkInterior);
+    const owner=site?[...shape.structures.values()].find(s=>s.kind==='house'&&civicForCells(shape!.world.seed,s.cells,shape!.world.blocks.get(s.cells[0]!)?.style??0)?.id===site.id):undefined;
+    const cells=new Set(owner?.cells??[]);
+    const sockets=new Set([...shape.sockets,...next.sockets].filter(s=>owner&&(s.structure===owner.id||cells.has(s.cell))).map(s=>s.id));
+    for(const item of [...next.props,...next.actors]){
+      const at=item.at,it=items.get(item.id);if(!it)continue;
+      const suppress=!!owner&&!!at&&('socket' in at?sockets.has(at.socket):'cell' in at?cells.has(at.cell):sockets.has(at.from)||sockets.has(at.to));
+      slots.setSuppressed(it.slot,suppress);
+    }
+  };
   const syncDressing = (next: DressingPlan, onlyMoved = false): void => {
     const seen = new Set<string>();
     const live = new Set<string>();
@@ -1129,6 +1143,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
       unseen.delete(id);
     }
     for (const k of partOutputs.keys()) if (!live.has(k)) partOutputs.delete(k);
+    refreshCivicSuppression(next);
   };
 
   // ── the stage: how life moves things ─────────────────────────────────────
@@ -1433,7 +1448,7 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
         const st=shape.world.blocks.get(s.cells[0]!)?.style;
         if(s.kind==='house'&&st){const id=civicForCells(shape.world.seed,s.cells,st)?.id??st;if(id===old||id===next)buildStructure(s,shape);}
       }
-      rebuildLayout();endRebuild(t0);
+      rebuildLayout();refreshCivicSuppression();endRebuild(t0);
     },
     setCamera(p) {
       goal = clampPose(
