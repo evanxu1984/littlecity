@@ -19,6 +19,16 @@ export const WORK_VENUES={
 export const STUDIO_DISPLAY={x:24.67,y:1.203,z:20.07,spacing:.18,scale:.78} as const;
 export const STUDIO_PROTOTYPE=WORK_VENUES[10].target;
 export const LAB_DOCK={x:19.5,z:19.5} as const;
+// Focus mode only cuts the building containing the selected resident.
+export function followCutaway(p:VenuePoint,blocked:readonly number[]=[]):number{
+ if(p.y<.79||p.y>1.05)return 0;
+ const venues=[[7,20,23,2,2],[8,26,25,2,1],[9,19,18,2,1],[10,23,19,2,1]] as const;
+ return venues.find(([style,x,z,w,d])=>!blocked.includes(style)&&p.x>x+.04&&p.x<x+w-.04&&p.z>z+.04&&p.z<z+d-.04)?.[0]??0;
+}
+// Limit compact shop dressing to authored civic/retail sites, not base-game towns.
+export const isAnimalRetailSite=(seed:number,x:number,z:number)=>seed===1984&&[
+ [17,23],[17,24],[18,25],[19,24],[25,19],[23,29],[24,29],[20,29],[21,31],[22,31],[14,23],[24,17],
+].some(([a,b])=>x===a&&z===b);
 export const venueHeading=(a:VenuePoint,b:VenuePoint)=>Math.atan2(b.x-a.x,b.z-a.z);
 export function canHandoff(a:VenuePoint,b:VenuePoint):boolean{
  return (a.z>=RUSTLE_LAYOUT.entry.z)===(b.z>=RUSTLE_LAYOUT.entry.z)&&Math.abs(a.y-b.y)<.12&&Math.hypot(a.x-b.x,a.z-b.z)<=RUSTLE_LAYOUT.maxHandoffDistance;

@@ -11,7 +11,7 @@ import {createStudio} from '@/life/people/studio';
 import {createOutdoor} from '@/life/people/whizwave';
 import {createPhotoJournal} from '@/life/people/photography';
 import {createRoofVisit,createLocalVisit,stepRoof,createDrone} from '@/life/people/rooftop';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
 const ports={available:()=>true,begin:()=>0,produced:()=>true,delivered:()=> 'verified',demand:()=>0};
@@ -64,6 +64,12 @@ describe('Animal Town 5.1 release checkpoint',()=>{
    expect(Math.hypot(w.work.x-w.target.x,w.work.z-w.target.z)).toBeGreaterThan(.30);
    expect(Math.hypot(w.work.x-w.target.x,w.work.z-w.target.z)).toBeLessThan(.55);
   }
+ });
+ it('only cuts away a focused ground-floor resident, never an occupied roof',()=>{
+  expect(followCutaway(R.barista)).toBe(7);expect(followCutaway(R.barista,[7])).toBe(0);
+  expect(followCutaway({...R.barista,y:2})).toBe(0);expect(followCutaway({x:21.5,y:.8,z:22.5})).toBe(0);
+  for(const style of [8,9,10] as const)expect(followCutaway(WORK_VENUES[style].work)).toBe(style);
+  expect(isAnimalRetailSite(1984,17,23)).toBe(true);expect(isAnimalRetailSite(1,17,23)).toBe(false);
  });
  it('requires all three residents at a meeting and records one completion',()=>{
   const m=createMeetings();expect(m.start('Nini','Kiki','plaza','Lumi')).toBe(true);for(let i=0;i<5;i++)m.step(1,true,[],(_,slot)=>slot!==2,()=>true);expect(m.snapshot().active?.phase).toBe('approach');let result=null;for(let i=0;i<25&&m.snapshot().active;i++)result=m.step(1,true,[],()=>true,()=>true);expect(result?.pairs).toHaveLength(3);expect(m.snapshot().completed).toBe(1);

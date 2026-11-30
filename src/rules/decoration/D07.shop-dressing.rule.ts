@@ -10,6 +10,8 @@
 // Claims: each socket.
 
 import { hash } from '@/core/rand';
+import { keyX,keyZ } from '@/core/grid';
+import { isAnimalRetailSite } from '@/core/animal-layout';
 import type { ShopType } from '@/core/vocab';
 import { defineRule, slot } from '@/resolve/engine/api';
 import { socketsOfType } from '@/resolve/facts/plan-index.fact';
@@ -28,11 +30,12 @@ export default defineRule<{ socket: string; kind: 'awning' | 'sign' }>({
   apply(c, out, ctx) {
     const s = c.structure === undefined ? undefined : ctx.plan.structures.get(c.structure);
     const seed = s?.seed ?? 1;
+    const compact=s?.cells.some(k=>isAnimalRetailSite(ctx.plan.world.seed,keyX(k),keyZ(k)))?1:0;
     if (c.data.kind === 'awning') {
-      out.prop({ type: 'awning', variant: hash(seed, 'awning-kind') % 4 === 0 ? 'plain' : 'striped', at: { socket: c.data.socket }, params: { color: hash(seed, 'awning') % 5 } });
+      out.prop({ type: 'awning', variant: hash(seed, 'awning-kind') % 4 === 0 ? 'plain' : 'striped', at: { socket: c.data.socket }, params: { color: hash(seed, 'awning') % 5, ...(compact?{compact}:{}) } });
     } else {
       const tag = [...(ctx.plan.tags.get(c.structure ?? -1) ?? [])].find((t) => t.startsWith('shop:'));
-      out.prop({ type: 'hanging-sign', at: { socket: c.data.socket }, params: { shop: (tag?.slice(5) ?? 'bakery') as ShopType } });
+      out.prop({ type: 'hanging-sign', at: { socket: c.data.socket }, params: { shop: (tag?.slice(5) ?? 'bakery') as ShopType, ...(compact?{compact}:{}) } });
     }
   },
 });

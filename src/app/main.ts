@@ -28,6 +28,7 @@ import { sceneNote, type SceneNote } from './scene-note';
 import { createStatsStrip } from '@/ui/stats/strip';
 import { createStatsWatch } from '@/ui/stats/watch';
 import { hash } from '@/core/rand';
+import { followCutaway } from '@/core/animal-layout';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
@@ -404,7 +405,7 @@ function updateCastPanel():void{
  const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile);
  let status='等待居民生成';
  if(p){
-   status=p.localVisit?(p.localVisit.purpose==='work'?(p.localVisit.phase==='seated'?'室内工作':'步行进出店铺'):p.localVisit.purpose==='relax'?(p.localVisit.phase==='seated'?'屋顶泡池休息':'往返屋顶'):(p.localVisit.phase==='seated'?'天台布展':'运输潮玩')):p.roofVisit?'Rustle · '+({ascending:'步行上楼',seated:'二层露台喝咖啡',descending:'步行下楼',done:'离开露台'}[p.roofVisit.phase]):p.photoStage?'Lumi · '+({frame:'取景',focus:'对焦',shoot:'拍摄'}[p.photoStage]):p.studioStage?'Studio · '+(crowdOf(view.stage)?.studio?.phase??'制作中'):p.outdoorStage?'Whizwave · '+(crowdOf(view.stage)?.outdoor?.phase??'户外活动'):p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
+   status=p.localVisit?(p.localVisit.purpose==='work'?(p.localVisit.phase==='seated'?'室内工作':'步行进出店铺'):p.localVisit.purpose==='relax'?(p.localVisit.phase==='seated'?'屋顶泡池休息':'往返屋顶'):p.localVisit.purpose==='pickup'?(p.localVisit.phase==='seated'?'室内等候咖啡':'进出取餐区'):(p.localVisit.phase==='seated'?'天台布展':'运输潮玩')):p.roofVisit?'Rustle · '+({ascending:'步行上楼',seated:'二层露台喝咖啡',descending:'步行下楼',done:'离开露台'}[p.roofVisit.phase]):p.photoStage?'Lumi · '+({frame:'取景',focus:'对焦',shoot:'拍摄'}[p.photoStage]):p.studioStage?'Studio · '+(crowdOf(view.stage)?.studio?.phase??'制作中'):p.outdoorStage?'Whizwave · '+(crowdOf(view.stage)?.outdoor?.phase??'户外活动'):p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
    if(followingCast&&p.visible&&!p.inCloud)view.setCamera({target:[p.x,p.y/.8+.35,p.z]});
  }
  const crowd=crowdOf(view.stage),meeting=crowd?.meeting,m=meeting?.active;
@@ -594,7 +595,7 @@ function captureAlbum():void{
  let pic:string|null=null;
  try{if(site.height)view.setLandmarkInterior?.(0);view.setCamera({target:[site.tx,site.height??1.35,site.tz],yaw:site.yaw,pitch:site.pitch??29,zoom:8.5});pic=townPicture(canvas,()=>view.render(signals),640);}
  catch{pic=null;}
- finally{if(site.height)view.setLandmarkInterior?.(interiorStyle);view.setCamera(old);}
+ finally{if(site.height)view.setLandmarkInterior?.(renderedInterior);view.setCamera(old);}
  photoImages.set(latest.id,pic);albumKey='';
 }
 let checkpointElapsed=0;
@@ -750,11 +751,11 @@ type SheetPage='menu'|'cast'|'rustle'|'lab'|'outdoor'|'studio'|'photo'|'journal'
 const pages:Record<Exclude<SheetPage,'menu'>,{panel:HTMLElement;body:HTMLElement;label:string}>={cast:{panel:castPanel,body:castBody,label:'小镇居民'},rustle:{panel:rustlePanel,body:rustleBody,label:'Rustle 咖啡馆'},lab:{panel:labPanel,body:labBody,label:'AI 创意实验室'},outdoor:{panel:outdoorPanel,body:outdoorBody,label:'Whizwave'},studio:{panel:studioPanel,body:studioBody,label:'潮玩工坊'},photo:{panel:photoPanel,body:photoBody,label:'Lumi 相册'},journal:{panel:journalPanel,body:journalBody,label:'小镇日记'},companion:{panel:companionPanel,body:companionBody,label:'沉浸陪伴'}};
 for(const {panel} of Object.values(pages)){Object.assign(panel.style,{position:'relative',top:'auto',right:'auto',left:'auto',width:'auto',maxWidth:'none',boxShadow:'none',padding:'0',background:'transparent'});content.append(panel);}
 for(const h of [castHeader,rustleTitle,labTitle,outdoorTitle,studioTitle,photoTitle])h.style.display='none';
-let interiorStyle=0;
+let interiorStyle=0, renderedInterior=0;
 const interiorButtons=new Map<number,HTMLButtonElement>();
 function setInterior(style:number):void{
  const crowd=crowdOf(view.stage);if(style===7&&crowd?.terraceGuest||crowd?.roofActivities?.busy.includes(style))style=0;if(style===9&&crowd?.drone&&!['ready','charging'].includes(crowd.drone.phase))style=0;
- interiorStyle=style;view.setLandmarkInterior?.(style);crowd?.setInteriorStyle?.(style);
+ interiorStyle=style;renderedInterior=style;view.setLandmarkInterior?.(style);crowd?.setInteriorStyle?.(style);
  for(const [id,b] of interiorButtons)b.textContent=id===style?'恢复屋顶':'查看室内 · 隐藏屋顶';
 }
 for(const [page,style,x,z] of [['rustle',7,21,24],['lab',9,20,18.5],['outdoor',8,27,25.5],['studio',10,24,19.5]] as const){
@@ -821,7 +822,12 @@ function updateStudio():void{
  studioProgress.value=s.progress;studioProgress.hidden=!s.order;studioOrder.disabled=!s.open||s.queued>=3;
 }
 function render(): void {
-  const crowd=crowdOf(view.stage);if(crowd&&crowd.interiorStyle!==interiorStyle)crowd.setInteriorStyle?.(interiorStyle);
+  const crowd=crowdOf(view.stage);
+  const followed=followingCast&&selectedCast&&!view.getEyeCamera()?crowd?.people.find(p=>coreProfileOf(p)===selectedCast&&p.visible&&!p.inCloud):undefined;
+  const blocked=[...(crowd?.roofActivities?.busy??[])];if(crowd?.terraceGuest)blocked.push(7);if(crowd?.drone&&!['ready','charging'].includes(crowd.drone.phase))blocked.push(9);
+  const auto=followed?followCutaway(followed,blocked):0;
+  const effective=interiorStyle||auto;if(renderedInterior!==effective){renderedInterior=effective;view.setLandmarkInterior?.(effective);}
+  if(crowd&&crowd.interiorStyle!==effective)crowd.setInteriorStyle?.(effective);
   for(const [style,button] of interiorButtons){button.disabled=!!crowd?.roofActivities?.busy.includes(style)||style===7&&!!crowd?.terraceGuest||style===9&&!!crowd?.drone&&!['ready','charging'].includes(crowd.drone.phase);button.title=button.disabled?'屋顶正在使用，活动结束后可以观察室内。':'';}
   updateStudio();
   updateOutdoor();
