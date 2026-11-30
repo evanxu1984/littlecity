@@ -1,0 +1,26 @@
+name: Animal Town - Spatial QA
+on:
+  push:
+    branches: [animal-town-spatial-qa]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: animal-town-spatial-qa
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx vitest run --project unit tests/animal-town-release.test.ts
+      - run: npm run build -- --base=/littlecity/
