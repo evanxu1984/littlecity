@@ -3,11 +3,11 @@ import {keyX,keyY,keyZ} from './grid';
 export type CivicKind='grocery'|'post'|'diner'|'bakery'|'repair'|'home'|'station'|'market'|'cinema'|'clinic'|'library';
 export interface CivicSite{id:number;name:string;kind:CivicKind;x:number;z:number;w:number;d:number;floors:number;style:number}
 export const CIVIC_SITES:readonly CivicSite[]=[
- {id:11,name:'小镇杂货店',kind:'grocery',x:17,z:23,w:1,d:1,floors:1,style:2},
+ {id:11,name:'小镇杂货店',kind:'grocery',x:17,z:23,w:2,d:1,floors:1,style:2},
  {id:16,name:'居民公寓',kind:'home',x:15,z:20,w:2,d:1,floors:2,style:4},
  {id:17,name:'山脚住宅',kind:'home',x:17,z:21,w:1,d:1,floors:1,style:6},
  {id:18,name:'花园住宅',kind:'home',x:15,z:25,w:1,d:1,floors:1,style:5},
- {id:23,name:'社区中心',kind:'library',x:24,z:17,w:1,d:1,floors:2,style:4},
+ {id:23,name:'社区中心',kind:'library',x:24,z:17,w:2,d:1,floors:2,style:4},
 ];
 export const civicById=(id:number)=>CIVIC_SITES.find(s=>s.id===id);
 export const civicAt=(x:number,z:number)=>CIVIC_SITES.find(s=>x>=s.x&&x<s.x+s.w&&z>=s.z&&z<s.z+s.d);

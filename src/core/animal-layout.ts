@@ -8,8 +8,8 @@ export const VENUE_SITES={
 export type VenueId=keyof typeof VENUE_SITES;
 export function venuePoint(style:VenueId,x:number,z:number){const site=VENUE_SITES[style];return {x:site.x+x,z:site.z+z};}
 export function venueCells(style:VenueId){const v=VENUE_SITES[style];return Array.from({length:v.w*v.d},(_,i)=>[v.x+i%v.w,v.z+Math.floor(i/v.w)] as const);}
-export const HILL={x:20,z:12,foot:{x:20.5,z:17.5},summit:{x:20.5,z:12.5}} as const;
-export const HARBOR={shore:{x:29.5,z:27.5},tip:{x:32.5,z:27.5},cells:[[30,27],[31,27],[32,27],[32,28]]} as const;
+export const HILL={x:20,z:12,foot:{x:20.5,z:17.5,level:1},summit:{x:20.5,z:12.5,level:3}} as const;
+export const HARBOR={shore:{x:29.5,z:27.5,level:1},tip:{x:32.5,z:27.5,level:1},cells:[[30,27],[31,27],[32,27],[32,28]]} as const;
 export const CAFE_STOPS={counter:venuePoint(7,.5,-.5),order:venuePoint(7,1.5,-.5),seat:venuePoint(7,2.5,-.5)} as const;
 export type VenuePoint={x:number;y:number;z:number};
 export const RUSTLE_LAYOUT={
@@ -25,12 +25,12 @@ export const RUSTLE_LAYOUT={
 export type WorkVenue=8|9|10;
 export const STORE_FRONT={left:.33,right:1.67,fixtureMaxWidth:.62,entryX:1,entryHalfWidth:.33,worktop:.40,staffClearance:.14} as const;
 export const WORK_VENUES={
- 8:{origin:{x:26,z:25},work:{x:26.85,y:.85,z:25.22},target:{x:26.85,y:1.20,z:25.56}},
+ 8:{origin:venuePoint(8,0,0),work:{...venuePoint(8,.85,.22),y:.85},target:{...venuePoint(8,.85,.56),y:1.20}},
  9:{origin:venuePoint(9,0,0),work:{...venuePoint(9,.52,.78),y:.85},target:{...venuePoint(9,.52,.30),y:1.22}},
- 10:{origin:{x:23,z:19},work:{x:23.44,y:.85,z:19.78},target:{x:23.44,y:1.215,z:19.30}},
+ 10:{origin:venuePoint(10,0,0),work:{...venuePoint(10,.44,.78),y:.85},target:{...venuePoint(10,.44,.30),y:1.215}},
 } as const;
-export const WHIZWAVE_SERVICE={x:26.85,z:25.56,sideX:27.32,guest:{x:26.85,y:.85,z:25.90}} as const;
-export const STUDIO_DISPLAY={x:24.67,y:1.203,z:20.07,spacing:.18,scale:.78} as const;
+export const WHIZWAVE_SERVICE={...venuePoint(8,.85,.56),sideX:VENUE_SITES[8].x+1.32,guest:{...venuePoint(8,.85,.90),y:.85}} as const;
+export const STUDIO_DISPLAY={...venuePoint(10,1.67,1.07),y:1.203,spacing:.18,scale:.78} as const;
 export const STUDIO_PROTOTYPE=WORK_VENUES[10].target;
 export const LAB_DOCK=venuePoint(9,.5,1.5);
 // Keep stationary activities off the centre of the waterfront walking lane.
@@ -66,7 +66,7 @@ export const PICKUP_TRAY={x:VENUE_SITES[7].x+1.12,y:1.208,z:VENUE_SITES[7].z+0.7
 export const PICKUP_GRIP={x:VENUE_SITES[7].x+1.22,y:1.255,z:VENUE_SITES[7].z+0.72} as const;
 // Smooth transition: the producer owns the cup until the settled sale.
 export function pickupCupBlend(progress:number):number{const t=Math.max(0,Math.min(1,progress));return t*t*(3-2*t);}
-export const WORK_CONTACTS={8:{x:26.85,y:1.23,z:25.44},9:{...venuePoint(9,.40,.41),y:1.24},10:{x:23.44,y:1.24,z:19.44}} as const;
+export const WORK_CONTACTS={8:{...venuePoint(8,.85,.44),y:1.23},9:{...venuePoint(9,.40,.41),y:1.24},10:{...venuePoint(10,.44,.44),y:1.24}} as const;
 export const venueHeading=(a:VenuePoint,b:VenuePoint)=>Math.atan2(b.x-a.x,b.z-a.z);
 export function canHandoff(a:VenuePoint,b:VenuePoint):boolean{
  return (a.z>=RUSTLE_LAYOUT.entry.z)===(b.z>=RUSTLE_LAYOUT.entry.z)&&Math.abs(a.y-b.y)<.12&&Math.hypot(a.x-b.x,a.z-b.z)<=RUSTLE_LAYOUT.maxHandoffDistance;

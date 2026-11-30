@@ -915,13 +915,13 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     let best=-1,score=Infinity;
     for(let i=0;i<nav.nodes.length;i++){
       const n=nav.nodes[i]!;
-      if(nav.part[i]!==nav.part[p.node]||!['path','plaza','garden','grass'].includes(n.surface)||keyY(n.cell)!==1||n.clutter&&(!cafeStop||cafeStop!=='seat'))continue;
+      if(nav.part[i]!==nav.part[p.node]||!['path','plaza','garden','grass','deck','trail'].includes(n.surface)||keyY(n.cell)!==(stop.level??1)||n.clutter&&cafeStop!=='seat')continue;
       const c=nodeCentre(nav,i),d=Math.hypot(c.x-stop.x,c.z-stop.z)+(n.surface==='grass'?.35:0);
       if(d<score){best=i;score=d;}
     }
     if(best<0||score>4)return null;
     const c=nodeCentre(nav,best);
-    if((cafeStop||labWork||shopWork||camping||studioWork||photoSite)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
+    if((cafeStop||labWork||shopWork||camping||studioWork||photoSite||stop.level!==undefined)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
     return {kind:'haunt',node:best,haunt:null,door:null,spot:photoSite?{x:stop.x,z:stop.z}:studioWork?{x:c.x,z:c.z-.20}:shopWork?{x:c.x,z:c.z-.20}:camping?{x:stop.x,z:stop.z}:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:photoSite?Math.atan2(PHOTO_SITES[photoSite].tx-c.x,PHOTO_SITES[photoSite].tz-c.z):cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork||shopWork||studioWork?Math.PI:camping?(p.id===CORE_PREFIX+'Kiki'?Math.PI/2:-Math.PI/2):NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork||shopWork||camping||studioWork||photoSite?'stand':'look',linger:photoSite?6:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{}),...(studioWork?{studioWork:true}:{}),...(photoSite?{photoSite}:{}),...(camping?{outdoorStop:'camp' as const}:shopWork?{outdoorStop:'shop' as const}:{})};
   };
   // Committed jobs, orders, outings, photographs and roof routes have priority.
@@ -2473,6 +2473,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const before=photography.snapshot().count;
       photography.step(dt,time.isDay||time.isDawn||time.isDusk,atPhoto,time.seconds,time.isDusk?'暮色':time.isDawn?'晨光':'日间',site=>{
         const near=(p:Person)=>p.visible&&Math.hypot(p.x-PHOTO_SITES[site].tx,p.z-PHOTO_SITES[site].tz)<3;
+        if(site==='hill')return '沿山径登上观景台，记录山水小镇的风景。';
+        if(site==='harbor')return '在木质码头尽头记录水面与停泊的小船。';
         if(site==='rustle-roof'){const visitor=people.find(p=>p.roofVisit?.phase==='seated');return visitor?visitor.id.slice(CORE_PREFIX.length)+' 正在二层喝咖啡。':'露台咖啡馆与天空。';}
         if(site==='lab-roof'){const d=drone.snapshot();return d.phase==='ready'||d.phase==='charging'?'无人机停靠在屋顶平台。':'无人机正在'+d.phase+'。';}
         if(site==='outdoor-roof'){return people.some(p=>p.localVisit?.purpose==='relax'&&p.localVisit.phase==='seated')?'Kiki 在屋顶泡池休息。':'木平台与浅水泡池。';}

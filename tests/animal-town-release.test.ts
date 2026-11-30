@@ -17,7 +17,7 @@ import {civicInterior} from '@/render/civic-interiors';
 import {SlotTable} from '@/render/slots';
 import {reachArm,UPPER,FORE,PALM} from '@/parts/people/articulated-arm';
 import {createRoofVisit,createLocalVisit,stepRoof,createDrone, usesRustleDoor, rustleDoorOwner} from '@/life/people/rooftop';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend, HILL,HARBOR,VENUE_SITES,venueCells } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
 const ports={available:()=>true,begin:()=>0,produced:()=>true,delivered:()=> 'verified',demand:()=>0};
@@ -148,6 +148,18 @@ describe('Animal Town actual map integration',()=>{
    const mesh=civicInterior(site);expect(mesh.position.length).toBeGreaterThan(0);
    const p=civicOccupant(site,0,0,false);expect(p.x).toBeGreaterThan(site.x);expect(p.x).toBeLessThan(site.x+site.w);expect(p.z).toBeLessThan(site.z+site.d);
   }
+ });
+ it('has nine authored buildings, a continuous hill route and a reachable timber pier',()=>{
+  const town=resolveScenario(scenario),nav=town.dressing.nav;
+  expect([...town.shape.structures.values()].filter(s=>s.kind==='house')).toHaveLength(9);
+  for(const style of [7,8,9,10] as const)for(const [x,z] of venueCells(style))expect(town.world.blocks.get(key(x,1,z))?.style).toBe(style);
+  const point=(p:{x:number;z:number;level:number})=>nav.nodeAt.get(key(Math.floor(p.x),p.level,Math.floor(p.z)));
+  const foot=point(HILL.foot),top=point(HILL.summit),shore=point(HARBOR.shore),tip=point(HARBOR.tip);
+  expect(foot).toBeDefined();expect(top).toBeDefined();expect(shore).toBeDefined();expect(tip).toBeDefined();
+  expect(nav.part[foot!]).toBe(nav.part[top!]);expect(nav.part[shore!]).toBe(nav.part[tip!]);expect(nav.part[foot!]).toBe(nav.part[shore!]);
+  for(const [x,z] of HARBOR.cells)expect(town.world.blocks.get(key(x,0,z))?.kind).toBe('dock');
+  expect(VENUE_SITES[7].z).toBeGreaterThan(VENUE_SITES[9].z);
+  expect(PHOTO_SITES.hill.level).toBe(3);expect(PHOTO_SITES.harbor.x).toBe(HARBOR.tip.x);
  });
  it('keeps civic paths and market browsing cells clear in the actual authored world',()=>{
   const town=resolveScenario(scenario);

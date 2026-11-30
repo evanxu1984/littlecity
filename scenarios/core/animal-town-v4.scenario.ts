@@ -34,15 +34,17 @@ function buildMap(b:TownBuilder,legacy=false){
 }
 function buildHillsHarbor(b:TownBuilder){
  const sites=[...([7,8,9,10] as const).map(style=>({...VENUE_SITES[style],style,color:style===7||style===9?5:style===8?3:1,floors:1})),
- {x:17,z:23,w:1,d:1,floors:1,color:1,style:2},{x:15,z:20,w:2,d:1,floors:2,color:1,style:4},{x:17,z:21,w:1,d:1,floors:1,color:2,style:6},{x:15,z:25,w:1,d:1,floors:1,color:6,style:5},{x:24,z:17,w:1,d:1,floors:2,color:4,style:4}];
+ {x:17,z:23,w:2,d:1,floors:1,color:1,style:2},{x:15,z:20,w:2,d:1,floors:2,color:1,style:4},{x:17,z:21,w:1,d:1,floors:1,color:2,style:6},{x:15,z:25,w:1,d:1,floors:1,color:6,style:5},{x:24,z:17,w:2,d:1,floors:2,color:4,style:4}];
  for(const v of sites)for(let dx=0;dx<v.w;dx++)for(let dz=0;dz<v.d;dz++)for(let f=0;f<v.floors;f++){const x=v.x+dx,z=v.z+dz,y=1+f;b.edit({type:'placeBlock',cell:b.cell(x,y,z),kind:'house',color:v.color,style:v.style,from:f?b.cell(x,y-1,z):null});}
  const path=(x:number,z:number)=>{const y=b.ground(x,z),k=b.cell(x,y,z);if(y&&!b.world.blocks.has(k)&&!b.world.floors.has(k))b.path(x,z);};
- const routes=[[[16,22],[29,22]],[[16,21],[16,26]],[[14,24],[28,24]],[[20,17],[20,24]],[[20,19],[25,19]],[[24,18],[24,24]],[[26,21],[28,21]],[[26,21],[26,24]],[[25,24],[25,28]],[[20,24],[20,30]],[[16,27],[29,27]],[[19,28],[25,28]],[[22,22],[22,28]],[[29,24],[29,27]],[[16,26],[16,27]],[[19,27],[20,27]]];
+ const routes=[[[16,22],[29,22]],[[16,21],[16,26]],[[14,24],[28,24]],[[20,17],[20,24]],[[20,19],[25,19]],[[24,18],[25,18]],[[24,18],[24,24]],[[26,21],[28,21]],[[26,21],[26,24]],[[25,24],[25,28]],[[20,24],[20,30]],[[16,27],[29,27]],[[19,28],[25,28]],[[22,22],[22,28]],[[29,24],[29,27]],[[16,26],[16,27]],[[19,27],[20,27]]];
  for(const route of routes){let [x,z]=route[0]!;path(x!,z!);for(const [a,c] of route.slice(1)){while(x!==a){x=x!+Math.sign(a!-x!);path(x,z!);}while(z!==c){z=z!+Math.sign(c!-z!);path(x!,z);}}}
  for(const {x,z} of [...PUBLIC_LAYOUT.clearPaths,...PUBLIC_LAYOUT.marketWalk])path(x,z);
  b.plaza(24,22,25,23);b.put('fountain',25,22);
  b.plaza(18,29,19,30);for(const {x,z} of PUBLIC_LAYOUT.marketStalls)b.put('stall',x,z);
  b.garden(28,28,29,29);b.garden(16,28,17,29);
+ // Quiet meadow along the hill instead of more commercial shells.
+ b.garden(19,12,19,12);
  for(const [x,z] of HARBOR.cells){b.put('dock',x,z);b.path(x,z);}
  // One-cell stairs between the three terraces; adjacent ground tops differ by one level.
  for(const [z,y] of [[16,1],[14,2]] as const)b.edit({type:'placeBlock',cell:b.cell(20,y,z),kind:'stairs',rot:0,color:2,from:null});
