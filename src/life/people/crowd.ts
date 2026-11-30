@@ -40,7 +40,7 @@ import {createCollaboration,CONTRACTS,type ContractKind,type Contract,type Colla
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
 import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, BREW_CONTACTS } from '@/core/animal-layout';
 import { CIVIC_SITES,civicAt } from '@/core/civic-layout';
-import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit,type LocalVisit,type VenueStyle} from './rooftop';
+import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit, usesRustleDoor, rustleDoorOwner,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
 import type { Pose, PoseName } from '@/parts/people/pose';
@@ -128,6 +128,7 @@ export interface Person {
   brewStage?: BrewStage;
   brewDrink?: Drink;
   brewProgress?: number;
+  pickupProgress?:number;
   labStage?: LabStage;
   labProgress?: number;
   outdoorStage?: OutdoorStage;
@@ -808,6 +809,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const pendingExhibits:Toy[]=[];
   const hasRoof=(style:number)=>{const cells=style===7?[[20,23],[21,23],[20,24],[21,24]]:style===8?[[26,25],[27,25]]:style===10?[[23,19],[24,19]]:[[19,18],[20,18]];return !!shapeNow&&cells.every(([x,z])=>shapeNow!.world.blocks.get(key(x!,1,z!))?.style===style);};
   let cafeService:BrewOrder|null=null,cleanRemaining=0;
+  let localDoorOwner:string|undefined;
   let cafeServed=0,cafeCompleted=0,cafeOpen=false,cafeRevenue=0;
   const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
   const localWorking=(p:Person,style:number)=>!hasRoof(style)||p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';
@@ -833,6 +835,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const clearCoffee=(p:Person)=>{const name=residentOf(p.id);if(name)collaboration.refundCoffee(name);p.cafePhase=undefined;p.cafeDrink=undefined;if(!p.cafeRequest)p.roofPreference=undefined;};
   const stepCafe=(dt:number,time:TimeSignal):void=>{
     cafeOpen=time.isDay||time.isDawn;
+    for(const p of people)p.pickupProgress=undefined;
     if(cafeOpen)for(const [name,need] of coffeeNeed)coffeeNeed.set(name,Math.min(120,need+Math.max(0,dt)));
     const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
     const available=!!milo&&atCafe(milo,'counter');
@@ -880,6 +883,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if(milo&&available){
       const guest=cafeService?people.find(q=>q.id===cafeService!.id):undefined;
       const st=cafeService&&(!hasRoof(7)||guest?.localVisit?.purpose==='pickup'&&guest.localVisit.phase==='seated'&&canHandoff(milo,guest))?orderStage(cafeService):null;
+      if(guest&&st?.stage==='handoff')guest.pickupProgress=st.progress;
       milo.brewStage=st?.stage??(cleanRemaining>0?'clean':undefined);
       milo.brewDrink=cafeService?.drink;
       milo.brewProgress=st?.progress??(cleanRemaining>0?1-cleanRemaining/2.2:0);
@@ -2483,6 +2487,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const photo=photography.snapshot();
       if(lumi){lumi.photoStage=photo.stage;lumi.photoProgress=photo.progress;if(photo.stage)lumi.timer=Math.max(lumi.timer,2);if(photo.count!==before){const latest=photo.records[0];if(latest){minds.record('Lumi','photo',latest.title,time.seconds);const place:MeetingSite=latest.site.startsWith('rustle')?'rustle':latest.site.startsWith('lab')?'lab':latest.site.startsWith('studio')?'studio':latest.site==='camp'||latest.site==='outdoor-roof'?'outdoor':latest.site==='waterfront'?'waterfront':'plaza';journal.record('photo',['Lumi'],latest.title+' · '+latest.detail,time.seconds,place);}lumi.timer=0;if(lumi.goal)lumi.goal.photoSite=undefined;}}
       stepCollaboration(dt,time);
+      localDoorOwner=rustleDoorOwner(people.filter(p=>!p.leaving&&p.mode==='linger'&&!p.tumble),localDoorOwner);
       // The app saves the world and this durable checkpoint together.
       let plans = Math.max(1, Math.round(PEOPLE.plansPerFrame));
       const n = people.length;
@@ -2496,7 +2501,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             const day=(time.isDay||time.isDawn)&&!(v.style===8&&outdoor.snapshot().guest)&&!(v.purpose==='work'&&p.cafeRequest)&&!(v.purpose==='pickup'&&p.cafePhase!=='brewing');
             // Stay inside during ongoing service or a queued lab job, then walk back.
             if(v.phase==='seated'&&v.purpose==='work'&&day&&(v.style===7&&(!!cafeService||cleanRemaining>0||people.some(q=>q.cafeRequest||q.cafePhase==='waiting'||q.cafePhase==='brewing'))||v.style===9&&lab.snapshot().queued))v.elapsed=0;
-            const motion=stepRoof(v,dt,day,Math.max(.48,p.speed));
+            const blockedDoor=usesRustleDoor(v)&&localDoorOwner!==p.id;
+            const motion=blockedDoor?{distance:0,moving:false,heading:undefined}:stepRoof(v,dt,day,Math.max(.48,p.speed));
             if(v.phase==='seated'&&v.style===7&&v.purpose==='work'){
               const z=p.brewStage?Math.max(23.43,Math.min(23.80,BREW_CONTACTS[p.brewStage].z)):R.barista.z;
               const x=p.brewStage?20.90:R.barista.x;
@@ -2508,7 +2514,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             if(v.phase==='seated'){
               if(v.style===7&&(v.purpose==='work'||v.purpose==='pickup'))turnTo(p,cafeFacing(p,v.face??Math.PI),dt);else p.heading=v.face??Math.PI;p.pose=v.purpose==='relax'?'sit':'stand';p.seat=v.purpose==='relax'?0.08:-1;
               if(v.purpose==='exhibit'&&v.toy&&v.elapsed>=1){lastExhibit=v.toy;exhibits++;journal.record('exhibit',['Pip'],'天台展出 '+TOYS[v.toy].name,time.seconds,'studio');pendingExhibits.shift();v.toy=undefined;}
-            }else{p.pose='walk';p.seat=-1;p.stride+=motion.distance*PERSON.stepsPerCell;}
+            }else{p.pose=blockedDoor?'stand':'walk';p.seat=-1;p.stride+=motion.distance*PERSON.stepsPerCell;}
             if(v.phase==='done'){
               if(v.purpose==='relax'&&v.completed){relaxVisits++;const name=residentOf(p.id);if(name){minds.record(name,'relax','在 Whizwave 屋顶放松',time.seconds,undefined,'outdoor');journal.record('relax',[name],'在 Whizwave 屋顶放松',time.seconds,'outdoor');}}
               p.localVisit=undefined;p.pose='stand';p.seat=-1;p.timer=0;

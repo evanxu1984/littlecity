@@ -14,8 +14,8 @@ import {key} from '@/core/grid';
 import {CIVIC_SITES,civicForCells,civicOccupant} from '@/core/civic-layout';
 import {civicInterior} from '@/render/civic-interiors';
 import {reachArm,UPPER,FORE,PALM} from '@/parts/people/articulated-arm';
-import {createRoofVisit,createLocalVisit,stepRoof,createDrone} from '@/life/people/rooftop';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT } from '@/core/animal-layout';
+import {createRoofVisit,createLocalVisit,stepRoof,createDrone, usesRustleDoor, rustleDoorOwner} from '@/life/people/rooftop';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
 const ports={available:()=>true,begin:()=>0,produced:()=>true,delivered:()=> 'verified',demand:()=>0};
@@ -48,6 +48,16 @@ describe('Animal Town 5.1 release checkpoint',()=>{
    const start={...route.position};let t=0;while(route.phase!=='done'&&t<150){const p={...route.position};stepRoof(route,dt,t<7,.6);expect(Math.hypot(route.position.x-p.x,route.position.y-p.y,route.position.z-p.z)).toBeLessThanOrEqual(.6*dt+1e-6);t+=dt;}
    expect(route.phase).toBe('done');expect(route.position).toEqual(start);
   }
+ });
+ it('reserves the shared café door and interpolates the single cup transfer',()=>{
+  const a={id:'Milo',localVisit:createLocalVisit(7,'work',{x:20.5,y:.8,z:22.5})},b={id:'Nini',localVisit:createLocalVisit(7,'pickup',{x:21.5,y:.8,z:22.5})};
+  expect(usesRustleDoor(a.localVisit)).toBe(true);
+  const owner=rustleDoorOwner([a,b]);expect(owner).toBeTruthy();
+  expect(rustleDoorOwner([b,a],owner)).toBe(owner);
+  const first=owner===a.id?a:b,second=first===a?b:a;
+  for(let i=0;i<200&&first.localVisit.phase!=='seated';i++)stepRoof(first.localVisit,.1,true,.6);
+  expect(usesRustleDoor(first.localVisit)).toBe(false);expect(rustleDoorOwner([a,b],owner)).toBe(second.id);
+  expect(pickupCupBlend(0)).toBe(0);expect(pickupCupBlend(.5)).toBe(.5);expect(pickupCupBlend(1)).toBe(1);
  });
  it('keeps Rustle pickup inside the door and returns continuously',()=>{
   const start={x:21.5,y:.8,z:22.5},v=createLocalVisit(7,'pickup',start);
@@ -135,6 +145,20 @@ describe('Animal Town actual map integration',()=>{
   for(const a of [host,guest]){expect(Math.abs(a.z-27.5)).toBeLessThan(.36);expect(Math.hypot(a.x-table.x,a.z-table.z)).toBeGreaterThan(.7);
    for(const t of tents)expect(Math.hypot(a.x-t.x,a.z-t.z)).toBeGreaterThan(1);}
   expect(PHOTO_SITES.camp.x).toBe(photo.x);expect(PHOTO_SITES.camp.z).toBe(photo.z);
+ });
+ it('routes an explicit civic visit through a real door and returns to the town',()=>{
+  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:7}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
+   let chosen:string|undefined,site=0,arrived=false,left=false;
+   for(let i=0;i<10000&&!left;i++){
+    c.step(s.advance(.1),s.time);
+    if(!chosen&&i%5===0){for(const name of ['Kiki','Pip','Nini','Lumi'] as const){for(const dest of [11,12,13,14,15,19,20,21,22,23]){if(c.requestCivicVisit?.(name,dest)){chosen='animal-town:'+name;site=dest;break;}}if(chosen)break;}}
+    const p=c.people.find(p=>p.id===chosen);
+    if(p?.mode==='visit'&&p.goal?.civicId===site&&p.inside){arrived=true;expect(p.visible).toBe(false);}
+    if(arrived&&p?.mode==='walk')left=true;
+   }
+   expect(chosen,'no free resident with a reachable door').toBeTruthy();expect(arrived).toBe(true);expect(left).toBe(true);
+  }finally{vi.unstubAllGlobals();}
  });
  it('actually completes a Rustle pickup and sale in the authored town',()=>{
   vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);

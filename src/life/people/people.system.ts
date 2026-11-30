@@ -25,7 +25,7 @@ import { easeIn } from '../motion/ease';
 import { setOccupied } from '../dusk/occupancy';
 import { type Crowd, type Person } from './crowd';
 import { MENU, type Drink, type BrewStage } from './rustle';
-import { RUSTLE_LAYOUT as R, STUDIO_DISPLAY as D, STUDIO_PROTOTYPE as P, BREW_CONTACTS, WORK_CONTACTS } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, STUDIO_DISPLAY as D, STUDIO_PROTOTYPE as P, BREW_CONTACTS, WORK_CONTACTS, PICKUP_TRAY, PICKUP_GRIP, pickupCupBlend } from '@/core/animal-layout';
 import { civicAt,civicOccupant } from '@/core/civic-layout';
 import type { LabStage,LabSnapshot } from './ai-lab';
 import type { DroneSnapshot } from './rooftop';
@@ -669,6 +669,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   const pose = tumble?.pose ? { ...tumble.pose } : poseOf(name, walking ? p.stride : p.poseTime, p.rank);
   const drinking=p.cafePhase==='drinking'&&!tumble&&(!p.roofVisit||p.roofVisit.phase==='seated');
   const holdingCoffee=!tumble&&(drinking||p.cafePhase==='ready'||!!p.roofVisit&&p.cafePhase==='drinking');
+  const receiving=!tumble&&p.localVisit?.purpose==='pickup'&&(p.pickupProgress!==undefined||p.cafePhase==='ready'&&seconds-(p.cafeSince??seconds)<.65);
   const brew=!tumble&&d.look.core==='Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?p.brewStage:undefined;
   const labWork=!tumble&&d.look.core==='Nini'&&p.mode==='linger'&&p.goal?.labWork?p.labStage:undefined;
   const outdoorWork=!tumble&&p.mode==='linger'&&p.goal?.outdoorStop?p.outdoorStage:undefined;
@@ -682,13 +683,13 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   }
   // Hands on what they hold (hands.ts): the thing is placed, then the arms are posed onto it.
   // Seasons: in the rain, an umbrella for anyone walking or standing about with their hands free.
-  const tool = tumble || holdingCoffee || brew || labWork || outdoorWork || studioWork || photoWork ? null :
+  const tool = tumble || holdingCoffee || receiving || brew || labWork || outdoorWork || studioWork || photoWork ? null :
     toolOf(p, name) ??
     (sky.rain > 0.25 && !p.load && rand(0, p.id, 'umbrella') < 0.75 && (walking || name === 'stand' || name === 'look' || name === 'chat')
       ? UMBRELLAS[Math.floor(rand(0, p.id, 'umbrella-colour') * UMBRELLAS.length)]!
       : null);
   // A load is in the hands whatever the pose (a cheer, a turn to look, a flinch): only the scythe leaves them, to mow.
-  const holding = !holdingCoffee && !brew && !labWork && !outdoorWork && !studioWork && !photoWork && p.load !== null && name !== 'mow';
+  const holding = !holdingCoffee && !receiving && !brew && !labWork && !outdoorWork && !studioWork && !photoWork && p.load !== null && name !== 'mow';
   const longTool = applyHold(pose, d.rig, {
     tool: tool ?? (walking && !tumble && !holdingCoffee && !brew && !labWork && !outdoorWork && !studioWork && !photoWork && p.carrying && !p.load ? (p.work?.job === 'baker' ? 'tray' : 'sack') : null),
     load: holding ? p.load : null,
@@ -700,6 +701,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   if((p.localVisit?.purpose==='exhibit'&&p.localVisit.toy||p.goal?.deliveryId!==undefined)&&!tumble){pose.armL=1.18;pose.armR=1.18;pose.outL=.08;pose.outR=.08;}
   const coffee=holdingCoffee?coffeeGesture(pose,d.look,p.poseTime,drinking):null;
   if(brew)brewPose(pose,brew,p.brewProgress??0);
+   if(receiving){pose.armR=1.45;pose.outR=.10;pose.lean=.12;}
   if(labWork)labPose(pose,labWork,p.labProgress??0);
   if(outdoorWork)outdoorPose(pose,outdoorWork,p.outdoorProgress??0,d.look.core==='Kiki');
   if(studioWork)studioPose(pose,studioWork,p.studioProgress??0);
@@ -764,7 +766,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
       if(jointed){const offset=(3+i)*16;
         const legacy=world.subarray(offset,offset+16),angles=armAngles(d.look,name,p.poseTime,i===0?-1:1,coffee?.sip??null,brewing);
          const insideWork=p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';
-         const target=i===1&&insideWork?(brew?BREW_CONTACTS[brew]:labWork?WORK_CONTACTS[9]:outdoorWork?WORK_CONTACTS[8]:studioWork?WORK_CONTACTS[10]:undefined):undefined;
+         const target=i===1?(receiving?PICKUP_GRIP:insideWork?(brew?BREW_CONTACTS[brew]:labWork?WORK_CONTACTS[9]:outdoorWork?WORK_CONTACTS[8]:studioWork?WORK_CONTACTS[10]:undefined):undefined):undefined;
          const a=target?reachArm(legacy,angles,[target.x,target.y,target.z],.85):articulatedArm(legacy,angles);
         h.upper.setMatrix(a.upper);h.fore.setMatrix(a.fore);h.paw.setMatrix(a.paw);
         if(i===1)gripOverride=a.grip;else leftGrip=a.grip;
@@ -786,6 +788,11 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     const drink=(brew==='handoff'?p.brewDrink:p.cafeDrink)??'americano';
     const gesture=coffee??{sip:0,yaw:-1.4,tilt:0};
     const m=coffeeGripMatrix(world.subarray(64,80),d.rig,p.heading,scale,gesture,gripOverride);
+    // Put the cup on the pickup mat, then lift it from that same point. The
+    // ledger transfers ownership once, so no second cup appears before settlement.
+    const indoor=p.localVisit?.phase==='seated'&&p.localVisit.purpose==='work';
+    const toTray=brew==='handoff'&&indoor?pickupCupBlend(((p.brewProgress??0)-.45)/.55):p.cafePhase==='ready'&&p.localVisit?.purpose==='pickup'?1-pickupCupBlend((seconds-(p.cafeSince??seconds))/.65):0;
+    if(toTray>0){m[12]=m[12]!+(PICKUP_TRAY.x-m[12]!)*toTray;m[13]=m[13]!+(PICKUP_TRAY.y-m[13]!)*toTray;m[14]=m[14]!+(PICKUP_TRAY.z-m[14]!)*toTray;}
     if(d.cafeCup&&d.cafeCupDrink!==drink){d.cafeCup.release();d.cafeCup=null;}
     if(!d.cafeCup){d.cafeCup=stage.spawnMesh(cupMesh(drink),m);d.cafeCupDrink=drink;}
     d.cafeCup.setMatrix(m);d.cafeCup.setVisible(true);

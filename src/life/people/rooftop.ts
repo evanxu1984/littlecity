@@ -72,6 +72,13 @@ export type VenueStyle=7|8|9|10;
 export type LocalPurpose='work'|'relax'|'exhibit'|'pickup';
 export interface LocalVisit extends RoofVisit{style:VenueStyle;purpose:LocalPurpose;toy?:'bear'|'rustle'|'whizwave';}
 export const deckOf=(style:VenueStyle)=>.8+(style===7?1.10+.085:style===8?.99+.03:style===9?1.12+.095:1.08+.03);
+// Only the narrow shared door approach is serialized, not the whole shop visit.
+export function usesRustleDoor(v:LocalVisit):boolean{return v.style===7&&(v.purpose==='work'||v.purpose==='pickup')&&(v.phase==='ascending'&&v.index<=3||v.phase==='descending'&&v.index<=3);}
+export function rustleDoorOwner<T extends {id:string;localVisit?:LocalVisit}>(people:readonly T[],previous?:string):string|undefined{
+ const candidates=people.filter(p=>p.localVisit&&usesRustleDoor(p.localVisit));
+ if(candidates.some(p=>p.id===previous))return previous;
+ return candidates.sort((a,b)=>Math.hypot(a.localVisit!.position.x-R.entry.x,a.localVisit!.position.z-R.entry.z)-Math.hypot(b.localVisit!.position.x-R.entry.x,b.localVisit!.position.z-R.entry.z)||a.id.localeCompare(b.id))[0]?.id;
+}
 export const workPoint=(style:VenueStyle):Point3=>style===7?{...R.barista}:{...WORK_VENUES[style].work};
 const footprint=(style:VenueStyle)=>style===7?{x:20,z:23}:WORK_VENUES[style].origin;
 export function createLocalVisit(style:VenueStyle,purpose:LocalPurpose,start:Point3,toy?:LocalVisit['toy']):LocalVisit{

@@ -361,7 +361,7 @@ const castFollow=document.createElement('button');castFollow.type='button';castF
 const castHome=document.createElement('button');castHome.type='button';castHome.textContent='返回全景';
 for(const b of [castFollow,castHome])Object.assign(b.style,{border:'1px solid #bacabd',borderRadius:'8px',padding:'5px 8px',background:'#f4f6ec',color:'#345345',cursor:'pointer',marginRight:'5px'});
 function selectCast(profile:CoreProfile,follow:boolean):void{
- selectedCast=profile;followingCast=follow;castBody.hidden=false;lastCastStatus='';showTownSheet('cast');
+ setInterior(0);selectedCast=profile;followingCast=follow;castBody.hidden=false;lastCastStatus='';showTownSheet('cast');
  const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile);
  if(p&&p.visible)view.setCamera({target:[p.x,p.y/.8+.35,p.z],zoom:9,pitch:30});
  else {const h=CORE_ROUTINES[profile.name].home;view.setCamera({target:[h.x+.5,1.5,h.z+.5],zoom:7,pitch:32});}
@@ -380,7 +380,7 @@ for(const site of CIVIC_SITES.filter(s=>s.kind!=='home')){const o=document.creat
 const civicVisitButton=document.createElement('button');civicVisitButton.textContent='安排居民到访';
 const civicVisitFeedback=document.createElement('div');civicVisitFeedback.setAttribute('aria-live','polite');
 civicVisitButton.addEventListener('click',()=>{if(!selectedCast)return;const ok=crowdOf(view.stage)?.requestCivicVisit?.(selectedCast.name,Number(civicVisitSelect.value));civicVisitFeedback.textContent=ok?'已安排步行到访，可跟随观察。':'暂不可到访：居民忙碌、建筑不可达或非营业时间。';});
-civicVisitBox.append(civicVisitSelect,civicVisitButton,civicVisitFeedback);castBody.append(civicVisitBox);
+civicVisitBox.append(civicVisitSelect,civicVisitButton,civicVisitFeedback);
 const meetingBox=document.createElement('div');Object.assign(meetingBox.style,{marginTop:'10px',borderTop:'1px solid #d6ddd2',paddingTop:'8px',display:'grid',gap:'5px'});
 const meetingStatus=document.createElement('div');meetingStatus.style.whiteSpace='pre-line';meetingStatus.style.fontSize='12px';
 const meetingFriend=document.createElement('select');meetingFriend.setAttribute('aria-label','会面对象');
@@ -406,7 +406,7 @@ const contractFeedback=document.createElement('div');contractFeedback.setAttribu
 contractRequest.addEventListener('click',()=>{contractFeedback.textContent=crowdOf(view.stage)?.requestContract?.(contractSelect.value as ContractKind)?'委托已受理，预算预留，完成后结算。':'已有委托、余额不足、居民忙碌或场所不可用。';});
 contractCancel.addEventListener('click',()=>{contractFeedback.textContent=crowdOf(view.stage)?.cancelContract?.()?'委托撤销，预算已退回。':'制作已开始，不能撤销。';});
 contractBox.append(contractTitle,contractStatus,contractSelect,contractRequest,contractCancel,contractFeedback);
-castBody.append(castNav,castDetails,castFollow,castHome,meetingBox,contractBox);castPanel.append(castHeader,castBody);landmarkLayer.append(castPanel);
+castBody.append(castNav,castDetails,castFollow,castHome,civicVisitBox,meetingBox,contractBox);castPanel.append(castHeader,castBody);landmarkLayer.append(castPanel);
 canvas.addEventListener('pointerdown',()=>{followingCast=false;lastCastStatus='';});
 function updateCastPanel():void{
  if(scn?.name!=='animal-town-v4'||!selectedCast||view.getEyeCamera())return;
@@ -414,7 +414,7 @@ function updateCastPanel():void{
  const p=crowdOf(view.stage)?.people.find(p=>coreProfileOf(p)===profile);
  let status='等待居民生成';
  if(p){
-   status=p.localVisit?(p.localVisit.purpose==='work'?(p.localVisit.phase==='seated'?'室内工作':'步行进出店铺'):p.localVisit.purpose==='relax'?(p.localVisit.phase==='seated'?'屋顶泡池休息':'往返屋顶'):p.localVisit.purpose==='pickup'?(p.localVisit.phase==='seated'?'室内等候咖啡':'进出取餐区'):(p.localVisit.phase==='seated'?'天台布展':'运输潮玩')):p.roofVisit?'Rustle · '+({ascending:'步行上楼',seated:'二层露台喝咖啡',descending:'步行下楼',done:'离开露台'}[p.roofVisit.phase]):p.photoStage?'Lumi · '+({frame:'取景',focus:'对焦',shoot:'拍摄'}[p.photoStage]):p.studioStage?'Studio · '+(crowdOf(view.stage)?.studio?.phase??'制作中'):p.outdoorStage?'Whizwave · '+(crowdOf(view.stage)?.outdoor?.phase??'户外活动'):p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在室内':'在小镇活动';
+   status=p.localVisit?(p.localVisit.purpose==='work'?(p.localVisit.phase==='seated'?'室内工作':'步行进出店铺'):p.localVisit.purpose==='relax'?(p.localVisit.phase==='seated'?'屋顶泡池休息':'往返屋顶'):p.localVisit.purpose==='pickup'?(p.localVisit.phase==='seated'?'室内等候咖啡':'进出取餐区'):(p.localVisit.phase==='seated'?'天台布展':'运输潮玩')):p.roofVisit?'Rustle · '+({ascending:'步行上楼',seated:'二层露台喝咖啡',descending:'步行下楼',done:'离开露台'}[p.roofVisit.phase]):p.photoStage?'Lumi · '+({frame:'取景',focus:'对焦',shoot:'拍摄'}[p.photoStage]):p.studioStage?'Studio · '+(crowdOf(view.stage)?.studio?.phase??'制作中'):p.outdoorStage?'Whizwave · '+(crowdOf(view.stage)?.outdoor?.phase??'户外活动'):p.labStage?'AI Lab · '+(crowdOf(view.stage)?.lab?.phase??'研发中'):p.cafePhase==='waiting'?'Rustle 等候点单':p.cafePhase==='brewing'?'等候 Milo 制作咖啡':p.cafePhase==='ready'?'咖啡已做好 · 前往座位':p.cafePhase==='drinking'?'在 Rustle 露台喝咖啡':p.id==='animal-town:Milo'&&p.mode==='linger'&&p.goal?.cafeStop==='counter'?(crowdOf(view.stage)?.cafe?.phase??'咖啡馆营业') :p.mode==='home'?'在家休息':p.mode==='walk'?'前往 '+(p.goal?.coreStop??(p.goal?.kind==='home'?routine.home.label:'小镇其他地点')):p.mode==='linger'?'停留于 '+(p.goal?.coreStop??'小镇街区'):p.mode==='visit'?'正在 '+(p.goal?.coreStop??'建筑室内'):'在小镇活动';
    if(followingCast&&p.visible&&!p.inCloud)view.setCamera({target:[p.x,p.y/.8+.35,p.z]});
  }
  const crowd=crowdOf(view.stage),meeting=crowd?.meeting,m=meeting?.active;
@@ -841,7 +841,9 @@ function render(): void {
   const blocked=[...(crowd?.roofActivities?.busy??[])];if(crowd?.terraceGuest)blocked.push(7);if(crowd?.drone&&!['ready','charging'].includes(crowd.drone.phase))blocked.push(9);
   const door=followed?.mode==='home'?crowd?.nav?.doors.find(d=>d.structure===followed.home):followed?.mode==='visit'?followed.inside:null;
   const civic=door?civicAt(keyX(door.cell),keyZ(door.cell)):undefined;
-  const auto=civic?.id??(followed?.visible?followCutaway(followed,blocked):0);if(civic&&auto&&!interiorStyle)view.setCamera({target:[civic.x+civic.w/2,1.1,civic.z+civic.d/2],pitch:65});
+  const auto=civic?.id??(followed?.visible?followCutaway(followed,blocked):0);
+  if(civic&&auto&&!interiorStyle&&renderedInterior!==auto)view.setCamera({target:[civic.x+civic.w/2,1.1,civic.z+civic.d/2],pitch:65});
+  if(followed?.visible&&!auto&&!interiorStyle&&renderedInterior>=11)view.setCamera({pitch:35});
   const effective=interiorStyle||auto;if(renderedInterior!==effective){renderedInterior=effective;view.setLandmarkInterior?.(effective);}
   if(crowd&&crowd.interiorStyle!==effective)crowd.setInteriorStyle?.(effective);
   for(const [style,button] of interiorButtons){button.disabled=!!crowd?.roofActivities?.busy.includes(style)||style===7&&!!crowd?.terraceGuest||style===9&&!!crowd?.drone&&!['ready','charging'].includes(crowd.drone.phase);button.title=button.disabled?'屋顶正在使用，活动结束后可以观察室内。':'';}

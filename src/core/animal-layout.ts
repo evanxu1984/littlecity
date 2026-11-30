@@ -50,6 +50,10 @@ export const BREW_CONTACTS={
  steam:{x:21.00,y:1.28,z:23.595},pour:{x:21.01,y:1.26,z:23.72},
  handoff:{x:21.08,y:1.255,z:23.72},clean:{x:21.00,y:1.215,z:23.80},
 } as const;
+export const PICKUP_TRAY={x:21.12,y:1.208,z:23.72} as const;
+export const PICKUP_GRIP={x:21.22,y:1.255,z:23.72} as const;
+// Smooth transition: the producer owns the cup until the settled sale.
+export function pickupCupBlend(progress:number):number{const t=Math.max(0,Math.min(1,progress));return t*t*(3-2*t);}
 export const WORK_CONTACTS={8:{x:26.85,y:1.23,z:25.44},9:{x:19.40,y:1.24,z:18.41},10:{x:23.44,y:1.24,z:19.44}} as const;
 export const venueHeading=(a:VenuePoint,b:VenuePoint)=>Math.atan2(b.x-a.x,b.z-a.z);
 export function canHandoff(a:VenuePoint,b:VenuePoint):boolean{
