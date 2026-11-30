@@ -9,7 +9,7 @@ const server=await startServer();
 let browser;
 try{
  browser=await launchBrowser();
- const {page,errors}=await openPage(browser,server.url+'/tools/shot/index.html?scenario=animal-town-v4',{width:1280,height:800});
+ const {page,errors}=await openPage(browser,server.url+'/tools/shot/index.html?scenario=animal-town-v4',{width:960,height:600});
  await page.waitForFunction(()=>!!window.__shot,null,{timeout:60000});
  await page.evaluate(()=>window.__shot.show('animal-town-v4',0,{time:'day',settle:35}));
  const scenes=[
@@ -19,7 +19,19 @@ try{
  ];
  async function shot(name,camera,style,time){
   const stats=await page.evaluate(({camera,style,time})=>window.__shot.spatial(camera,style,time),{camera,style,time});
-  await page.locator('#town').screenshot({path:path.join(out,name+'.png')});
+  // The shot page preserves its drawing buffer. Export the rendered pixels directly,
+  // avoiding Playwright's compositor/element-stability screenshot wait on software WebGL.
+  const frame=await page.evaluate(()=>{
+   const c=document.getElementById('town');
+   const probe=document.createElement('canvas');probe.width=48;probe.height=30;
+   const ctx=probe.getContext('2d');ctx.drawImage(c,0,0,48,30);
+   const rgba=ctx.getImageData(0,0,48,30).data;
+   const colors=new Set();for(let i=0;i<rgba.length;i+=4)colors.add((rgba[i]>>4)*256+(rgba[i+1]>>4)*16+(rgba[i+2]>>4));
+   return {png:c.toDataURL('image/png'),width:c.width,height:c.height,colors:colors.size};
+  });
+  if(frame.width<320||frame.height<200||frame.colors<12||!frame.png.startsWith('data:image/png;base64,'))throw new Error('Invalid or blank frame: '+name+' '+JSON.stringify({width:frame.width,height:frame.height,colors:frame.colors}));
+  fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(frame.png.split(',')[1],'base64'));
+  console.log('frame',frame.width,frame.height,frame.colors);
   console.log(name,stats.drawCalls,stats.triangles);
   if(!stats.triangles)throw new Error('Blank scene: '+name);
  }

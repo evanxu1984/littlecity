@@ -90,6 +90,27 @@ describe('Animal Town actual map integration',()=>{
   expect(loaded?.world.blocks).toEqual(town.world.blocks);expect(loaded?.world.floors).toEqual(town.world.floors);expect(loaded?.data.seconds).toBe(123);
   expect(readAnimalCheckpoint(storage,town.world.seed+1)).toBeNull();
  });
+ it('actually completes a Rustle pickup and sale in the authored town',()=>{
+  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:7}),s=createSignals(town.world.seed);
+   s.hold('day');c.sync(town.shape,town.dressing,s.time);
+   let handoffs=0;const phases=new Set<string>();
+   for(let i=0;i<9000;i++){
+    c.step(s.advance(.1),s.time);
+    const milo=c.people.find(p=>p.id==='animal-town:Milo');
+    const guest=c.people.find(p=>p.localVisit?.purpose==='pickup');
+    if(milo?.brewStage)phases.add(milo.brewStage);
+    if(milo?.brewStage==='handoff'){
+     expect(guest?.localVisit?.phase).toBe('seated');expect(canHandoff(milo,guest!)).toBe(true);handoffs++;
+    }
+    if(handoffs&&c.cafe?.served&&c.cafe.completed)break;
+   }
+   expect(handoffs,'observed stages: '+[...phases].join(',')+'; café: '+JSON.stringify(c.cafe)).toBeGreaterThan(0);
+   expect(c.cafe?.served).toBeGreaterThan(0);
+   expect(c.cafe?.completed).toBeGreaterThan(0);
+   expect(c.collaboration?.cafeSales).toBe(c.cafe?.served);
+  }finally{vi.unstubAllGlobals();}
+ });
  it('advances the actual resolved town with five named residents across day and night',()=>{
   vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
   try{const town=resolveScenario(scenario),c=createCrowd({cap:7}),s=createSignals(town.world.seed);
