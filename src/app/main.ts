@@ -57,7 +57,7 @@ import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
 import { createInterface, type Interface } from '@/ui/interface';
 import { loadTown } from '@/world/save';
-import {readAnimalCheckpoint,writeAnimalCheckpoint} from './animal-checkpoint';
+import {readAnimalCheckpoint,writeAnimalCheckpoint,migratePristineLayout} from './animal-checkpoint';
 import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
 import { createAutosave } from './autosave';
 import { createGame, type GameStart } from './game';
@@ -130,6 +130,10 @@ if (shared?.ok) {
 } else if (scn) {
   const built = buildScenario(scn);
   animalCheckpoint=scn.name==='animal-town-v4'?readAnimalCheckpoint(storage(),built.world.seed):null;
+  if(animalCheckpoint&&scn.name==='animal-town-v4'){
+    const {legacyAnimalScenario}=await import('../../scenarios/core/animal-town-v4.scenario');
+    animalCheckpoint=migratePristineLayout(storage(),animalCheckpoint,buildScenario(legacyAnimalScenario()).world,built.world);
+  }
   start = { world: animalCheckpoint?.world??built.world, terrain: built.terrain, resolve: scenarioResolveOptions(scn) };
   scenarioCamera = built.cameras[0];
 } else if (saved) {

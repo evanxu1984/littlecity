@@ -1,8 +1,8 @@
 // Event-sourced journal: no invented encounters, and no calendar days from camera time scrubs.
 import {RESIDENTS,MEETING_SITES,type Resident,type MeetingSite} from './social';
-export const JOURNAL_KINDS=['chat','coffee','outing','visit','cooperate','gift','creation','research','photo','relax','exhibit','drone'] as const;
+export const JOURNAL_KINDS=['chat','coffee','outing','visit','cooperate','gift','creation','research','photo','relax','exhibit','drone','civic'] as const;
 export type JournalKind=typeof JOURNAL_KINDS[number];
-export const JOURNAL_LABELS:Record<JournalKind,string>={chat:'街头闲聊',coffee:'咖啡时光',outing:'共同露营',visit:'朋友相聚',cooperate:'职业合作',gift:'赠送礼物',creation:'潮玩制作',research:'研发成果',photo:'摄影记录',relax:'休闲时光',exhibit:'天台布展',drone:'空中巡检'};
+export const JOURNAL_LABELS:Record<JournalKind,string>={chat:'街头闲聊',coffee:'咖啡时光',outing:'共同露营',visit:'朋友相聚',cooperate:'职业合作',gift:'赠送礼物',creation:'潮玩制作',research:'研发成果',photo:'摄影记录',relax:'休闲时光',exhibit:'天台布展',drone:'空中巡检',civic:'公共建筑到访'};
 export type JournalPart='day'|'dusk'|'night'|'dawn';
 const PARTS:JournalPart[]=['day','dusk','night','dawn'];
 export const PART_LABELS:Record<JournalPart,string>={day:'白天',dusk:'黄昏',night:'深夜',dawn:'清晨'};

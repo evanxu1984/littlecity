@@ -1,14 +1,14 @@
 import {RESIDENTS,type Resident,type SocialEvent,type SocialSnapshot,type MeetingSite,MEETING_SITES} from './social';
 export type Activity='rest'|'work'|'walk'|'social'|'leisure';
-export type LifeEvent=SocialEvent|'creation'|'research'|'photo'|'relax';
+export type LifeEvent=SocialEvent|'creation'|'research'|'photo'|'relax'|'civic';
 export interface PersonalMemory {kind:LifeEvent;detail:string;seconds:number;friend?:Resident;site?:MeetingSite;}
 export interface Mind {energy:number;joy:number;connection:number;inspiration:number;activity:Activity;memories:PersonalMemory[];places:Partial<Record<MeetingSite,number>>;}
 export interface MindSnapshot extends Mind {label:string;need:'休息'|'交流'|'创作'|'放松'|'日常';}
 const initial:Record<Resident,number[]>={Milo:[82,74,68,65],Nini:[88,70,62,85],Kiki:[90,82,75,68],Pip:[80,77,65,89],Lumi:[84,75,58,83]};
 const clamp=(n:number)=>Math.max(0,Math.min(100,n));
 const validNumber=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
-const events:LifeEvent[]=['chat','coffee','outing','visit','cooperate','gift','creation','research','photo','relax'];
-const effect:Record<LifeEvent,readonly [number,number,number,number]>={chat:[0,2,5,1],coffee:[8,5,5,2],outing:[-3,10,12,8],visit:[0,5,12,3],cooperate:[-2,7,8,9],gift:[0,12,15,5],creation:[-4,10,0,12],research:[-4,9,0,12],photo:[0,6,0,8],relax:[12,8,0,3]};
+const events:LifeEvent[]=['chat','coffee','outing','visit','cooperate','gift','creation','research','photo','relax','civic'];
+const effect:Record<LifeEvent,readonly [number,number,number,number]>={chat:[0,2,5,1],coffee:[8,5,5,2],outing:[-3,10,12,8],visit:[0,5,12,3],cooperate:[-2,7,8,9],gift:[0,12,15,5],creation:[-4,10,0,12],research:[-4,9,0,12],photo:[0,6,0,8],relax:[12,8,0,3],civic:[3,5,0,4]};
 export function createMinds(){
  const minds=new Map<Resident,Mind>();
  for(const name of RESIDENTS){const [energy,joy,connection,inspiration]=initial[name];minds.set(name,{energy:energy!,joy:joy!,connection:connection!,inspiration:inspiration!,activity:'rest',memories:[],places:{}});}

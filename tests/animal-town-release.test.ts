@@ -1,8 +1,8 @@
 import {describe,it,expect,vi} from 'vitest';
 import {resolveScenario} from '@/scenario';
-import scenario from '../scenarios/core/animal-town-v4.scenario';
+import scenario,{legacyAnimalScenario} from '../scenarios/core/animal-town-v4.scenario';
 import {createCrowd} from '@/life/people/crowd';
-import {readAnimalCheckpoint,writeAnimalCheckpoint} from '@/app/animal-checkpoint';
+import {readAnimalCheckpoint,writeAnimalCheckpoint,migratePristineLayout,ANIMAL_LAYOUT_BACKUP_KEY,ANIMAL_SAVE_KEY} from '@/app/animal-checkpoint';
 import {createCollaboration} from '@/life/people/collaboration';
 import {createMinds} from '@/life/people/mind';
 import {createSocial,createMeetings} from '@/life/people/social';
@@ -11,6 +11,7 @@ import {createStudio} from '@/life/people/studio';
 import {createOutdoor} from '@/life/people/whizwave';
 import {createPhotoJournal,PHOTO_SITES} from '@/life/people/photography';
 import {key} from '@/core/grid';
+import {buildScenario} from '@/scenario';
 import {CIVIC_SITES,civicForCells,civicOccupant} from '@/core/civic-layout';
 import {civicInterior} from '@/render/civic-interiors';
 import {reachArm,UPPER,FORE,PALM} from '@/parts/people/articulated-arm';
@@ -99,6 +100,17 @@ describe('Animal Town 5.1 release checkpoint',()=>{
 });
 
 describe('Animal Town actual map integration',()=>{
+ it('backs up pristine legacy checkpoints before migrating and preserves edited maps',()=>{
+  const legacy=buildScenario(legacyAnimalScenario()).world,next=buildScenario(scenario).world,store=new Map<string,string>();
+  const storage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v)} as Storage;
+  expect(writeAnimalCheckpoint(storage,legacy,.5,123,{journal:{marker:1}},new Map())).toBe(true);
+  const loaded=readAnimalCheckpoint(storage,legacy.seed)!;const original=store.get(ANIMAL_SAVE_KEY);
+  const migrated=migratePristineLayout(storage,loaded,legacy,next);
+  expect(migrated.world.blocks).toEqual(next.blocks);expect(migrated.data.seconds).toBe(123);expect(migrated.data.life).toEqual({journal:{marker:1}});
+  expect(store.get(ANIMAL_LAYOUT_BACKUP_KEY)).toBe(original);
+  const floors=new Map(legacy.floors);floors.delete(floors.keys().next().value!);const edited={...loaded,world:{...legacy,floors}};
+  expect(migratePristineLayout(storage,edited,legacy,next)).toBe(edited);
+ });
  it('round-trips the authored world through its codec without losing blocks or floors',()=>{
   const town=resolveScenario(scenario),store=new Map<string,string>();
   const storage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v)} as Storage;
@@ -158,6 +170,7 @@ describe('Animal Town actual map integration',()=>{
     if(arrived&&p?.mode==='walk')left=true;
    }
    expect(chosen,'no free resident with a reachable door').toBeTruthy();expect(arrived).toBe(true);expect(left).toBe(true);
+   expect(c.journal?.days.flatMap(d=>d.events).some(e=>e.kind==='civic'&&e.members.includes(chosen!.slice(12) as 'Kiki'|'Pip'|'Nini'|'Lumi'))).toBe(true);
   }finally{vi.unstubAllGlobals();}
  });
  it('actually completes a Rustle pickup and sale in the authored town',()=>{

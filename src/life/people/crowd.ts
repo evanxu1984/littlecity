@@ -39,7 +39,7 @@ import {readAnimalCheckpoint,count} from '@/app/animal-checkpoint';
 import {createCollaboration,CONTRACTS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
 import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, BREW_CONTACTS } from '@/core/animal-layout';
-import { CIVIC_SITES,civicAt } from '@/core/civic-layout';
+import { CIVIC_SITES,civicAt,civicOccupant,type CivicActivity } from '@/core/civic-layout';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit, usesRustleDoor, rustleDoorOwner,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
@@ -129,6 +129,7 @@ export interface Person {
   brewDrink?: Drink;
   brewProgress?: number;
   pickupProgress?:number;
+  civicActivity?:CivicActivity;
   labStage?: LabStage;
   labProgress?: number;
   outdoorStage?: OutdoorStage;
@@ -2556,6 +2557,11 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             break;
           case 'visit':
             p.timer -= dt;
+            if(p.timer<=0&&p.goal?.civicId!==undefined&&p.inside){
+              const site=CIVIC_SITES.find(s=>s.id===p.goal!.civicId),resident=residentOf(p.id);
+              if(site&&resident){const action=civicOccupant(site,0,time.seconds,false).activity,detail=site.name+' · '+action;minds.record(resident,'civic',detail,time.seconds);journal.record('civic',[resident],detail,time.seconds);}
+              p.goal.civicId=undefined;
+            }
             // The keeper comes down when it is day.
             if (p.goal?.linger === KEEPER_NIGHT) p.timer = time.isDay || time.isDawn ? Math.min(p.timer, 0) : 1;
             if (p.timer <= 0 && !p.want) {

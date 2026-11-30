@@ -408,6 +408,11 @@ function brewMesh(kind:string):MeshData{
  }else if(kind==='tamper'){
    b.setColor('#9caeb0').lathe([[0,0],[.028,0],[.028,.010],[.012,.014],[.012,.038],[0,.047]],{segments:16});
    b.setColor('#8a6043').lathe([[0,.020],[.018,.024],[.019,.042],[0,.052]],{segments:16});
+ }else if(kind==='book'){
+   b.setColor('#759a99').box([-.065,0,-.042],[.065,.012,.042]);
+   b.setColor('#f4e9cc').box([-.058,.012,-.039],[-.003,.018,.039]);b.box([.003,.012,-.039],[.058,.018,.039]);
+ }else if(kind==='snack'){
+   b.setColor('#c28e56').lathe([[0,0],[.027,0],[.038,.018],[.029,.036],[0,.037]],{segments:12});
  }else if(kind==='cloth'){
    b.setColor('#c8e1d8').box([-.035,0,-.027],[.035,.012,.027]);
  }else if(kind==='steam'){
@@ -702,6 +707,8 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   const coffee=holdingCoffee?coffeeGesture(pose,d.look,p.poseTime,drinking):null;
   if(brew)brewPose(pose,brew,p.brewProgress??0);
    if(receiving){pose.armR=1.45;pose.outR=.10;pose.lean=.12;}
+   if(p.civicActivity==='阅读'){pose.armL=1.28;pose.armR=1.28;pose.outR=-.15;pose.outL=-.15;pose.lean=.08;}
+   if(p.civicActivity==='用餐'){pose.armR=1.22+.64*Math.max(0,Math.sin(seconds*1.8));pose.outR=.07;}
   if(labWork)labPose(pose,labWork,p.labProgress??0);
   if(outdoorWork)outdoorPose(pose,outdoorWork,p.outdoorProgress??0,d.look.core==='Kiki');
   if(studioWork)studioPose(pose,studioWork,p.studioProgress??0);
@@ -797,10 +804,10 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     if(!d.cafeCup){d.cafeCup=stage.spawnMesh(cupMesh(drink),m);d.cafeCupDrink=drink;}
     d.cafeCup.setMatrix(m);d.cafeCup.setVisible(true);
   }else if(d.cafeCup){d.cafeCup.release();d.cafeCup=null;}
-  const propKind=brew==='steam'||brew==='pour'||brew==='water'?'pitcher':brew==='tamp'?'tamper':brew==='clean'?'cloth':null;
+  const propKind=brew==='steam'||brew==='pour'||brew==='water'?'pitcher':brew==='tamp'?'tamper':brew==='clean'?'cloth':p.civicActivity==='阅读'?'book':p.civicActivity==='用餐'?'snack':null;
   if(d.brewProp&&d.brewProp.kind!==propKind){d.brewProp.handle.release();d.brewProp=null;}
   if(propKind&&gripOverride){
-    const [x,y,z]=gripOverride;const c=Math.cos(p.heading),sn=Math.sin(p.heading),tilt=brew==='pour'?.9*(p.brewProgress??0):0,ct=Math.cos(tilt),st=Math.sin(tilt);
+    const [x,y,z]=propKind==='book'&&leftGrip?[(gripOverride[0]+leftGrip[0])/2,(gripOverride[1]+leftGrip[1])/2,(gripOverride[2]+leftGrip[2])/2]:gripOverride;const c=Math.cos(p.heading),sn=Math.sin(p.heading),tilt=brew==='pour'?.9*(p.brewProgress??0):0,ct=Math.cos(tilt),st=Math.sin(tilt);
     const m=[c*scale,0,-sn*scale,0,sn*st*scale,ct*scale,c*st*scale,0,sn*ct*scale,-st*scale,c*ct*scale,0,x,y-.03*scale,z,1];
     if(!d.brewProp)d.brewProp={kind:propKind,handle:stage.spawnMesh(brewMesh(propKind),m)};
     d.brewProp.handle.setMatrix(m);d.brewProp.handle.setVisible(true);
@@ -1058,7 +1065,7 @@ export default defineSystem<State>({
         const residents=state.crowd.people.filter(q=>q.mode==='home'&&q.home===p.home&&q.id.startsWith('animal-town:')).sort((a,b)=>a.id.localeCompare(b.id));
         const slot=p.mode==='home'?Math.max(0,residents.indexOf(p)):0;
         const pose=civicOccupant(civic,slot,signals.time.seconds,signals.time.isNight);
-        draw({...p,...pose,visible:true,inCloud:false,fade:1,lift:0,drawX:0,drawZ:0,edgeX:0,edgeZ:0,react:null,poseTime:signals.time.seconds,load:null,carrying:false,flying:false},d,ctx.stage,false,signals.time.seconds);
+        draw({...p,...pose,civicActivity:pose.activity,visible:true,inCloud:false,fade:1,lift:0,drawX:0,drawZ:0,edgeX:0,edgeZ:0,react:null,poseTime:signals.time.seconds,load:null,carrying:false,flying:false},d,ctx.stage,false,signals.time.seconds);
       }else draw(p,d,ctx.stage,gust,signals.time.seconds);
       // The chat bubble over whoever is talking (L26).
       const talking = p.bubble && p.visible;
