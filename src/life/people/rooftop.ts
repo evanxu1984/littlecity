@@ -39,7 +39,7 @@ export const DRONE_HOME:Point3={...venuePoint(9,1.47,.5),y:.8+1.12+.095+.026};
 export type FlightPhase='ready'|'takeoff'|'patrol'|'return'|'landing'|'charging';
 export interface DroneSnapshot extends Point3{phase:FlightPhase;heading:number;battery:number;trips:number;visible:boolean;progress:number;}
 const HEIGHT=4.15;
-const flight:Point3[]=[{...DRONE_HOME,y:HEIGHT},{x:22.8,y:HEIGHT,z:20.9},{x:25.2,y:HEIGHT,z:23.5},{x:28.5,y:HEIGHT,z:26.5},{x:24.2,y:HEIGHT,z:27.2},{x:21.5,y:HEIGHT,z:22.0},{...DRONE_HOME,y:HEIGHT},{...DRONE_HOME}];
+const flight:Point3[]=[{...DRONE_HOME,y:HEIGHT},{x:22.8,y:HEIGHT,z:20.9},{x:25.2,y:HEIGHT,z:23.5},{x:28.5,y:HEIGHT,z:26.5},{x:24.2,y:HEIGHT,z:27.2},{...venuePoint(7,1.5,-1.5),y:HEIGHT},{...DRONE_HOME,y:HEIGHT},{...DRONE_HOME}];
 export function createDrone(){
  let phase:FlightPhase='ready',position={...DRONE_HOME},heading=0,battery=100,trips=0,index=0,visible=false,open=false,rest=0;
  function dispatch(){if(!visible||!open||phase!=='ready'||battery<95)return false;phase='takeoff';index=0;rest=0;return true;}

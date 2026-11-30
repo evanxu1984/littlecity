@@ -2164,7 +2164,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     cancelOuting(){return outdoor.cancel();},
     get lab(){return lab.snapshot();},
     requestResearch(){const job=collaboration.snapshot().active;return !(job&&CONTRACTS[job.kind].kind==='lab'&&job.phase!=='queued')&&lab.request();},
-    dispatchRobot(){const job=collaboration.snapshot().active;return !(job&&CONTRACTS[job.kind].kind==='lab'&&job.phase!=='queued')&&!!nav&&lab.dispatch(nav);},
+    dispatchRobot(){const job=collaboration.snapshot().active;return !(job&&CONTRACTS[job.kind].kind==='lab'&&job.phase!=='queued')&&!!nav&&hasRoof(7)&&hasRoof(9)&&lab.dispatch(nav);},
     get cafe(){
       const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
       const active=people.find(p=>p.id===cafeService?.id);

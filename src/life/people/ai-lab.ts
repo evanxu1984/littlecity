@@ -6,12 +6,12 @@ export const LAB_STEPS:readonly {stage:LabStage;label:string;duration:number}[]=
  {stage:'assemble',label:'组装机器人',duration:5},{stage:'calibrate',label:'传感器校准',duration:3},
  {stage:'test',label:'功能测试',duration:4}
 ];
-import { LAB_DOCK } from '@/core/animal-layout';
-export const LAB_HOME:{x:number;z:number}={...LAB_DOCK};
-export const LAB_DEST={x:21.5,z:21.5};
+import { ROBOT_LAYOUT } from '@/core/animal-layout';
+export const LAB_HOME:{x:number;z:number}={...ROBOT_LAYOUT.home};
+export const LAB_DEST={...ROBOT_LAYOUT.destination};
 export interface LabPoint{x:number;y:number;z:number;}
 export interface LabSnapshot{phase:string;stage?:LabStage;progress:number;stageProgress:number;ready:boolean;projects:number;queued:boolean;open:boolean;robot:LabPoint&{heading:number;moving:boolean;visible:boolean;status:string};trips:number;}
-const eligible=(nav:NavGraph,i:number)=>{const n=nav.nodes[i];return !!n&&keyY(n.cell)===1&&!n.clutter&&['path','plaza','garden','grass'].includes(n.surface);};
+const eligible=(nav:NavGraph,i:number)=>{const n=nav.nodes[i];return !!n&&keyY(n.cell)===1&&!n.clutter&&['path','plaza','grass'].includes(n.surface)&&!ROBOT_LAYOUT.keepClear.some(p=>Math.floor(p.x)===keyX(n.cell)&&Math.floor(p.z)===keyZ(n.cell));};
 const point=(nav:NavGraph,i:number):LabPoint=>{const n=nav.nodes[i]!;return {x:keyX(n.cell)+.5,y:keyY(n.cell)*CELL_H+(n.lift??0)+.025,z:keyZ(n.cell)+.5};};
 function nearest(nav:NavGraph,x:number,z:number):number{
  let best=-1,dist=.56;for(let i=0;i<nav.nodes.length;i++){if(!eligible(nav,i))continue;const p=point(nav,i),d=Math.hypot(p.x-x,p.z-z);if(d<dist){best=i;dist=d;}}return best;
@@ -20,12 +20,16 @@ function nearest(nav:NavGraph,x:number,z:number):number{
 export function robotPath(nav:NavGraph,from:number,to:number):LabPoint[]|null{
  if(!eligible(nav,from)||!eligible(nav,to))return null;
  const prev=new Int32Array(nav.nodes.length);prev.fill(-2);prev[from]=-1;
- const q=[from];for(let at=0;at<q.length;at++){
-   const n=q[at]!;if(n===to)break;
+ // Prefer paved pedestrian streets to grass, and never drive through a queue.
+ const costs=new Float64Array(nav.nodes.length);costs.fill(Infinity);costs[from]=0;
+ const done=new Uint8Array(nav.nodes.length),q=[from];
+ while(q.length){
+   q.sort((a,b)=>costs[b]!-costs[a]!||b-a);const n=q.pop()!;if(done[n])continue;done[n]=1;if(n===to)break;
    for(let i=nav.linkStart[n]!;i<nav.linkStart[n+1]!;i++){
      const l=nav.links[nav.linkOf[i]!]!;if(l.via!=='walk')continue;
-     const k=l.a===n?l.b:l.a;if(prev[k]!==-2||!eligible(nav,k))continue;
-     prev[k]=n;q.push(k);
+     const k=l.a===n?l.b:l.a;if(done[k]||!eligible(nav,k))continue;
+     const cost=costs[n]!+(nav.nodes[k]!.surface==='grass'?6:1);
+     if(cost<costs[k]!){costs[k]=cost;prev[k]=n;q.push(k);}
    }
  }
  if(prev[to]===-2)return null;
@@ -47,11 +51,17 @@ export function createLab(){
    const home=nearest(nav,LAB_HOME.x,LAB_HOME.z);
    if(graph!==nav){
      graph=nav;
-     if(route){route=null;returnRoute=null;returning=false;wait=0;robot.status='路线已变化，请重新派遣';}
+     if(route){
+       // Replan from the actual cell, not from the charging dock or a stale route.
+       const from=nearest(nav,robot.x,robot.z),to=nearest(nav,LAB_DEST.x,LAB_DEST.z);
+       const next=robotPath(nav,from,returning?home:to),back=returning?null:robotPath(nav,to,home);
+       if(next&&(returning||back)){route=next;returnRoute=back;at=0;robot.status='道路变化 · 已重新规划';}
+       else{route=null;returnRoute=null;returning=false;wait=0;robot.status='路线已阻断，请检查道路后重新派遣';}
+     }
    }
    robot.visible=(ready||working&&index>=2)&&home>=0;
    if(!ready){if(home>=0)Object.assign(robot,point(nav,home));robot.status='研发中';return;}
-   if(!route){robot.moving=false;if(projects===1&&robot.status==='研发中')robot.status='待命';return;}
+   if(!route){robot.moving=false;if(robot.status==='研发中')robot.status='待命';return;}
    if(!day){robot.moving=false;robot.status='夜间暂停';return;}
    if(wait>0){wait=Math.max(0,wait-dt);robot.moving=false;robot.status='到达 Rustle · 巡检';return;}
    const target=route[at];if(!target){route=null;robot.moving=false;return;}
@@ -78,7 +88,7 @@ export function createLab(){
  return {restore,step,snapshot,request(){if(!open||queued||route||Math.hypot(robot.x-LAB_HOME.x,robot.z-LAB_HOME.z)>.56)return false;queued=true;index=0;elapsed=0;return true;},dispatch(nav:NavGraph){
    if(!open||!ready||queued||route||!robot.visible)return false;
    const from=nearest(nav,robot.x,robot.z),to=nearest(nav,LAB_DEST.x,LAB_DEST.z),home=nearest(nav,LAB_HOME.x,LAB_HOME.z);
-   const path=robotPath(nav,from,to),back=robotPath(nav,to,home);if(!path||!back||path.length<2||back.length<2)return false;
-   route=path;returnRoute=back;at=1;returning=false;wait=0;robot.status='前往 Rustle';return true;
+   const path=robotPath(nav,from,to),back=robotPath(nav,to,home);if(!path||!back||back.length<2){robot.status='路线不通 · 无法派遣';return false;}
+   route=path;returnRoute=back;at=0;returning=false;wait=0;robot.status='前往 Rustle';return true;
  }};
 }

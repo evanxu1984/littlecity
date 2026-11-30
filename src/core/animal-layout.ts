@@ -38,6 +38,9 @@ export const WHIZWAVE_SERVICE={...venuePoint(8,.85,.56),sideX:VENUE_SITES[8].x+1
 export const STUDIO_DISPLAY={...venuePoint(10,1.67,1.07),y:1.203,spacing:.18,scale:.78} as const;
 export const STUDIO_PROTOTYPE=WORK_VENUES[10].target;
 export const LAB_DOCK=venuePoint(9,.5,1.5);
+// East side of Rustle, outside the customer queue, terrace and stair entrance.
+export const RUSTLE_ROBOT_STOP=venuePoint(7,2.5,1.5);
+export const ROBOT_LAYOUT={home:LAB_DOCK,destination:RUSTLE_ROBOT_STOP,keepClear:[CAFE_STOPS.counter,CAFE_STOPS.order,CAFE_STOPS.seat,venuePoint(9,1.5,1.5)]} as const;
 // Keep stationary activities off the centre of the waterfront walking lane.
 // The campsite's north apron is accessible from the existing two path cells.
 export const CAMP_LAYOUT={

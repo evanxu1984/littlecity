@@ -5,6 +5,7 @@ import {TRAY_AT,TRAY_GRIPS,TRAY_HALF,breadTrayMesh} from '@/parts/people/tray-ho
 import {meshBounds} from '@/gen/mesh';
 import {HOLD_OF,holdAnchor,carriedMesh,NOT_GROWN} from '@/parts/people/loads';
 import {toolMesh} from '@/parts/people/extras';
+import {createLab,robotPath,LAB_HOME,LAB_DEST} from '@/life/people/ai-lab';
 import {createCrowd} from '@/life/people/crowd';
 import {readAnimalCheckpoint,writeAnimalCheckpoint,migratePristineLayout,ANIMAL_LAYOUT_BACKUP_KEY,ANIMAL_SAVE_KEY} from '@/app/animal-checkpoint';
 import {createCollaboration} from '@/life/people/collaboration';
@@ -21,7 +22,7 @@ import {civicInterior} from '@/render/civic-interiors';
 import {SlotTable} from '@/render/slots';
 import {reachArm,UPPER,FORE,PALM} from '@/parts/people/articulated-arm';
 import {createRoofVisit,createLocalVisit,stepRoof,createDrone, usesRustleDoor, rustleDoorOwner} from '@/life/people/rooftop';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend, HILL,HARBOR,VENUE_SITES,venueCells } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend, HILL,HARBOR,VENUE_SITES,venueCells,ROBOT_LAYOUT } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
 const ports={available:()=>true,begin:()=>0,produced:()=>true,delivered:()=> 'verified',demand:()=>0};
@@ -166,6 +167,24 @@ describe('Animal Town actual map integration',()=>{
   expect(load.min[2]).toBeCloseTo(mesh.min[2]);expect(tool.min[2]).toBeCloseTo(TRAY_AT[2]+mesh.min[2]);
   expect(tool.min[2]).toBeGreaterThan(.075);expect(tool.max[1]).toBeLessThan(.27);expect(TRAY_AT[2]-TRAY_HALF.z).toBeGreaterThan(.075);
   for(const g of TRAY_GRIPS){expect(Math.abs(g[0])).toBeLessThan(TRAY_HALF.x);expect(g[2]).toBeCloseTo(TRAY_AT[2]-TRAY_HALF.z);}
+ });
+ it('drives the real relocated Lab to Rustle and returns without entering buildings or the coffee queue',()=>{
+  const town=resolveScenario(scenario),nav=town.dressing.nav;
+  const node=(p:{x:number;z:number})=>nav.nodeAt.get(key(Math.floor(p.x),1,Math.floor(p.z)))??-1;
+  const route=robotPath(nav,node(LAB_HOME),node(LAB_DEST));expect(route).not.toBeNull();
+  expect(LAB_DEST).toEqual(ROBOT_LAYOUT.destination);
+  expect(LAB_DEST.x).toBe(VENUE_SITES[7].x+2.5);expect(LAB_DEST.z).toBe(VENUE_SITES[7].z+1.5);
+  for(const p of route!){const k=node(p);expect(k).toBeGreaterThanOrEqual(0);expect(nav.nodes[k]!.clutter).not.toBe(true);expect(town.world.blocks.has(key(Math.floor(p.x),1,Math.floor(p.z)))).toBe(false);expect(ROBOT_LAYOUT.keepClear.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<.1)).toBe(false);}
+  const lab=createLab();lab.restore({projects:1,trips:0});lab.step(.1,nav,true,false,()=>false);expect(lab.dispatch(nav)).toBe(true);
+  const start=lab.snapshot().robot;lab.step(.1,nav,true,false,()=>true);lab.step(.1,nav,true,false,()=>true);expect(lab.snapshot().robot.x).toBeCloseTo(start.x);expect(lab.snapshot().robot.z).toBeCloseTo(start.z);
+  let arrived=false,returned=false;
+  for(let i=0;i<4000;i++){
+   const before=lab.snapshot().robot;lab.step(.1,nav,true,false,()=>false);const s=lab.snapshot(),p=s.robot;
+   expect(Math.hypot(p.x-before.x,p.z-before.z)).toBeLessThanOrEqual(.096);
+   if(s.trips===1&&!arrived){arrived=true;expect(p.x).toBeCloseTo(LAB_DEST.x);expect(p.z).toBeCloseTo(LAB_DEST.z);const paused={...p};lab.step(1,nav,false,false,()=>false);expect(lab.snapshot().robot.x).toBe(paused.x);expect(lab.snapshot().robot.z).toBe(paused.z);}
+   if(s.trips===1&&p.status==='已返回 · 待命'){returned=true;expect(p.x).toBeCloseTo(LAB_HOME.x);expect(p.z).toBeCloseTo(LAB_HOME.z);break;}
+  }
+  expect(arrived).toBe(true);expect(returned).toBe(true);expect(lab.snapshot().trips).toBe(1);
  });
  it('has nine authored buildings, a continuous hill route and a reachable timber pier',()=>{
   const town=resolveScenario(scenario),nav=town.dressing.nav;

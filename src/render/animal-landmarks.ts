@@ -1,5 +1,5 @@
 import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
-import { RUSTLE_LAYOUT as R, STORE_FRONT as S, LAB_DOCK, WHIZWAVE_SERVICE as WZ, CAMP_LAYOUT, VENUE_SITES, type VenueId } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, STORE_FRONT as S, LAB_DOCK, WHIZWAVE_SERVICE as WZ, CAMP_LAYOUT, VENUE_SITES, RUSTLE_ROBOT_STOP, type VenueId } from '@/core/animal-layout';
 import { MeshBuilder, meshBounds, type MeshData } from '@/gen/mesh';
 import { civicForCells } from '@/core/civic-layout';
 import { civicInterior } from './civic-interiors';
@@ -310,6 +310,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    // Furniture is kept to the side of each walking cell.
    // Keep the active pickup route on the north; the public-facing deck remains open.
    if(authored){box('#d4b68c',cx,y0+.006,z1+.50,1.98,.025,.94);table(x0+.36,z1+.54,'#ead2a9');} // Keep the entire south entry corridor free.
+   // Flush inspection marker at the east side, independent of coffee queue and signage.
+   if(authored){const p=RUSTLE_ROBOT_STOP;round('#d4e4e3',p.x,y0+.019,p.z,.18,.008);round('#7db1ae',p.x,y0+.027,p.z,.11,.006);}
    const terrace=z0-.5;
    box('#d4b68c',cx,y0+.006,terrace,1.96,.025,.96);
    // Authored Rustle has one production kitchen, not a duplicate on its pedestrian terrace.
