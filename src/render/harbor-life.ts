@@ -35,7 +35,7 @@ export interface HarborArt {boat?:InstanceHandle;gear?:InstanceHandle;visitors?:
 export function updateHarborArt(art:HarborArt,stage:LifeStage,present:boolean,sport:boolean,visitors:Visitor[],seconds:number){
  const matrix=(x:number,y:number,z:number,yaw:number)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return [c,0,-s,0,0,1,0,0,s,0,c,0,x,y,z,1];};
  if(present){const m=matrix(FERRY.x,SEA_Y+.012*Math.sin(seconds*1.5),FERRY.z,FERRY.yaw);art.boat??=stage.spawnMesh(harborFerryMesh(),m);art.boat.setMatrix(m);art.boat.setVisible(true);}else art.boat?.setVisible(false);
- if(sport){const m=matrix(WHIZWAVE_SPORT.x+3.5,.83,WHIZWAVE_SPORT.z-.27,0);art.gear??=stage.spawnMesh(sportsMarker(),m);art.gear.setMatrix(m);art.gear.setVisible(true);}else art.gear?.setVisible(false);
+ if(sport){const m=matrix(WHIZWAVE_SPORT.x+3.55,.83,WHIZWAVE_SPORT.z+.15,0);art.gear??=stage.spawnMesh(sportsMarker(),m);art.gear.setMatrix(m);art.gear.setVisible(true);}else art.gear?.setVisible(false);
  art.visitors??=[];
  for(const v of visitors){
    let d=art.visitors[v.id];if(!present||!v.visible){for(const h of d?.handles??[])h.setVisible(false);continue;}

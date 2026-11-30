@@ -1634,7 +1634,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if (p.mode !== 'walk' || !p.visible) continue;
       // Never a standstill. Held up five seconds (a knot nobody can step out of), think again and go
       // another way, or somewhere else; only if there is nowhere else, squeeze past (stuck < 0 counts that down).
-      if (p.stuck > 3 && !p.rethought && !p.want && now && p.walk![p.at]!.kind === 'move' && p.walk![p.at + 1]?.kind !== 'door') {
+      if (p.stuck > 3 && !p.rethought && !p.want && p.goal?.civicId===undefined && now && p.walk![p.at]!.kind === 'move' && p.walk![p.at + 1]?.kind !== 'door') {
         p.want = nextGoal(p, now, false);
         p.rethought = true;
         // Thinking again is not being held up: the new walk starts afresh. Held up again before getting

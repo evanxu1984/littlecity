@@ -5,6 +5,7 @@ export const SCENES=[
  {label:'AI Lab',target:[27,1.65,20.8],yaw:40,pitch:46,zoom:7},
  {label:'Studio 创意工坊',target:[24,1.65,19.8],yaw:25,pitch:42,zoom:7},
  {label:'Whizwave 户外生活',target:[27,1.7,25.6],yaw:20,pitch:45,zoom:7},
+ {label:'Whizwave 运动场',target:[25,1,29.5],yaw:25,pitch:43,zoom:6},
  {label:'滨水散步',target:[29,1,28],yaw:10,pitch:30,zoom:5.8},
  {label:'山坡',target:[20,1.8,13.5],yaw:25,pitch:45,zoom:6},
  {label:'生活码头',target:[31,1,27.5],yaw:25,pitch:40,zoom:7},

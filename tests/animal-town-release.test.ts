@@ -245,7 +245,7 @@ describe('Animal Town actual map integration',()=>{
     if(p?.mode==='visit'&&p.goal?.civicId===site&&p.inside){arrived=true;expect(p.visible).toBe(false);}
     if(arrived&&p?.mode==='walk')left=true;
    }
-   expect(chosen,'no free resident with a reachable door').toBeTruthy();expect(arrived).toBe(true);expect(left).toBe(true);
+   expect(chosen,'no free resident with a reachable door').toBeTruthy();expect(arrived,JSON.stringify({chosen,site,mode:c.people.find(p=>p.id===chosen)?.mode,goal:c.people.find(p=>p.id===chosen)?.goal?.coreStop})).toBe(true);expect(left).toBe(true);
    expect(c.journal?.days.flatMap(d=>d.events).some(e=>e.kind==='civic'&&e.members.includes(chosen!.slice(12) as 'Kiki'|'Pip'|'Nini'|'Lumi'))).toBe(true);
   }finally{vi.unstubAllGlobals();}
  });
