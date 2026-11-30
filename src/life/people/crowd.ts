@@ -808,6 +808,21 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
   const localWorking=(p:Person,style:number)=>!hasRoof(style)||p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';
   const atCafe=(p:Person,stop:Goal['cafeStop'])=>p.visible&&p.mode==='linger'&&p.goal?.cafeStop===stop&&(stop!=='counter'||localWorking(p,7));
+  // Match the actual machine location while brewing; only face the customer for service.
+  // Outdoor and indoor workpoints deliberately have opposite machine-facing directions.
+  const cafeFacing=(p:Person,fallback:number):number=>{
+    if(p.goal?.cafeStop==='counter'){
+      const guest=cafeService?people.find(q=>q.id===cafeService!.id&&q.visible):undefined;
+      if(guest&&p.brewStage==='handoff')return Math.atan2(guest.x-p.x,guest.z-p.z);
+      if(p.brewStage){const indoors=p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';return Math.atan2((indoors?20.34:20.90)-p.x,(indoors?23.58:22.38)-p.z);}
+      if(guest)return Math.atan2(guest.x-p.x,guest.z-p.z);
+    }
+    if(p.goal?.cafeStop==='order'&&(p.cafePhase==='waiting'||p.cafePhase==='brewing')){
+      const barista=people.find(q=>q.id===CORE_PREFIX+'Milo'&&q.visible);
+      if(barista)return Math.atan2(barista.x-p.x,barista.z-p.z);
+    }
+    return fallback;
+  };
   const coffeeNeed=new Map<Resident,number>([['Nini',45],['Kiki',35],['Pip',25],['Lumi',15]]);
   const coffeeThreshold:Partial<Record<Resident,number>>={Nini:55,Kiki:65,Pip:70,Lumi:48};
   const wantsCoffee=(p:Person)=>{const name=residentOf(p.id);return !!name&&name!=='Milo'&&(coffeeNeed.get(name)??0)>=(coffeeThreshold[name]??60)&&collaboration.canBuy(name,preferredDrink(p.id))&&collaboration.balance(name)>=MENU[preferredDrink(p.id)].price+20;};
@@ -2465,7 +2480,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             Object.assign(p,v.position);p.react=null;p.lift=0;p.offX=p.offZ=0;p.poseTime+=dt;p.want=null;p.timer=2;
             if(motion.heading!==undefined)turnTo(p,motion.heading,dt);
             if(v.phase==='seated'){
-              p.heading=v.face??Math.PI;p.pose=v.purpose==='relax'?'sit':'stand';p.seat=v.purpose==='relax'?0.08:-1;
+              if(v.style===7&&v.purpose==='work')turnTo(p,cafeFacing(p,v.face??Math.PI),dt);else p.heading=v.face??Math.PI;p.pose=v.purpose==='relax'?'sit':'stand';p.seat=v.purpose==='relax'?0.08:-1;
               if(v.purpose==='exhibit'&&v.toy&&v.elapsed>=1){lastExhibit=v.toy;exhibits++;journal.record('exhibit',['Pip'],'天台展出 '+TOYS[v.toy].name,time.seconds,'studio');pendingExhibits.shift();v.toy=undefined;}
             }else{p.pose='walk';p.seat=-1;p.stride+=motion.distance*PERSON.stepsPerCell;}
             if(v.phase==='done'){
@@ -2528,7 +2543,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             }
             p.poseTime += dt;
             p.timer -= dt;
-            if (p.goal && !Number.isNaN(p.goal.face) && !p.flying) turnTo(p, p.goal.face, dt);
+            if (p.goal && !Number.isNaN(p.goal.face) && !p.flying) turnTo(p, cafeFacing(p,p.goal.face), dt);
             if (p.goal?.kind === 'leave') {
               p.fade = Math.max(0, p.timer / p.fadeTime);
               if (p.edgeX !== 0 || p.edgeZ !== 0) {
