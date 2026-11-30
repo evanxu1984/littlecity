@@ -56,7 +56,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
  const table=(x:number,z:number,c:string)=>{
    round('#8d745b',x,y0+.045,z,.035,.29);round(c,x,y0+.335,z,.15,.045);
    round('#f6eddb',x,y0+.38,z,.029,.052);
-   for(const dx of [-.23,.23]){box('#967b60',x+dx,y0+.04,z,.16,.18,.18);box('#dfc5a0',x+dx,y0+.22,z,.19,.04,.21);box('#a78869',x+dx+Math.sign(dx)*.08,y0+.26,z,.04,.18,.21);}
+   for(const dx of [-.24,.24]){box('#967b60',x+dx,y0+.04,z,.16,.14,.18);box('#dfc5a0',x+dx,y0+.18,z,.19,.04,.21);box('#a78869',x+dx+Math.sign(dx)*.08,y0+.22,z,.04,.18,.21);}
  };
  if(authored){
    const W=x1-x0,D=z1-z0;
@@ -89,6 +89,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      // Inside: serving counter, pastry case, wall shelving and two coffee tables.
      box('#af9475',x0+.34,y0+.05,cz,.44,.36,D-.42);
      box('#e7cda7',x0+.34,y0+.41,cz,.50,.05,D-.36);
+     // Scale espresso assembly around its counter contact.
+     b.push().translate(x0+.34,y0+.46,cz-.42).scale(.90,.68,.90).translate(-x0-.34,-y0-.46,-cz+.42);
      box('#51635a',x0+.34,y0+.46,cz-.42,.26,.20,.28);
      box('#b9c5c1',x0+.34,y0+.63,cz-.42,.26,.06,.28);
      // Interior espresso machine service face opens toward the barista (+X).
@@ -97,6 +99,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box('#506260',x0+.485,y0+.65,cz-.42,.022,.045,.29);
      box('#a7b6b5',x0+.41,y0+.46,cz-.42,.18,.028,.28);
      for(const dz of [-.075,.075]){round('#546967',x0+.46,y0+.57,cz-.42+dz,.033,.073);box('#394d4c',x0+.53,y0+.57,cz-.42+dz,.12,.023,.024);round('#f8ead5',x0+.46,y0+.49,cz-.42+dz,.027,.047);}
+     b.pop();
      for(let i=0;i<3;i++)round('#fff3dc',x0+.34,y0+.46,cz+.12+i*.17,.036,.058);
      // Pastry case on the internal counter, with individual baked goods and clear sides.
      box('#9d7755',x0+.34,y0+.47,cz+.56,.35,.035,.34);
@@ -282,10 +285,12 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    // Furniture is kept to the side of each walking cell.
    const terrace=z0-.5;
    box('#d4b68c',cx,y0+.006,terrace,1.96,.025,.96);
-   box('#9b795a',x0+.88,y0+.025,terrace,.20,.39,.66);
-   box('#e5caa5',x0+.88,y0+.415,terrace,.27,.055,.71);
+   box('#9b795a',x0+.88,y0+.025,terrace,.20,.33,.66);
+   box('#e5caa5',x0+.88,y0+.355,terrace,.27,.045,.71);
    // Detailed two-group espresso machine; front faces the barista (negative X).
-   const mx=x0+.90,my=y0+.47,mz=terrace-.12;
+   const mx=x0+.90,my=y0+.40,mz=terrace-.12;
+   // Preserve worktop contact and reduce head-level occlusion.
+   b.push().translate(mx,my,mz).scale(.88,.60,.85).translate(-mx,-my,-mz);
    box('#263e3b',mx,my,mz,.29,.035,.46); // base
    box('#a3aeb0',mx+.09,my+.035,mz,.095,.29,.44); // rear housing
    for(const side of [-1,1])box('#e5e8e4',mx,my+.035,mz+side*.21,.26,.27,.045);
@@ -319,17 +324,18 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    round('#83634a',gx,my+.20,gz,.065,.105);
    round('#283b37',gx,my+.305,gz,.074,.018);
    round('#f6ecda',gx-.065,my+.035,gz-.06,.027,.05);
+   b.pop();
    // A café chair and small table, with an umbrella offset from the seating node.
    const sx=x1+.5,sz=terrace;
    box('#a87951',sx,y0+.18,sz,.24,.04,.24);
    for(const dx of [-.085,.085])for(const dz of [-.085,.085])box('#795039',sx+dx,y0,sz+dz,.045,.18,.045);
    box('#9a6e4c',sx-.10,y0+.22,sz,.045,.25,.24);
-   round('#795039',sx+.32,y0,sz,.035,.32);
-   round('#e5caa5',sx+.32,y0+.32,sz,.23,.045);
-   round('#faf2e2',sx+.32,y0+.365,sz+.04,.045,.065);
-   round('#9b795a',sx+.32,y0+.37,sz-.15,.018,.56);
+   round('#795039',sx+.32,y0,sz,.035,.335);
+   round('#e5caa5',sx+.32,y0+.335,sz,.20,.045);
+   round('#faf2e2',sx+.32,y0+.38,sz+.04,.036,.055);
+   round('#9b795a',sx+.32,y0+.38,sz-.15,.018,.58);
    b.setColor('#089092').setInk('rustle umbrella');
-   b.translate(sx+.32,y0+.90,sz-.15);b.lathe([[.31,0],[.21,.09],[0,.14]],{segments:12,capBottom:true});b.translate(-sx-.32,-y0-.90,-sz+.15);
+   b.translate(sx+.32,y0+.96,sz-.15);b.lathe([[.26,0],[.18,.075],[0,.12]],{segments:12,capBottom:true});b.translate(-sx-.32,-y0-.96,-sz+.15);
  }else if(style===8){
    // Flowing wave emblem: a continuous ribbon, rather than mountain peaks.
    const ribbon=(color:string,offset:number)=>{
@@ -354,7 +360,9 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box('#ded1b9',wx+dx,y0+.407,wz+.073,.105,.045,.016);
    }
    // Outdoor clothing rack: softly colored jackets, rolled sleeping mats and gear crates.
-   const rx=x1-.47,rz=z1+.13;
+   const rx=x1-.47,rz=z1+.08;
+   // Reduce outdoor rack height and depth to preserve visibility.
+   b.push().translate(rx,y0,rz).scale(.92,.80,.85).translate(-rx,-y0,-rz);
    for(const dx of [-.30,.30])box('#766b55',rx+dx,y0+.012,rz,.045,.52,.08);
    box('#766b55',rx,y0+.51,rz,.64,.035,.055);
    for(const [dx,c] of [[-.21,'#b9c9b2'],[0,'#e0c4a0'],[.21,'#9bb7c3']] as const){
@@ -363,6 +371,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box('#ece2ca',rx+dx,y0+.465,rz,.07,.045,.073);
    }
    for(let i=0;i<3;i++)round(['#d7c4a0','#91a99a','#9db7ba'][i]!,rx-.20+i*.20,y0+.015,rz,.065,.17);
+   b.pop();
    // Camp art belongs only to the authored Animal Town storefront, not other houses using style 8.
    if(x0===26&&z0===25&&x1===28){
      const tent=(x:number,z:number,c:string,side:string)=>{
@@ -398,10 +407,12 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    for(const dx of [-.30,.30])box('#789aa3',wx+dx,y0+.03,wz,.075,.33,.20);
    box('#dbe7e6',wx,y0+.36,wz,.83,.045,.25);
    // Dual screen workstation, keyboard, status lines and circuit boards.
+   b.push().translate(wx-.15,y0+.405,wz-.035).scale(.86,.62,.90).translate(-wx+.15,-y0-.405,-wz+.035);
    box('#536d7e',wx-.15,y0+.405,wz-.035,.08,.13,.065);
    box('#465d70',wx-.15,y0+.51,wz-.035,.36,.24,.036);
    box('#203b4e',wx-.15,y0+.529,wz-.009,.316,.204,.009);
    for(let i=0;i<5;i++)box(i%2?'#8ed4b7':'#93bde5',wx-.22+i*.009,y0+.55+i*.031,wz+.001,.12+(i%3)*.035,.011,.008);
+   b.pop();
    box('#9eafb7',wx-.14,y0+.407,wz+.078,.29,.016,.10);
    for(let j=0;j<3;j++)for(let i=0;i<8;i++)box('#eef3ef',wx-.26+i*.033,y0+.424,wz+.043+j*.027,.025,.006,.018);
    box('#56887c',wx+.22,y0+.408,wz+.015,.20,.022,.16);
