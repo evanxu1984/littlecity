@@ -3,7 +3,8 @@ export type OutdoorStage='stock'|'inspect'|'pack'|'camp'|'relax';
 export type Guest='Nini'|'Pip'|'Lumi';
 export const SHOP_STEPS=[{stage:'stock',label:'整理装备',seconds:4},{stage:'inspect',label:'检查装备',seconds:4},{stage:'pack',label:'准备户外套装',seconds:4}] as const;
 export const CAMP_STEPS=[{stage:'camp',label:'布置营地',seconds:5},{stage:'relax',label:'湖边休憩',seconds:8}] as const;
-export const CAMP_HOST={x:28.5,z:27.5},CAMP_GUEST={x:29.5,z:27.5};
+import { CAMP_LAYOUT } from '@/core/animal-layout';
+export const CAMP_HOST=CAMP_LAYOUT.host,CAMP_GUEST=CAMP_LAYOUT.guest;
 export interface OutdoorSnapshot{open:boolean;phase:string;stage?:OutdoorStage;progress:number;prepared:number;outings:number;guest:Guest|null;meeting:boolean;active:boolean;arrived:number;}
 export function createOutdoor(){
  let open=false,working=false,shopStep=0,shopElapsed=0,prepared=0,outings=0;

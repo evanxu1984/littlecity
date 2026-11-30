@@ -21,6 +21,18 @@ export const WHIZWAVE_SERVICE={x:26.85,z:25.56,sideX:27.32,guest:{x:26.85,y:.85,
 export const STUDIO_DISPLAY={x:24.67,y:1.203,z:20.07,spacing:.18,scale:.78} as const;
 export const STUDIO_PROTOTYPE=WORK_VENUES[10].target;
 export const LAB_DOCK={x:19.5,z:19.5} as const;
+// Keep stationary activities off the centre of the waterfront walking lane.
+// The campsite's north apron is accessible from the existing two path cells.
+export const CAMP_LAYOUT={
+ host:{x:28.5,z:27.84},guest:{x:29.5,z:27.84},
+ table:{x:29,z:28.65},tents:[{x:28.5,z:29.5},{x:29.5,z:29.5}],
+ photo:{x:27.5,z:27.84},waterfrontMeeting:[{x:26.5,z:27.20},{x:27.5,z:27.20},{x:28.5,z:27.20}],
+} as const;
+export const PUBLIC_LAYOUT={
+ marketStalls:[{x:18,z:29},{x:18,z:30}],
+ marketWalk:[{x:19,z:29},{x:19,z:30}],
+ clearPaths:[{x:16,z:24},{x:15,z:21},{x:16,z:21},{x:18,z:24},{x:22,z:22},{x:23,z:22}],
+} as const;
 // Focus mode only cuts the building containing the selected resident.
 export function followCutaway(p:VenuePoint,blocked:readonly number[]=[]):number{
  if(p.y<.79||p.y>1.05)return 0;

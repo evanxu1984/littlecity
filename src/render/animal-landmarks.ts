@@ -1,5 +1,5 @@
 import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
-import { RUSTLE_LAYOUT as R, STORE_FRONT as S, LAB_DOCK, WHIZWAVE_SERVICE as WZ } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, STORE_FRONT as S, LAB_DOCK, WHIZWAVE_SERVICE as WZ, CAMP_LAYOUT } from '@/core/animal-layout';
 import { MeshBuilder, meshBounds, type MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 const FONT: Record<string,string[]> = {
@@ -407,12 +407,13 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
        b.setColor('#52675b').tri([x-.16,y+.012,z-d-.005],[x,y+.29,z-d-.005],[x+.16,y+.012,z-d-.005]);
        box('#f0dfb9',x,y+.013,z-d-.011,.018,.25,.013);
      };
-     tent(28.5,29.5,'#9fb59b','#718c76');tent(29.5,29.5,'#dac5a2','#b99e78');
-     box('#dbba8d',29,y0+.01,28.65,.65,.025,.45);
-     for(const dx of [-.22,.22])box('#8e785a',29+dx,y0+.035,28.65,.065,.18,.10);
-     box('#c6a47a',29,y0+.22,28.65,.57,.04,.34);
-     for(const dx of [-.32,.32]){box('#aa916c',29+dx,y0+.015,28.65,.14,.115,.30);box('#dfc49a',29+dx,y0+.13,28.65,.20,.035,.38);}
-     round('#7b9485',29,y0+.26,28.65,.042,.084);round('#f4e8ce',29,y0+.344,28.65,.05,.014);
+     tent(CAMP_LAYOUT.tents[0].x,CAMP_LAYOUT.tents[0].z,'#9fb59b','#718c76');tent(CAMP_LAYOUT.tents[1].x,CAMP_LAYOUT.tents[1].z,'#dac5a2','#b99e78');
+     const {x:tx,z:tz}=CAMP_LAYOUT.table;
+     box('#dbba8d',tx,y0+.01,tz,.65,.025,.45);
+     for(const dx of [-.22,.22])box('#8e785a',tx+dx,y0+.035,tz,.065,.18,.10);
+     box('#c6a47a',tx,y0+.22,tz,.57,.04,.34);
+     for(const dx of [-.32,.32]){box('#aa916c',tx+dx,y0+.015,tz,.14,.115,.30);box('#dfc49a',tx+dx,y0+.13,tz,.20,.035,.38);}
+     round('#7b9485',tx,y0+.26,tz,.042,.084);round('#f4e8ce',tx,y0+.344,tz,.05,.014);
    }
  }else if(style===9){
    // Rooftop blue solar array with grid, cylindrical antenna and white portal.

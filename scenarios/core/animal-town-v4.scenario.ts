@@ -1,4 +1,5 @@
 import { scenario } from '@/scenario';
+import { PUBLIC_LAYOUT } from '@/core/animal-layout';
 export default scenario({
  name:'animal-town-v4', seed:1984,
  terrain(t){t.disc(22,23,10,1).disc(29,26,7,1).disc(18,18,6,1);t.water(33,29,37,36);t.water(30,27,30,32);},
@@ -26,11 +27,13 @@ export default scenario({
    }
  }
  b.plaza(24,22,25,23); b.put('fountain',25,22);
- b.plaza(19,29,19,30); b.put('stall',19,29); b.put('stall',19,30);
+ // Stalls line the west edge, leaving a contiguous east-side browsing aisle.
+ b.plaza(18,29,19,30);for(const {x,z} of PUBLIC_LAYOUT.marketStalls)b.put('stall',x,z);
+ for(const {x,z} of PUBLIC_LAYOUT.clearPaths)pathCell(x,z);
  b.garden(28,28,29,29); b.garden(16,26,17,26); b.garden(30,24,30,26);
  // Narrow waterfront inlet and a wooden crossing at the shore.
  b.put('dock',30,27); b.path(30,27);
- for(const [x,z] of [[16,17],[17,18],[18,16],[20,16],[22,16],[16,24],[29,24],[32,26],[16,26],[20,15]] as const) b.put('tree',x,z);
+ for(const [x,z] of [[16,17],[17,18],[18,16],[20,16],[22,16],[15,25],[29,24],[32,26],[16,26],[20,15]] as const) b.put('tree',x,z);
  },
  cameras:[{yaw:25,pitch:34,zoom:3.5,target:[23,1,24]}],
  about:'Seventeen named building sites, four custom facade styles, civic facilities, pocket square, market stalls and waterfront crossing. Functional venues and bespoke geometry pending.'

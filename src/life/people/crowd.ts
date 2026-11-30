@@ -907,14 +907,14 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     let best=-1,score=Infinity;
     for(let i=0;i<nav.nodes.length;i++){
       const n=nav.nodes[i]!;
-      if(nav.part[i]!==nav.part[p.node]||!['path','plaza','garden','grass'].includes(n.surface)||keyY(n.cell)!==1)continue;
+      if(nav.part[i]!==nav.part[p.node]||!['path','plaza','garden','grass'].includes(n.surface)||keyY(n.cell)!==1||n.clutter&&(!cafeStop||cafeStop!=='seat'))continue;
       const c=nodeCentre(nav,i),d=Math.hypot(c.x-stop.x,c.z-stop.z)+(n.surface==='grass'?.35:0);
       if(d<score){best=i;score=d;}
     }
     if(best<0||score>4)return null;
     const c=nodeCentre(nav,best);
     if((cafeStop||labWork||shopWork||camping||studioWork||photoSite)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
-    return {kind:'haunt',node:best,haunt:null,door:null,spot:photoSite?{x:c.x,z:c.z}:studioWork?{x:c.x,z:c.z-.20}:shopWork?{x:c.x,z:c.z-.20}:camping?{x:c.x,z:c.z}:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:photoSite?Math.atan2(PHOTO_SITES[photoSite].tx-c.x,PHOTO_SITES[photoSite].tz-c.z):cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork||shopWork||studioWork?Math.PI:camping?(p.id===CORE_PREFIX+'Kiki'?Math.PI/2:-Math.PI/2):NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork||shopWork||camping||studioWork||photoSite?'stand':'look',linger:photoSite?6:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{}),...(studioWork?{studioWork:true}:{}),...(photoSite?{photoSite}:{}),...(camping?{outdoorStop:'camp' as const}:shopWork?{outdoorStop:'shop' as const}:{})};
+    return {kind:'haunt',node:best,haunt:null,door:null,spot:photoSite?{x:stop.x,z:stop.z}:studioWork?{x:c.x,z:c.z-.20}:shopWork?{x:c.x,z:c.z-.20}:camping?{x:stop.x,z:stop.z}:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:photoSite?Math.atan2(PHOTO_SITES[photoSite].tx-c.x,PHOTO_SITES[photoSite].tz-c.z):cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork||shopWork||studioWork?Math.PI:camping?(p.id===CORE_PREFIX+'Kiki'?Math.PI/2:-Math.PI/2):NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork||shopWork||camping||studioWork||photoSite?'stand':'look',linger:photoSite?6:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{}),...(studioWork?{studioWork:true}:{}),...(photoSite?{photoSite}:{}),...(camping?{outdoorStop:'camp' as const}:shopWork?{outdoorStop:'shop' as const}:{})};
   };
   // Committed jobs, orders, outings, photographs and roof routes have priority.
   const meetingFree=(p:Person):boolean=>{

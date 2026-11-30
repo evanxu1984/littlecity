@@ -1,4 +1,5 @@
 // Relationship changes are based on simulation events, not a random timer.
+import { CAMP_LAYOUT } from '@/core/animal-layout';
 export const RESIDENTS=['Milo','Nini','Kiki','Pip','Lumi'] as const;
 export type Resident=typeof RESIDENTS[number];
 export type SocialEvent='chat'|'coffee'|'outing'|'visit'|'cooperate'|'gift';
@@ -32,7 +33,7 @@ export const MEETING_SITES={
  lab:{label:'AI Lab 外步道',spots:[{x:21.5,z:19.5},{x:21.5,z:20.5}]},
  outdoor:{label:'Whizwave 营地入口',spots:[{x:25.5,z:26.5},{x:26.5,z:27.5}]},
  studio:{label:'Studio 展厅外',spots:[{x:24.5,z:20.5},{x:25.5,z:20.5}]},
- waterfront:{label:'滨水散步道',spots:[{x:27.5,z:27.5},{x:28.5,z:27.5},{x:29.5,z:27.5}]}
+ waterfront:{label:'滨水散步道',spots:CAMP_LAYOUT.waterfrontMeeting}
 } as const;
 export type MeetingSite=keyof typeof MEETING_SITES;
 export const MEETING_SPOTS=MEETING_SITES.plaza.spots;

@@ -9,9 +9,10 @@ import {createSocial,createMeetings} from '@/life/people/social';
 import {createJournal} from '@/life/people/journal';
 import {createStudio} from '@/life/people/studio';
 import {createOutdoor} from '@/life/people/whizwave';
-import {createPhotoJournal} from '@/life/people/photography';
+import {createPhotoJournal,PHOTO_SITES} from '@/life/people/photography';
+import {key} from '@/core/grid';
 import {createRoofVisit,createLocalVisit,stepRoof,createDrone} from '@/life/people/rooftop';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
 const ports={available:()=>true,begin:()=>0,produced:()=>true,delivered:()=> 'verified',demand:()=>0};
@@ -92,6 +93,24 @@ describe('Animal Town actual map integration',()=>{
   const loaded=readAnimalCheckpoint(storage,town.world.seed);
   expect(loaded?.world.blocks).toEqual(town.world.blocks);expect(loaded?.world.floors).toEqual(town.world.floors);expect(loaded?.data.seconds).toBe(123);
   expect(readAnimalCheckpoint(storage,town.world.seed+1)).toBeNull();
+ });
+ it('keeps civic paths and market browsing cells clear in the actual authored world',()=>{
+  const town=resolveScenario(scenario);
+  for(const {x,z} of [...PUBLIC_LAYOUT.marketWalk,...PUBLIC_LAYOUT.clearPaths]){
+   const cell=key(x,1,z);expect(town.world.blocks.has(cell),`blocked civic access ${x},${z}`).toBe(false);
+   expect(town.world.floors.has(cell),`missing civic floor ${x},${z}`).toBe(true);
+  }
+  for(const {x,z} of PUBLIC_LAYOUT.marketStalls)expect(town.world.blocks.get(key(x,1,z))?.kind).toBe('stall');
+ });
+ it('separates camping, walking, photography and rendezvous positions',()=>{
+  const {host,guest,photo,waterfrontMeeting,table,tents}=CAMP_LAYOUT;
+  const positions=[host,guest,photo,...waterfrontMeeting];
+  for(let i=0;i<positions.length;i++)for(const b of positions.slice(i+1)){
+   const a=positions[i]!;expect(Math.hypot(a.x-b.x,a.z-b.z)).toBeGreaterThanOrEqual(.6);
+  }
+  for(const a of [host,guest]){expect(Math.abs(a.z-27.5)).toBeLessThan(.36);expect(Math.hypot(a.x-table.x,a.z-table.z)).toBeGreaterThan(.7);
+   for(const t of tents)expect(Math.hypot(a.x-t.x,a.z-t.z)).toBeGreaterThan(1);}
+  expect(PHOTO_SITES.camp.x).toBe(photo.x);expect(PHOTO_SITES.camp.z).toBe(photo.z);
  });
  it('actually completes a Rustle pickup and sale in the authored town',()=>{
   vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
