@@ -6,7 +6,8 @@ export const LAB_STEPS:readonly {stage:LabStage;label:string;duration:number}[]=
  {stage:'assemble',label:'组装机器人',duration:5},{stage:'calibrate',label:'传感器校准',duration:3},
  {stage:'test',label:'功能测试',duration:4}
 ];
-export const LAB_HOME={x:19.5,z:19.5};
+import { LAB_DOCK } from '@/core/animal-layout';
+export const LAB_HOME={...LAB_DOCK};
 export const LAB_DEST={x:21.5,z:21.5};
 export interface LabPoint{x:number;y:number;z:number;}
 export interface LabSnapshot{phase:string;stage?:LabStage;progress:number;stageProgress:number;ready:boolean;projects:number;queued:boolean;open:boolean;robot:LabPoint&{heading:number;moving:boolean;visible:boolean;status:string};trips:number;}

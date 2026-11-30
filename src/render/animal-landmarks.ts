@@ -1,5 +1,5 @@
 import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
-import { RUSTLE_LAYOUT as R } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, STORE_FRONT as S, LAB_DOCK } from '@/core/animal-layout';
 import { MeshBuilder, meshBounds, type MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 const FONT: Record<string,string[]> = {
@@ -118,12 +118,13 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      // Indoor assembly bench, dual monitors and parts cabinet.
      box('#a5b9bd',x0+.52,y0+.05,cz-.20,.80,.32,.32);
      box('#eff2e9',x0+.52,y0+.37,cz-.20,.84,.05,.35);
-     for(const dx of [-.18,.18]){box('#547285',x0+.52+dx,y0+.42,cz-.24,.27,.22,.045);box('#8ec8c9',x0+.52+dx,y0+.445,cz-.213,.23,.16,.01);}
+     for(const dx of [-.18,.18]){box('#547285',x0+.52+dx,y0+.42,cz-.24,.25,.15,.045);box('#8ec8c9',x0+.52+dx,y0+.44,cz-.213,.21,.11,.01);}
      box('#7799a5',x1-.30,y0+.05,cz-.18,.30,.54,.35);
      for(let j=0;j<3;j++)box('#d5e5e4',x1-.30,y0+.13+j*.16,cz+.01,.23,.10,.022);
-     round('#9bbabc',cx+.20,y0+.05,cz+.17,.14,.05);
-     round('#e1ece6',cx+.20,y0+.10,cz+.17,.08,.22);
-     box('#314b61',cx+.20,y0+.24,cz+.24,.13,.065,.025);
+     // Place the demo pedestal by the east wall, clear of the entry-to-bench aisle.
+     round('#9bbabc',x1-.25,y0+.05,cz+.23,.12,.05);
+     round('#e1ece6',x1-.25,y0+.10,cz+.23,.075,.18);
+     box('#314b61',x1-.25,y0+.21,cz+.30,.12,.055,.025);
      for(const x of [x0+.16,x1-.16])box('#80bbb7',x,y0+.05,cz,.025,.006,.78);
    }else if(style===8){
      if(!cutaway){box('#82987b',cx,roof-.09,cz,W+.22,.10,D+.24);
@@ -134,8 +135,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
        for(let j=0;j<3;j++){box('#e0c9a5',x,y0+.10+j*.17,cz+.02,.45,.035,.36);
          for(const dx of [-.11,.11])box(['#91a88b','#c5aa80','#91b4b7'][j]!,x+dx,y0+.135+j*.17,cz+.04,.16,.09,.22);}
      }
-     box('#c8b18b',cx,y0+.05,cz+.10,.48,.30,.29);box('#e3d0a9',cx,y0+.35,cz+.10,.54,.045,.35);
-     round('#eedfc3',cx,y0+.395,cz+.10,.055,.10);
+     box('#c8b18b',cx,y0+.05,cz-.02,.48,.30,.26);box('#e3d0a9',cx,y0+.35,cz-.02,.54,.045,.29);
+     round('#eedfc3',cx,y0+.395,cz-.02,.045,.075);
    }else{
      if(!cutaway){box('#e3d3e8',cx,roof-.07,cz,W+.13,.10,D+.14);
      if(!authored)box('#f6efeb',cx,roof+.03,cz,W-.05,.06,D-.03);}
@@ -146,7 +147,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      for(let j=0;j<3;j++)round(['#ac8baf','#8fae9c','#c8a481'][j]!,x0+.72,y0+.415,cz-.26+j*.08,.035,.062);
      box('#f9f0dd',x0+.55,y0+.49,z0+.14,.76,.35,.038);
      for(let j=0;j<3;j++)box(['#cbb5d5','#dec1a2','#a9c3b8'][j]!,x0+.30+j*.25,y0+.55,z0+.17,.18,.20,.012);
-     for(let i=0;i<3;i++)round('#e0cadf',x1-.30-i*.24,y0+.05,cz+.11,.10,.25+i*.035);
+     for(let i=0;i<3;i++)round('#e0cadf',x1-.25,y0+.05,z0+.25+i*.24,.085,.22+i*.025);
    }
  }
  // Continuous sloping rectangular rail. Each post is anchored to its own tread.
@@ -209,14 +210,14 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box('#82654b',x1-.40,deck+.21,z0+.80,.036,.035,1.13);
      for(const z of [z0+.52,z1-.48]){
        const x=x0+.71;
-       round('#85684c',x,deck,z,.035,.27);round('#f2d5ad',x,deck+.27,z,.17,.045);
+       round('#85684c',x,deck,z,.035,.335);round('#f2d5ad',x,deck+.335,z,.17,.045);
        for(const dx of [-.26,.26]){box('#9a7954',x+dx,deck,z,.16,.18,.19);box('#dbc5a0',x+dx,deck+.18,z,.19,.04,.20);box('#947452',x+dx+Math.sign(dx)*.08,deck+.22,z,.035,.20,.19);}
-       round('#fff1db',x-.04,deck+.315,z+.025,.035,.052);
+       round('#fff1db',x-.04,deck+.38,z+.025,.035,.052);
        // Tiny warm table lantern on the actual tabletop, away from the cup.
-       round('#92745c',x+.07,deck+.315,z+.04,.027,.018);glow('#ffe1a3',x+.07,deck+.333,z+.04,.035,.053,.035);
-       round('#82654b',x,deck+.315,z-.06,.015,.41);
+       round('#92745c',x+.07,deck+.38,z+.04,.027,.018);glow('#ffe1a3',x+.07,deck+.398,z+.04,.035,.053,.035);
+       round('#82654b',x,deck+.38,z-.06,.015,.58);
        b.setColor(z<cz?'#168c86':'#e4bc8d').setInk('roof parasol');
-       b.translate(x,deck+.715,z-.06);b.lathe([[.31,0],[.23,.07],[0,.13]],{segments:16,capBottom:true});b.translate(-x,-deck-.715,-z+.06);
+       b.translate(x,deck+.96,z-.06);b.lathe([[.26,0],[.19,.07],[0,.12]],{segments:16,capBottom:true});b.translate(-x,-deck-.96,-z+.06);
      }
      for(const x of [x0+.17,x0+1.35])planter(x,z0+.13,'#74946c');
      for(let i=0;i<7;i++)glow('#ffe7b3',x0+.13+i*.235,deck+.255,z1-.04,.035,.035,.035);
@@ -335,9 +336,9 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    round('#795039',sx+.32,y0,sz,.035,.335);
    round('#e5caa5',sx+.32,y0+.335,sz,.20,.045);
    round('#faf2e2',sx+.32,y0+.38,sz+.04,.036,.055);
-   round('#9b795a',sx+.32,y0+.38,sz-.15,.018,.58);
+   if(!cutaway){round('#9b795a',sx+.32,y0+.38,sz-.15,.018,.58);
    b.setColor('#089092').setInk('rustle umbrella');
-   b.translate(sx+.32,y0+.96,sz-.15);b.lathe([[.26,0],[.18,.075],[0,.12]],{segments:12,capBottom:true});b.translate(-sx-.32,-y0-.96,-sz+.15);
+   b.translate(sx+.32,y0+.96,sz-.15);b.lathe([[.26,0],[.18,.075],[0,.12]],{segments:12,capBottom:true});b.translate(-sx-.32,-y0-.96,-sz+.15);}
  }else if(style===8){
    // Flowing wave emblem: a continuous ribbon, rather than mountain peaks.
    const ribbon=(color:string,offset:number)=>{
@@ -353,16 +354,19 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    box('#315d4c',cx,y0+.58,z1+.13,x1-x0-.12,.13,.32);
    sign('WHIZWAVE','#315d4c',authored?roof-.20:y0+.73);}
    // Low outdoor display and work counter, adjacent to Kiki's navigation node.
-   const wx=x0+.50,wz=z1+.09;
+   const wx=x0+(authored?S.left:.50),wz=z1+.09;
+   b.push().translate(wx,y0,wz).scale(authored?.76:1,1,1).translate(-wx,-y0,-wz);
    box('#947e60',wx,y0+.02,wz,.68,.30,.22);
    box('#e3ceb0',wx,y0+.32,wz,.77,.048,.29);
    for(const [dx,c] of [[-.23,'#718b70'],[0,'#c5a775'],[.23,'#85a7ab']] as const){
-     box(c,wx+dx,y0+.368,wz,.14,.12,.13);
-     box('#e9e0ce',wx+dx,y0+.485,wz,.055,.035,.045);
-     box('#ded1b9',wx+dx,y0+.407,wz+.073,.105,.045,.016);
+     box(c,wx+dx,y0+.368,wz,.14,.09,.13);
+     box('#e9e0ce',wx+dx,y0+.455,wz,.05,.025,.045);
+     box('#ded1b9',wx+dx,y0+.397,wz+.073,.10,.035,.016);
    }
-   // Outdoor clothing rack: softly colored jackets, rolled sleeping mats and gear crates.
-   const rx=x1-.47,rz=z1+.08;
+   b.pop();
+   // Optional foreground rack is hidden in interior inspection mode.
+   if(!cutaway){
+   const rx=authored?x0+S.right:x1-.47,rz=z1+.08;
    // Reduce outdoor rack height and depth to preserve visibility.
    b.push().translate(rx,y0,rz).scale(.92,.80,.85).translate(-rx,-y0,-rz);
    for(const dx of [-.30,.30])box('#766b55',rx+dx,y0+.012,rz,.045,.52,.08);
@@ -373,7 +377,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box('#ece2ca',rx+dx,y0+.465,rz,.07,.045,.073);
    }
    for(let i=0;i<3;i++)round(['#d7c4a0','#91a99a','#9db7ba'][i]!,rx-.20+i*.20,y0+.015,rz,.065,.17);
-   b.pop();
+   b.pop();}
    // Camp art belongs only to the authored Animal Town storefront, not other houses using style 8.
    if(x0===26&&z0===25&&x1===28){
      const tent=(x:number,z:number,c:string,side:string)=>{
@@ -404,7 +408,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    box('#e4f0f0',cx,y0+.66,z1+.06,1.75,.11,.18);
    sign('AI LAB','#356b81',authored?roof-.20:y0+.78);}
    // Open-air workbench at the south wall; Nini works from the adjacent path cell.
-   const wx=x1-.5,wz=z1+.075;
+   const wx=authored?x0+S.right:x1-.5,wz=z1+.075;
+   b.push().translate(wx,y0,wz).scale(authored?.70:1,1,1).translate(-wx,-y0,-wz);
    box('#c9dfe4',wx,y0+.01,wz,.88,.025,.18);
    for(const dx of [-.30,.30])box('#789aa3',wx+dx,y0+.03,wz,.075,.33,.20);
    box('#dbe7e6',wx,y0+.36,wz,.83,.045,.25);
@@ -421,11 +426,13 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    for(const dx of [-.04,.04])box('#334b50',wx+.22+dx,y0+.431,wz+.012,.046,.025,.055);
    // Spare parts drawers at the bench side.
    for(let j=0;j<3;j++){box('#84a5b0',wx+.34,y0+.07+j*.087,wz,.14,.075,.21);box('#e0e8e9',wx+.34,y0+.095+j*.087,wz+.111,.065,.012,.014);}
-   // Robot charging dock sits off the pedestrian centerline, with a gentle blue guide ring.
-   round('#d4e4e3',x0+.5,y0+.003,z1+.50,.21,.014);
-   round('#83b9c4',x0+.5,y0+.017,z1+.50,.15,.008);
-   box('#678f9e',x0+.5,y0+.026,z1+.21,.16,.17,.09);
-   box('#b4e5df',x0+.5,y0+.152,z1+.262,.09,.026,.012);
+   b.pop();
+   // Robot charging dock uses the same world anchor as the robot controller.
+   const dockX=authored?LAB_DOCK.x:x0+.5,dockZ=authored?LAB_DOCK.z:z1+.5;
+   round('#d4e4e3',dockX,y0+.003,dockZ,.21,.014);
+   round('#83b9c4',dockX,y0+.017,dockZ,.15,.008);
+   box('#678f9e',dockX,y0+.026,dockZ-.29,.16,.17,.09);
+   box('#b4e5df',dockX,y0+.152,dockZ-.238,.09,.026,.012);
 
  }else{
    // Original toy bear sculpture: rounded head, ears and eyes, lavender entry.
@@ -437,7 +444,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    box('#b9a0cc',cx,y0+.58,z1+.13,x1-x0-.12,.13,.32);
    sign('STUDIO','#815a93',authored?roof-.20:y0+.73);}
    // Workshop bench and a separate display shelf for the three collectible designs.
-   const wx=x0+.5,wz=z1+.075;
+   const wx=x0+(authored?S.left:.5),wz=z1+.075;
+   b.push().translate(wx,y0,wz).scale(authored?.74:1,1,1).translate(-wx,-y0,-wz);
    box('#bea4ca',wx,y0+.012,wz,.79,.31,.21);
    box('#e5cfb2',wx,y0+.325,wz,.83,.048,.28);
    box('#faf0de',wx-.19,y0+.376,wz+.049,.24,.012,.14);
@@ -447,7 +455,9 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      round(c,wx+dx,y0+.376,wz-.043,.032,.075);
      round('#e7e2d3',wx+dx,y0+.451,wz-.043,.034,.012);
    }
-   const rx=x1-.47,rz=z1+.07;
+   b.pop();
+   const rx=authored?x0+S.right:x1-.47,rz=z1+.07;
+   b.push().translate(rx,y0,rz).scale(authored?.72:1,1,1).translate(-rx,-y0,-rz);
    box('#b6a0c2',rx,y0+.012,rz,.79,.32,.19);
    box('#f3dfc3',rx,y0+.33,rz,.86,.038,.25);
    for(let i=0;i<3;i++){
@@ -456,6 +466,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box(['#b9a0cc','#a6774f','#67967d'][i]!,x,y0+.30,rz+.104,.14,.028,.012);
    }
    if(!authored)box('#e5d8e9',rx,y0+.012,rz-.10,.86,.54,.036);
+   b.pop();
 
  }
  return b.build();

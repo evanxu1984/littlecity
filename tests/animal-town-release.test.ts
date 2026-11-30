@@ -11,7 +11,7 @@ import {createStudio} from '@/life/people/studio';
 import {createOutdoor} from '@/life/people/whizwave';
 import {createPhotoJournal} from '@/life/people/photography';
 import {createRoofVisit,createLocalVisit,stepRoof,createDrone} from '@/life/people/rooftop';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
 const ports={available:()=>true,begin:()=>0,produced:()=>true,delivered:()=> 'verified',demand:()=>0};
@@ -54,6 +54,16 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   for(let i=0;i<100;i++)stepRoof(v,.1,true,.6);expect(v.phase).toBe('seated');
   for(let i=0;i<100&&v.phase!=='done';i++)stepRoof(v,.1,false,.6);
   expect(v.phase).toBe('done');expect(v.position).toEqual(start);
+ });
+ it('keeps authored storefront fixtures outside the shared entrance corridor',()=>{
+  expect(S.left+S.fixtureMaxWidth/2).toBeLessThan(S.entryX-S.entryHalfWidth);
+  expect(S.right-S.fixtureMaxWidth/2).toBeGreaterThan(S.entryX+S.entryHalfWidth);
+  for(const style of [8,9,10] as const){const w=WORK_VENUES[style],v=createLocalVisit(style,'work',{x:w.origin.x+1,y:.8,z:w.origin.z+1.5});
+   expect(v.route.at(-1)).toEqual(w.work);expect(v.face).toBeCloseTo(venueHeading(w.work,w.target));
+   expect(v.route[1]?.x).toBe(w.origin.x+S.entryX);expect(v.route[2]?.x).toBe(w.origin.x+S.entryX);
+   expect(Math.hypot(w.work.x-w.target.x,w.work.z-w.target.z)).toBeGreaterThan(.30);
+   expect(Math.hypot(w.work.x-w.target.x,w.work.z-w.target.z)).toBeLessThan(.55);
+  }
  });
  it('requires all three residents at a meeting and records one completion',()=>{
   const m=createMeetings();expect(m.start('Nini','Kiki','plaza','Lumi')).toBe(true);for(let i=0;i<5;i++)m.step(1,true,[],(_,slot)=>slot!==2,()=>true);expect(m.snapshot().active?.phase).toBe('approach');let result=null;for(let i=0;i<25&&m.snapshot().active;i++)result=m.step(1,true,[],()=>true,()=>true);expect(result?.pairs).toHaveLength(3);expect(m.snapshot().completed).toBe(1);

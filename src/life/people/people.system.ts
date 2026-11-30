@@ -25,7 +25,7 @@ import { easeIn } from '../motion/ease';
 import { setOccupied } from '../dusk/occupancy';
 import { type Crowd, type Person } from './crowd';
 import { MENU, type Drink, type BrewStage } from './rustle';
-import { RUSTLE_LAYOUT as R } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, STUDIO_DISPLAY as D, STUDIO_PROTOTYPE as P } from '@/core/animal-layout';
 import type { LabStage,LabSnapshot } from './ai-lab';
 import type { DroneSnapshot } from './rooftop';
 import { CONTRACTS } from './collaboration';
@@ -574,14 +574,14 @@ function updateStudioArt(state:State,stage:LifeStage,status:StudioSnapshot|undef
  for(const [i,toy] of (['bear','rustle','whizwave'] as Toy[]).entries()){
    const show=!!state.studioPresent&&!!status&&status.counts[toy]>0;
    let handle=state.studioDisplay.get(toy);
-   if(show&&!handle){const m=[1,0,0,0,0,1,0,0,0,0,1,0,24.28+i*.25,1.203,20.07,1];handle=stage.spawnMesh(collectibleMesh(toy,false),m);state.studioDisplay.set(toy,handle);}
+   if(show&&!handle){const k=D.scale,m=[k,0,0,0,0,k,0,0,0,0,k,0,D.x+(i-1)*D.spacing,D.y,D.z,1];handle=stage.spawnMesh(collectibleMesh(toy,false),m);state.studioDisplay.set(toy,handle);}
    handle?.setVisible(show);
  }
  const order=status?.order,st=status?.stage;
  const visible=!!state.studioPresent&&!!order&&!!st&&st!=='sketch';
  const clay=st==='prototype',id=order+(clay?':clay':':paint');
  if(state.studioPrototype&&(!visible||state.studioPrototype.id!==id)){state.studioPrototype.handle.release();state.studioPrototype=undefined;}
- if(visible&&order&&!state.studioPrototype){const m=[1,0,0,0,0,1,0,0,0,0,1,0,23.44,1.215,19.30,1];state.studioPrototype={id,handle:stage.spawnMesh(collectibleMesh(order,clay),m)};}
+ if(visible&&order&&!state.studioPrototype){const m=[1,0,0,0,0,1,0,0,0,0,1,0,P.x,P.y,P.z,1];state.studioPrototype={id,handle:stage.spawnMesh(collectibleMesh(order,clay),m)};}
 }
 let cameraModel:MeshData|undefined;
 function photoCameraMesh():MeshData{
