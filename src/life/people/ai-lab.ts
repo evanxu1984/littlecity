@@ -7,7 +7,7 @@ export const LAB_STEPS:readonly {stage:LabStage;label:string;duration:number}[]=
  {stage:'test',label:'功能测试',duration:4}
 ];
 import { LAB_DOCK } from '@/core/animal-layout';
-export const LAB_HOME={...LAB_DOCK};
+export const LAB_HOME:{x:number;z:number}={...LAB_DOCK};
 export const LAB_DEST={x:21.5,z:21.5};
 export interface LabPoint{x:number;y:number;z:number;}
 export interface LabSnapshot{phase:string;stage?:LabStage;progress:number;stageProgress:number;ready:boolean;projects:number;queued:boolean;open:boolean;robot:LabPoint&{heading:number;moving:boolean;visible:boolean;status:string};trips:number;}

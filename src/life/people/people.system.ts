@@ -753,7 +753,7 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
     d.shown = false;
   }
   // Use articulated sleeves only for supported free-hand motions; keep native tool and load rig intact.
-  const jointed=!!d.jointArms&&!tumble&&!tool&&!holding&&!longTool&&(!p.carrying||holdingCoffee||brew||labWork||outdoorWork||studioWork||photoWork)&&(!gust||!!brew||!!labWork||!!outdoorWork||!!studioWork||!!photoWork);
+  const jointed=!!d.jointArms&&!tumble&&!tool&&!holding&&!longTool&&(!p.carrying||!!holdingCoffee||!!brew||!!labWork||!!outdoorWork||!!studioWork||!!photoWork)&&(!gust||!!brew||!!labWork||!!outdoorWork||!!studioWork||!!photoWork);
   let gripOverride:[number,number,number]|undefined,leftGrip:[number,number,number]|undefined;
   if(d.jointArms){
     const brewing=!!brew||!!labWork||!!outdoorWork||!!studioWork||!!photoWork;

@@ -987,7 +987,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   const contractAvailable=(kind:ContractKind):boolean=>{
     const d=CONTRACTS[kind],p=personFor(d.provider),q=personFor(d.customer),o=outdoor.snapshot();
-    return !!p&&!!q&&!p.leaving&&!q.leaving&&!p.shutIn&&!p.cafeRequest&&!p.cafePhase&&meetings.slot(d.provider)<0&&(!o.guest||d.provider!=='Kiki'&&d.provider!==o.guest)&&contractSitePresent(kind);
+    return !!p&&!!q&&!p.leaving&&!q.leaving&&!p.shutIn&&!p.cafeRequest&&!p.cafePhase&&meetings.slot(d.provider)<0&&(!o.guest||d.provider!==o.guest)&&contractSitePresent(kind);
   };
   const deliveryGoal=(p:Person,job:Contract):Goal|null=>{
     const d=CONTRACTS[job.kind];if(d.kind!=='toy'||residentOf(p.id)!==d.provider||!contractSitePresent(job.kind))return null;
