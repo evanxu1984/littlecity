@@ -809,14 +809,14 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   const cafeCounts:Record<Drink,number>={espresso:0,americano:0,latte:0,cappuccino:0};
   const localWorking=(p:Person,style:number)=>!hasRoof(style)||p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';
   const atCafe=(p:Person,stop:Goal['cafeStop'])=>p.visible&&p.mode==='linger'&&p.goal?.cafeStop===stop&&(stop!=='counter'||localWorking(p,7));
-  // Match the actual machine location while brewing; only face the customer for service.
-  // Outdoor and indoor workpoints deliberately have opposite machine-facing directions.
+  // Open bar: Milo faces the visitor by default, turning only toward side-mounted equipment.
   const cafeFacing=(p:Person,fallback:number):number=>{
     if(p.goal?.cafeStop==='counter'){
       const guest=cafeService?people.find(q=>q.id===cafeService!.id&&q.visible):undefined;
       if(guest&&p.brewStage==='handoff')return venueHeading(p,guest);
       if(p.brewStage){const indoors=p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';return venueHeading(p,indoors?R.indoorMachine:R.outdoorMachine);}
       if(guest)return venueHeading(p,guest);
+      if(p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated')return venueHeading(p,R.pickup);
     }
     if(p.goal?.cafeStop==='order'&&(p.cafePhase==='waiting'||p.cafePhase==='brewing')){
       const barista=people.find(q=>q.id===CORE_PREFIX+'Milo'&&q.visible);

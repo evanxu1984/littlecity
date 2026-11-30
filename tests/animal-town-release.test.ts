@@ -48,7 +48,10 @@ describe('Animal Town 5.1 release checkpoint',()=>{
  it('keeps Rustle pickup inside the door and returns continuously',()=>{
   const start={x:21.5,y:.8,z:22.5},v=createLocalVisit(7,'pickup',start);
   expect(canHandoff(R.barista,start)).toBe(false);expect(canHandoff(R.barista,R.pickup)).toBe(true);
-  expect(venueHeading(R.barista,R.indoorMachine)).toBeCloseTo(-Math.PI/2);expect(venueHeading(R.barista,R.pickup)).toBeCloseTo(Math.PI/2);
+  const service=venueHeading(R.barista,R.pickup),machine=venueHeading(R.barista,R.indoorMachine);
+  expect(service).toBeCloseTo(Math.PI/2);expect(Math.abs(machine-service)).toBeLessThan(Math.PI/3);
+  expect(R.barista.x).toBeLessThan(R.counter.x-R.counter.width/2);expect(R.pickup.x).toBeGreaterThan(R.counter.x+R.counter.width/2);
+  const staff=createLocalVisit(7,'work',start);expect(staff.face).toBeCloseTo(service);expect(staff.route).toContainEqual(R.staffEntry);expect(v.route).toContainEqual(R.guestEntry);
   for(let i=0;i<100&&v.phase!=='seated';i++)stepRoof(v,.1,true,.6);
   expect(v.phase).toBe('seated');expect(v.position).toEqual(R.pickup);
   for(let i=0;i<100;i++)stepRoof(v,.1,true,.6);expect(v.phase).toBe('seated');
@@ -59,7 +62,7 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   expect(S.left+S.fixtureMaxWidth/2).toBeLessThan(S.entryX-S.entryHalfWidth);
   expect(S.right-S.fixtureMaxWidth/2).toBeGreaterThan(S.entryX+S.entryHalfWidth);
   for(const style of [8,9,10] as const){const w=WORK_VENUES[style],v=createLocalVisit(style,'work',{x:w.origin.x+1,y:.8,z:w.origin.z+1.5});
-   expect(v.route.at(-1)).toEqual(w.work);expect(v.face).toBeCloseTo(venueHeading(w.work,w.target));
+   expect(v.route.at(-1)).toEqual(w.work);expect(v.face).toBeCloseTo(venueHeading(w.work,w.target));if(style===8){expect(v.face).toBeCloseTo(0);expect(v.route.length).toBeGreaterThan(4);}
    expect(v.route[1]?.x).toBe(w.origin.x+S.entryX);expect(v.route[2]?.x).toBe(w.origin.x+S.entryX);
    expect(Math.hypot(w.work.x-w.target.x,w.work.z-w.target.z)).toBeGreaterThan(.30);
    expect(Math.hypot(w.work.x-w.target.x,w.work.z-w.target.z)).toBeLessThan(.55);

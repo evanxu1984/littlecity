@@ -1,5 +1,5 @@
 import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
-import { RUSTLE_LAYOUT as R, STORE_FRONT as S, LAB_DOCK } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, STORE_FRONT as S, LAB_DOCK, WHIZWAVE_SERVICE as WZ } from '@/core/animal-layout';
 import { MeshBuilder, meshBounds, type MeshData } from '@/gen/mesh';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 const FONT: Record<string,string[]> = {
@@ -79,7 +79,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    // Low-intensity entrance lights use existing day/night glow grading.
    for(const x of [x0+.15,x1-.15]){box(frame,x,y0+.06,z1+.075,.075,.23,.07);b.with({pattern:25},()=>box(lamp,x,y0+.27,z1+.075,.07,.055,.065));}
    // Small display plinths for delivered merchandise; inventory renderer adds the actual collectible.
-   if(style===7)box('#dbbea0',x0+.34,y0+.41,z0+.46,.23,.035,.23);
+   if(style===7)box('#dbbea0',R.display.x,R.display.y-.035,R.display.z,.19,.035,.21);
    if(style===8)box('#d8c6a2',x1-.30,y0+.61,z0+.36,.24,.065,.24);
    if(style===9)box('#dbe7e6',x1-.30,y0+.59,z0+.32,.24,.065,.24);
    // Distinct silhouettes: shallow canopy, timber pavilion, stepped lab, gallery slab.
@@ -87,27 +87,36 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      if(!cutaway&&!authored){box('#c2a584',cx,roof-.07,cz,W+.18,.11,D+.18);
      box('#f0e5d0',cx,roof+.04,cz,W+.04,.045,D+.04);
      for(let i=0;i<5;i++)box('#a78b6b',cx-W/2+.18+i*(W-.36)/4,roof-.12,cz,.05,.06,D+.08);}
-     // Inside: serving counter, pastry case, wall shelving and two coffee tables.
-     box('#af9475',x0+.34,y0+.05,cz,.44,.36,D-.42);
-     box('#e7cda7',x0+.34,y0+.41,cz,.50,.05,D-.36);
-     // Scale espresso assembly around its counter contact.
-     b.push().translate(x0+.34,y0+.46,cz-.42).scale(R.indoorScale.x,R.indoorScale.y,R.indoorScale.z).translate(-x0-.34,-y0-.46,-cz+.42);
-     box('#51635a',x0+.34,y0+.46,cz-.42,.26,.20,.28);
-     box('#b9c5c1',x0+.34,y0+.63,cz-.42,.26,.06,.28);
-     // Interior espresso machine service face opens toward the barista (+X).
-     box('#9dafb0',x0+.22,y0+.46,cz-.42,.09,.24,.28);
-     box('#c0cdca',x0+.35,y0+.66,cz-.42,.27,.055,.31);
-     box('#506260',x0+.485,y0+.65,cz-.42,.022,.045,.29);
-     box('#a7b6b5',x0+.41,y0+.46,cz-.42,.18,.028,.28);
-     for(const dz of [-.075,.075]){round('#546967',x0+.46,y0+.57,cz-.42+dz,.033,.073);box('#394d4c',x0+.53,y0+.57,cz-.42+dz,.12,.023,.024);round('#f8ead5',x0+.46,y0+.49,cz-.42+dz,.027,.047);}
-     b.pop();
-     for(let i=0;i<3;i++)round('#fff3dc',x0+.34,y0+.46,cz+.12+i*.17,.036,.058);
-     // Pastry case on the internal counter, with individual baked goods and clear sides.
-     box('#9d7755',x0+.34,y0+.47,cz+.56,.35,.035,.34);
-     for(const dx of [-.09,.09])for(const dz of [-.08,.08])round('#d49a58',x0+.34+dx,y0+.505,cz+.56+dz,.050,.045);
-     glass('z',cz+.74,x0+.17,x0+.51,y0+.505,y0+.65,1);
-     glass('x',x0+.51,cz+.39,cz+.74,y0+.505,y0+.65,1);
-     b.with({pattern:25},()=>box('#ffe6b2',x0+.34,y0+.65,cz+.56,.36,.018,.36));
+     // Open service bar: staff west, guests east, equipment on the side of the counter.
+     const c=R.counter,m=R.indoorMachine;
+     box('#af9475',c.x,y0+.05,c.z,c.width-.035,c.y-y0-.10,c.depth-.035);
+     box('#e7cda7',c.x,c.y-.05,c.z,c.width,.05,c.depth);
+     // Low machine: service face opens west toward Milo; customer-facing pickup stays clear.
+     box('#52645d',m.x,m.y,m.z,.19,.025,.26);
+     box('#9dafb0',m.x+.065,m.y+.025,m.z,.06,.135,.25);
+     box('#c0cdca',m.x,m.y+.13,m.z,.19,.04,.27);
+     box('#506260',m.x-.10,m.y+.13,m.z,.018,.026,.25);
+     box('#a7b6b5',m.x-.04,m.y+.025,m.z,.14,.016,.24);
+     for(const dz of [-.05,.05]){
+       round('#546967',m.x-.072,m.y+.09,m.z+dz,.028,.04);
+       box('#394d4c',m.x-.105,m.y+.09,m.z+dz,.08,.017,.016);
+       round('#f8ead5',m.x-.075,m.y+.04,m.z+dz,.021,.032);
+     }
+     round('#c6d2d2',R.indoorSteam.x,R.indoorSteam.y,R.indoorSteam.z,.008,.07);
+     box('#d1d9d8',R.indoorSteam.x-.015,R.indoorSteam.y,R.indoorSteam.z,.032,.009,.009);
+     // Side grinder, low pastry case and a clearly open pickup section.
+     round('#546967',c.x,c.y,23.29,.042,.075);
+     round('#83634a',c.x,c.y+.075,23.29,.037,.045);
+     box('#9d7755',c.x,c.y,24.12,.20,.025,.22);
+     for(const dz of [-.05,.05])round('#d49a58',c.x,c.y+.025,24.12+dz,.032,.030);
+     glass('x',c.x+.10,24.01,24.23,c.y+.025,c.y+.09,1);
+     box('#d3b38f',c.x,c.y+.09,24.12,.20,.012,.22);
+     // Pickup mat, no tall equipment between the two faces.
+     box('#82a69a',c.x,c.y+.002,R.pickup.z,.19,.006,.18);
+     // Back counter for spare cups, supplies and storage rather than the main machine.
+     box('#af9475',20.20,y0+.05,24.01,.26,.30,1.03);
+     box('#e7cda7',20.20,y0+.35,24.01,.28,.05,1.06);
+     for(let i=0;i<4;i++)round('#fff3dc',20.20,y0+.40,23.85+i*.13,.031,.047);
      // Clear the north entrance and pickup lane; keep seating in the south.
      for(const z of authored?[z1-.45]:[z0+.48,z1-.48])table(x1-.94,z,'#dfbd92');
      if(!cutaway)for(const z of [z0+.58,z1-.58]){box('#725d47',cx,roof-.40,z,.018,.32,.018);b.with({pattern:25},()=>round('#fff1c0',cx,roof-.43,z,.10,.055));}
@@ -119,6 +128,9 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
      box('#a5b9bd',x0+.52,y0+.05,cz-.20,.80,.32,.32);
      box('#eff2e9',x0+.52,y0+.37,cz-.20,.84,.05,.35);
      for(const dx of [-.18,.18]){box('#547285',x0+.52+dx,y0+.42,cz-.24,.25,.15,.045);box('#8ec8c9',x0+.52+dx,y0+.44,cz-.213,.21,.11,.01);}
+     // Keyboard and parts tray belong inside the technical workspace.
+     box('#9eafb7',x0+.40,y0+.422,cz-.09,.22,.012,.075);
+     box('#56887c',x0+.75,y0+.422,cz-.09,.15,.014,.08);
      box('#7799a5',x1-.30,y0+.05,cz-.18,.30,.54,.35);
      for(let j=0;j<3;j++)box('#d5e5e4',x1-.30,y0+.13+j*.16,cz+.01,.23,.10,.022);
      // Place the demo pedestal by the east wall, clear of the entry-to-bench aisle.
@@ -135,8 +147,10 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
        for(let j=0;j<3;j++){box('#e0c9a5',x,y0+.10+j*.17,cz+.02,.45,.035,.36);
          for(const dx of [-.11,.11])box(['#91a88b','#c5aa80','#91b4b7'][j]!,x+dx,y0+.135+j*.17,cz+.04,.16,.09,.22);}
      }
-     box('#c8b18b',cx,y0+.05,cz-.02,.48,.30,.26);box('#e3d0a9',cx,y0+.35,cz-.02,.54,.045,.29);
-     round('#eedfc3',cx,y0+.395,cz-.02,.045,.075);
+     // Customer-facing service counter: Kiki stands on the north side, visitors approach from south.
+     box('#c8b18b',WZ.x,y0+.05,WZ.z,.43,.30,.20);box('#e3d0a9',WZ.x,y0+.35,WZ.z,.48,.045,.24);
+     box('#93ae9b',WZ.x-.12,y0+.395,WZ.z,.13,.012,.09);
+     round('#eedfc3',WZ.x+.12,y0+.395,WZ.z,.038,.058);
    }else{
      if(!cutaway){box('#e3d3e8',cx,roof-.07,cz,W+.13,.10,D+.14);
      if(!authored)box('#f6efeb',cx,roof+.03,cz,W-.05,.06,D-.03);}
@@ -288,7 +302,8 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    // Furniture is kept to the side of each walking cell.
    const terrace=z0-.5;
    box('#d4b68c',cx,y0+.006,terrace,1.96,.025,.96);
-   box('#9b795a',x0+.88,y0+.025,terrace,.20,.33,.66);
+   // Authored Rustle has one production kitchen, not a duplicate on its pedestrian terrace.
+   if(!authored){box('#9b795a',x0+.88,y0+.025,terrace,.20,.33,.66);
    box('#e5caa5',x0+.88,y0+.355,terrace,.27,.045,.71);
    // Detailed two-group espresso machine; front faces the barista (negative X).
    const mx=x0+.90,my=y0+.40,mz=terrace-.12;
@@ -327,7 +342,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    round('#83634a',gx,my+.20,gz,.065,.105);
    round('#283b37',gx,my+.305,gz,.074,.018);
    round('#f6ecda',gx-.065,my+.035,gz-.06,.027,.05);
-   b.pop();
+   b.pop();}
    // A café chair and small table, with an umbrella offset from the seating node.
    const sx=x1+.5,sz=terrace;
    box('#a87951',sx,y0+.18,sz,.24,.04,.24);
@@ -413,7 +428,14 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    box('#c9dfe4',wx,y0+.01,wz,.88,.025,.18);
    for(const dx of [-.30,.30])box('#789aa3',wx+dx,y0+.03,wz,.075,.33,.20);
    box('#dbe7e6',wx,y0+.36,wz,.83,.045,.25);
-   // Dual screen workstation, keyboard, status lines and circuit boards.
+   // Authored storefront is an outreach/demo counter; production equipment stays indoors.
+   if(authored){
+     box('#81b8b5',wx-.16,y0+.405,wz,.22,.018,.15);
+     round('#607f92',wx-.16,y0+.423,wz,.052,.08);
+     box('#d5e6e3',wx-.16,y0+.503,wz,.11,.065,.075);
+     box('#385c70',wx-.16,y0+.517,wz+.04,.078,.025,.008);
+     box('#b5d4cc',wx+.18,y0+.405,wz,.15,.012,.10);
+   }else{
    b.push().translate(wx-.15,y0+.405,wz-.035).scale(.86,.62,.90).translate(-wx+.15,-y0-.405,-wz+.035);
    box('#536d7e',wx-.15,y0+.405,wz-.035,.08,.13,.065);
    box('#465d70',wx-.15,y0+.51,wz-.035,.36,.24,.036);
@@ -426,6 +448,7 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    for(const dx of [-.04,.04])box('#334b50',wx+.22+dx,y0+.431,wz+.012,.046,.025,.055);
    // Spare parts drawers at the bench side.
    for(let j=0;j<3;j++){box('#84a5b0',wx+.34,y0+.07+j*.087,wz,.14,.075,.21);box('#e0e8e9',wx+.34,y0+.095+j*.087,wz+.111,.065,.012,.014);}
+   }
    b.pop();
    // Robot charging dock uses the same world anchor as the robot controller.
    const dockX=authored?LAB_DOCK.x:x0+.5,dockZ=authored?LAB_DOCK.z:z1+.5;
@@ -448,12 +471,19 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    b.push().translate(wx,y0,wz).scale(authored?.74:1,1,1).translate(-wx,-y0,-wz);
    box('#bea4ca',wx,y0+.012,wz,.79,.31,.21);
    box('#e5cfb2',wx,y0+.325,wz,.83,.048,.28);
+   if(authored){
+     // Order/sample counter, not a second manufacturing bench.
+     box('#faf0de',wx-.15,y0+.373,wz,.19,.012,.12);
+     box('#a68eaf',wx+.17,y0+.373,wz,.15,.035,.12);
+     box('#f3dfc3',wx+.17,y0+.408,wz,.12,.014,.09);
+   }else{
    box('#faf0de',wx-.19,y0+.376,wz+.049,.24,.012,.14);
    for(let j=0;j<3;j++)box('#8c789d',wx-.22+j*.035,y0+.390,wz+.049,.013,.006,.085-j*.012);
    // Paint jars and prototype moulds.
    for(const [dx,c] of [[.09,'#a97c61'],[.18,'#729984'],[.27,'#b59dcb']] as const){
      round(c,wx+dx,y0+.376,wz-.043,.032,.075);
      round('#e7e2d3',wx+dx,y0+.451,wz-.043,.034,.012);
+   }
    }
    b.pop();
    const rx=authored?x0+S.right:x1-.47,rz=z1+.07;

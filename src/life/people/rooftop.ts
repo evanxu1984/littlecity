@@ -1,5 +1,5 @@
 // Authored local routes complement the town's ground graph; no artificial vertical jump.
-import { RUSTLE_LAYOUT as R, WORK_VENUES, STORE_FRONT, venueHeading } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, WORK_VENUES, STORE_FRONT, WHIZWAVE_SERVICE, venueHeading } from '@/core/animal-layout';
 export interface Point3{x:number;y:number;z:number;}
 export type RoofPhase='ascending'|'seated'|'descending'|'done';
 export interface RoofVisit{phase:RoofPhase;index:number;elapsed:number;position:Point3;route:Point3[];completed:boolean;dwell?:number;face?:number;}
@@ -78,10 +78,10 @@ export function createLocalVisit(style:VenueStyle,purpose:LocalPurpose,start:Poi
  const {x,z}=footprint(style),route:Point3[]=[{...start}];
  let dwell=purpose==='work'?55:purpose==='relax'?12:3,face=Math.PI;
  if(purpose==='pickup'){
-   route.push({...R.approach,y:start.y},{...R.inside},{...R.pickup});dwell=Infinity;face=-Math.PI/2;
+   route.push({...R.approach,y:start.y},{...R.inside},{...R.guestEntry},{...R.pickup});dwell=Infinity;face=venueHeading(R.pickup,R.barista);
  }else if(purpose==='work'){
-   if(style===7){route.push({...R.approach,y:start.y},{...R.inside},{x:R.barista.x,y:R.floor,z:23.23},workPoint(style));face=-Math.PI/2;}
-   else{const w=WORK_VENUES[style];route.push({x:x+STORE_FRONT.entryX,y:start.y,z:z+1.31},{x:x+STORE_FRONT.entryX,y:R.floor,z:z+.85},workPoint(style));face=venueHeading(w.work,w.target);}
+   if(style===7){route.push({...R.approach,y:start.y},{...R.inside},{...R.staffEntry},workPoint(style));face=venueHeading(R.barista,R.pickup);}
+   else{const w=WORK_VENUES[style];route.push({x:x+STORE_FRONT.entryX,y:start.y,z:z+1.31},{x:x+STORE_FRONT.entryX,y:R.floor,z:z+.85});if(style===8){route.push({x:WHIZWAVE_SERVICE.sideX,y:R.floor,z:z+.85},{x:WHIZWAVE_SERVICE.sideX,y:R.floor,z:w.work.z});}route.push(workPoint(style));face=venueHeading(w.work,w.target);}
  }else{
    // Exterior north-wall stairs, rising west to east. The last tread
    // meets the deck via an opening in the railing.

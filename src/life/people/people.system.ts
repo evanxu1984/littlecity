@@ -550,7 +550,7 @@ function updateRoofLife(state:State,stage:LifeStage,seconds:number):void{
  const activities=state.crowd.roofActivities;
  const inventory=state.crowd.collaboration?.received;
  state.deliveredDisplay??=new Map();
- for(const [owner,toy,present,x,y,z] of [['Milo','rustle',state.rustlePresent,20.34,1.245,23.46],['Kiki','whizwave',state.poolPresent,27.70,1.475,25.36],['Nini','bear',state.labPresent,20.70,1.455,18.32]] as const){
+ for(const [owner,toy,present,x,y,z] of [['Milo','rustle',state.rustlePresent,R.display.x,R.display.y,R.display.z],['Kiki','whizwave',state.poolPresent,27.70,1.475,25.36],['Nini','bear',state.labPresent,20.70,1.455,18.32]] as const){
    const count=inventory?.[owner][toy]??0,show=!!present&&count>0;
    let h=state.deliveredDisplay.get(owner);if(show&&!h){h=stage.spawnMesh(collectibleMesh(toy,false),[.75,0,0,0,0,.75,0,0,0,0,.75,0,x,y,z,1]);state.deliveredDisplay.set(owner,h);}h?.setVisible(show);
  }
@@ -798,9 +798,9 @@ function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): 
   const effect=brew==='extract'?'stream':brew==='steam'?'steam':null;
   if(d.brewFx&&(d.brewFxKind!==effect||!effect)){d.brewFx.release();d.brewFx=null;}
   const indoorBrew=p.localVisit?.purpose==='work'&&p.localVisit.phase==='seated';
-  if(effect&&(indoorBrew||Math.abs(p.x-20.5)<.4&&Math.abs(p.z-22.5)<.4)&&(!indoorBrew||effect==='stream')){
+  if(effect&&(indoorBrew||Math.abs(p.x-20.5)<.4&&Math.abs(p.z-22.5)<.4)){
     const t=p.brewProgress??0,steam=effect==='steam';
-    const anchor=indoorBrew?R.indoorExtract:steam?R.outdoorSteam:R.outdoorExtract;
+    const anchor=indoorBrew?(steam?R.indoorSteam:R.indoorExtract):steam?R.outdoorSteam:R.outdoorExtract;
     const m=[1,0,0,0,0,steam?.6+t*.4:indoorBrew?.28:.10,0,0,0,0,1,0,anchor.x,anchor.y,anchor.z,1];
     if(!d.brewFx){d.brewFx=stage.spawnMesh(brewMesh(effect),m);d.brewFxKind=effect;}
     d.brewFx.setMatrix(m);d.brewFx.setVisible(true);
