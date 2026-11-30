@@ -1043,7 +1043,7 @@ export default defineSystem<State>({
       // Reveal only actual indoor occupants when their building is being observed.
       const indoorDoor=p.mode==='home'?state.crowd.nav?.doors.find(q=>q.structure===p.home):p.mode==='visit'?p.inside:null;
       const civic=indoorDoor?civicAt(keyX(indoorDoor.cell),keyZ(indoorDoor.cell)):undefined;
-      const showIndoor=animalTown&&d.look.core&&civic?.id===state.crowd.interiorStyle;
+      const showIndoor=!!d.look.core&&civic?.id===state.crowd.interiorStyle;
       if(showIndoor&&civic){
         const residents=state.crowd.people.filter(q=>q.mode==='home'&&q.home===p.home&&q.id.startsWith('animal-town:')).sort((a,b)=>a.id.localeCompare(b.id));
         const slot=p.mode==='home'?Math.max(0,residents.indexOf(p)):0;

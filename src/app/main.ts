@@ -29,7 +29,8 @@ import { createStatsStrip } from '@/ui/stats/strip';
 import { createStatsWatch } from '@/ui/stats/watch';
 import { hash } from '@/core/rand';
 import { followCutaway } from '@/core/animal-layout';
-import { CIVIC_SITES,civicAt,civicById,civicOccupant } from '@/core/civic-layout';
+import { CIVIC_SITES,civicAt,civicById } from '@/core/civic-layout';
+import { keyX,keyZ } from '@/core/grid';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
@@ -372,7 +373,14 @@ for(const profile of CORE_CAST){
 }
 castHeader.addEventListener('click',()=>{castBody.hidden=!castBody.hidden;if(!castBody.hidden&&!selectedCast)selectCast(CORE_CAST[0]!,false);});
 castFollow.addEventListener('click',()=>{if(!selectedCast)return;followingCast=!followingCast;lastCastStatus='';if(followingCast)selectCast(selectedCast,true);});
-castHome.addEventListener('click',()=>{followingCast=false;view.setCamera(scenarioCamera??homeCamera());lastCastStatus='';});
+castHome.addEventListener('click',()=>{followingCast=false;setInterior(0);view.setCamera(scenarioCamera??homeCamera());lastCastStatus='';});
+const civicVisitBox=document.createElement('div');Object.assign(civicVisitBox.style,{display:'grid',gap:'5px',marginTop:'8px'});
+const civicVisitSelect=document.createElement('select');civicVisitSelect.setAttribute('aria-label','前往公共建筑');
+for(const site of CIVIC_SITES.filter(s=>s.kind!=='home')){const o=document.createElement('option');o.value=String(site.id);o.textContent=site.name;civicVisitSelect.append(o);}
+const civicVisitButton=document.createElement('button');civicVisitButton.textContent='安排居民到访';
+const civicVisitFeedback=document.createElement('div');civicVisitFeedback.setAttribute('aria-live','polite');
+civicVisitButton.addEventListener('click',()=>{if(!selectedCast)return;const ok=crowdOf(view.stage)?.requestCivicVisit?.(selectedCast.name,Number(civicVisitSelect.value));civicVisitFeedback.textContent=ok?'已安排步行到访，可跟随观察。':'暂不可到访：居民忙碌、建筑不可达或非营业时间。';});
+civicVisitBox.append(civicVisitSelect,civicVisitButton,civicVisitFeedback);castBody.append(civicVisitBox);
 const meetingBox=document.createElement('div');Object.assign(meetingBox.style,{marginTop:'10px',borderTop:'1px solid #d6ddd2',paddingTop:'8px',display:'grid',gap:'5px'});
 const meetingStatus=document.createElement('div');meetingStatus.style.whiteSpace='pre-line';meetingStatus.style.fontSize='12px';
 const meetingFriend=document.createElement('select');meetingFriend.setAttribute('aria-label','会面对象');

@@ -100,7 +100,8 @@ describe('Animal Town actual map integration',()=>{
   const town=resolveScenario(scenario);expect(CIVIC_SITES).toHaveLength(13);
   for(const site of CIVIC_SITES){
    const cells=[];for(let dx=0;dx<site.w;dx++)for(let dz=0;dz<site.d;dz++)for(let y=1;y<=site.floors;y++){const k=key(site.x+dx,y,site.z+dz);cells.push(k);expect(town.world.blocks.get(k)?.style).toBe(site.style);}
-   expect(civicForCells(town.world.seed,cells,site.style)?.id).toBe(site.id);expect(civicForCells(1,cells,site.style)).toBeUndefined();
+   expect(civicForCells(town.world.seed,cells,site.style)?.id).toBe(site.id);
+   expect([...town.shape.structures.values()].some(s=>s.kind==='house'&&civicForCells(town.world.seed,s.cells,town.world.blocks.get(s.cells[0]!)?.style??0)?.id===site.id),site.name+' structure').toBe(true);expect(civicForCells(1,cells,site.style)).toBeUndefined();
    const mesh=civicInterior(site);expect(mesh.position.length).toBeGreaterThan(0);
    const p=civicOccupant(site,0,0,false);expect(p.x).toBeGreaterThan(site.x);expect(p.x).toBeLessThan(site.x+site.w);expect(p.z).toBeLessThan(site.z+site.d);
   }

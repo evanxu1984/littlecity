@@ -358,6 +358,7 @@ export interface Crowd {
   readonly roofActivities?:{relax:number;exhibits:number;last:Toy|null;pending:number;busy:number[]};
   readonly interiorStyle?:number;
   setInteriorStyle?(style:number):void;
+  requestCivicVisit?(resident:Resident,site:number):boolean;
   dispatchDrone?():boolean;
   readonly people: readonly Person[];
   readonly nav: NavGraph | null;
@@ -1048,15 +1049,15 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(p.goal?.deliveryId!==undefined&&p.goal.deliveryId!==active?.id){p.goal.deliveryId=undefined;if(p.mode==='linger')p.timer=0;}
     }
   };
-  const civicGoal=(p:Person):Goal|null=>{
-    if(!nav||!router||!memoryEnabled||p.node<0||p.trips%7!==0||p.cafeRequest||p.cafePhase||p.localVisit||p.roofVisit)return null;
-    const name=residentOf(p.id);if(!name||name==='Milo'||name==='Lumi'||outdoor.snapshot().guest||lab.snapshot().queued||studio.snapshot().queued||collaboration.snapshot().active)return null;
-    const ids=name==='Nini'?[15,23,12]:name==='Pip'?[20,23,21]:[11,14,13,19];
+  const civicGoal=(p:Person,requested?:number):Goal|null=>{
+    if(!nav||!router||!memoryEnabled||p.node<0||(requested===undefined&&p.trips%7!==0)||p.cafeRequest||p.cafePhase||p.localVisit||p.roofVisit)return null;
+    const name=residentOf(p.id);if(!name||(!requested&&(name==='Milo'||name==='Lumi'))||outdoor.snapshot().guest||lab.snapshot().queued||studio.snapshot().queued||collaboration.snapshot().active)return null;
+    const ids=requested!==undefined?[requested]:name==='Nini'?[15,23,12]:name==='Pip'?[20,23,21]:[11,14,13,19];
     const start=Math.floor(p.trips/7)%ids.length;
     for(let i=0;i<ids.length;i++){
-      const id=ids[(start+i)%ids.length],site=CIVIC_SITES.find(s=>s.id===id);if(!site)continue;
+      const id=ids[(start+i)%ids.length],site=CIVIC_SITES.find(s=>s.id===id);if(!site||site.kind==='home')continue;
       const door=nav.doors.find(d=>d.node>=0&&civicAt(keyX(d.cell),keyZ(d.cell))?.id===id&&router!.find(p.node,d.node,[p.home,d.structure]));
-      if(!door||people.some(q=>q!==p&&(q.goal?.civicId===id||q.mode==='visit'&&q.inside?.structure===door.structure)))continue;
+      if(!door||people.some(q=>q!==p&&(q.want?.civicId===id||q.goal?.civicId===id||q.mode==='visit'&&q.inside?.structure===door.structure)))continue;
       return {kind:'haunt',node:door.node,haunt:null,door,spot:null,face:NaN,pose:'stand',linger:12,seat:-1,coreStop:site.name,coreCell:nav.nodes[door.node]!.cell,civicId:id};
     }return null;
   };
@@ -1912,7 +1913,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   /** Points a goal at the new graph's nodes, doors and haunts. False if what it was for is gone. */
   const refreshGoal = (p: Person, g: Goal): boolean => {
-    if(g.coreCell!==undefined){const node=nav!.nodeAt.get(g.coreCell);if(node===undefined)return false;g.node=node;return true;}
+    if(g.coreCell!==undefined){const node=nav!.nodeAt.get(g.coreCell);if(node===undefined)return false;if(g.door){const door=nav!.doors.find(d=>d.feature===g.door!.feature&&d.structure===g.door!.structure&&d.node===node);if(!door)return false;g.door=door;}g.node=node;return true;}
     if (g.kind === 'home') {
       const door = homeDoor(p);
       if (!door) return false;
@@ -2129,6 +2130,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     get roofActivities(){return {relax:relaxVisits,exhibits,last:lastExhibit,pending:pendingExhibits.length,busy:people.flatMap(p=>p.localVisit&&(p.localVisit.purpose==='relax'||p.localVisit.purpose==='exhibit')?[p.localVisit.style]:[])};},
     get interiorStyle(){return interiorStyle;},
     setInteriorStyle(style){interiorStyle=style;},
+    requestCivicVisit(name,site){if(!now||!(now.isDay||now.isDawn))return false;const p=personFor(name);if(!p||!meetingCandidate(p)||p.want)return false;const g=civicGoal(p,site);if(!g)return false;p.want=g;p.timer=0;return true;},
     dispatchDrone(){return hasRoof(9)&&lab.snapshot().ready&&interiorStyle!==9&&drone.dispatch();},
     get photography(){return photography.snapshot();},
     requestPhoto(site){
