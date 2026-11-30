@@ -2146,9 +2146,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     get cafe(){
       const milo=people.find(p=>p.id===CORE_PREFIX+'Milo');
       const active=people.find(p=>p.id===cafeService?.id);
-      const st=cafeService?orderStage(cafeService):null;
+      const approaching=!!cafeService&&hasRoof(7)&&active?.localVisit?.phase!=='seated';
+      const st=cafeService&&!approaching?orderStage(cafeService):null;
       const available=!!milo&&atCafe(milo,'counter');
-      return {open:cafeOpen,served:cafeServed,completed:cafeCompleted,waiting:people.filter(p=>p.cafePhase==='waiting'||p.cafePhase==='brewing').length,customer:active?.id.slice(CORE_PREFIX.length)??'',phase:!cafeOpen?'休息中':!available?'Milo 前往咖啡馆':st?STAGE_LABEL[st.stage]:cleanRemaining>0?STAGE_LABEL.clean:'营业 · 等待顾客',drink:cafeService?MENU[cafeService.drink].label:'',progress:st?.total??0,stageProgress:st?.progress??0,revenue:cafeRevenue,requested:people.filter(p=>p.cafeRequest).length,counts:{...cafeCounts}};
+      return {open:cafeOpen,served:cafeServed,completed:cafeCompleted,waiting:people.filter(p=>p.cafePhase==='waiting'||p.cafePhase==='brewing').length,customer:active?.id.slice(CORE_PREFIX.length)??'',phase:!cafeOpen?'休息中':!available?'Milo 前往咖啡馆':approaching?'顾客进入取餐区':st?STAGE_LABEL[st.stage]:cleanRemaining>0?STAGE_LABEL.clean:'营业 · 等待顾客',drink:cafeService?MENU[cafeService.drink].label:'',progress:st?.total??0,stageProgress:st?.progress??0,revenue:cafeRevenue,requested:people.filter(p=>p.cafeRequest).length,counts:{...cafeCounts}};
     },
     requestCoffee(id,drink,roof){
       const p=people.find(q=>q.id===id);
