@@ -29,6 +29,7 @@ import { createStatsStrip } from '@/ui/stats/strip';
 import { createStatsWatch } from '@/ui/stats/watch';
 import { hash } from '@/core/rand';
 import { followCutaway } from '@/core/animal-layout';
+import { CIVIC_SITES,civicAt,civicById,civicOccupant } from '@/core/civic-layout';
 import type { Edit, Terrain, World } from '@/core/world';
 import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
@@ -788,13 +789,18 @@ menuButton('📷 小镇相册',()=>showTownSheet('photo'));
 menuButton('📖 小镇日记',()=>showTownSheet('journal'));
 menuButton('保存小镇进度',()=>{const ok=saveAnimalNow();ui?.feedback.toast(ok?'小镇进度已保存。':'暂时无法保存，请稍后重试。');closeTownSheet();});
 menuButton('🌿 沉浸陪伴',()=>showTownSheet('companion'));
-const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.1 RC';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
+const versionNote=document.createElement('small');versionNote.textContent='Animal Town · Living Space QA';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
 menuButton('🌙 夜景观察',()=>{setInterior(0);followingCast=false;signals.glideTime('night');view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
 menuButton('🌇 黄昏观察',()=>{setInterior(0);followingCast=false;signals.glideTime('dusk');closeTownSheet();});
 menuButton('☀ 恢复昼夜循环',()=>{signals.hold('run');closeTownSheet();});
 menuButton('全景观察',()=>{setInterior(0);followingCast=false;view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
-menuButton('恢复建筑屋顶',()=>{setInterior(0);closeTownSheet();});
+const civicSelect=document.createElement('select');civicSelect.setAttribute('aria-label','观察公共建筑与住宅');civicSelect.style.gridColumn='1 / -1';
+const civicPlaceholder=document.createElement('option');civicPlaceholder.value='0';civicPlaceholder.textContent='观察住宅 / 公共建筑室内…';civicSelect.append(civicPlaceholder);
+for(const s of CIVIC_SITES){const o=document.createElement('option');o.value=String(s.id);o.textContent=s.name;civicSelect.append(o);}
+civicSelect.addEventListener('change',()=>{const s=civicById(Number(civicSelect.value));if(!s)return;followingCast=false;setInterior(s.id);view.setCamera({target:[s.x+s.w/2,1.1,s.z+s.d/2],pitch:65,zoom:9});civicSelect.value='0';closeTownSheet();});
+menuGrid.append(civicSelect);
+menuButton('恢复建筑屋顶',()=>{followingCast=false;setInterior(0);closeTownSheet();});
 menuButton('设置 / 编辑',()=>{setInterior(0);ui?.el.dispatchEvent(new Event('animal-town:tools'));closeTownSheet();});
 for(const b of [sheetBack,sheetClose])Object.assign(b.style,{background:'transparent',border:'0',color:'#345345',font:'600 16px system-ui',padding:'5px',cursor:'pointer'});
 sheetBack.addEventListener('click',()=>showTownSheet('menu'));sheetClose.addEventListener('click',closeTownSheet);
@@ -823,9 +829,11 @@ function updateStudio():void{
 }
 function render(): void {
   const crowd=crowdOf(view.stage);
-  const followed=followingCast&&selectedCast&&!view.getEyeCamera()?crowd?.people.find(p=>coreProfileOf(p)===selectedCast&&p.visible&&!p.inCloud):undefined;
+  const followed=followingCast&&selectedCast&&!view.getEyeCamera()?crowd?.people.find(p=>coreProfileOf(p)===selectedCast&&!p.inCloud):undefined;
   const blocked=[...(crowd?.roofActivities?.busy??[])];if(crowd?.terraceGuest)blocked.push(7);if(crowd?.drone&&!['ready','charging'].includes(crowd.drone.phase))blocked.push(9);
-  const auto=followed?followCutaway(followed,blocked):0;
+  const door=followed?.mode==='home'?crowd?.nav?.doors.find(d=>d.structure===followed.home):followed?.mode==='visit'?followed.inside:null;
+  const civic=door?civicAt(keyX(door.cell),keyZ(door.cell)):undefined;
+  const auto=civic?.id??(followed?.visible?followCutaway(followed,blocked):0);if(civic&&auto&&!interiorStyle)view.setCamera({target:[civic.x+civic.w/2,1.1,civic.z+civic.d/2],pitch:65});
   const effective=interiorStyle||auto;if(renderedInterior!==effective){renderedInterior=effective;view.setLandmarkInterior?.(effective);}
   if(crowd&&crowd.interiorStyle!==effective)crowd.setInteriorStyle?.(effective);
   for(const [style,button] of interiorButtons){button.disabled=!!crowd?.roofActivities?.busy.includes(style)||style===7&&!!crowd?.terraceGuest||style===9&&!!crowd?.drone&&!['ready','charging'].includes(crowd.drone.phase);button.title=button.disabled?'屋顶正在使用，活动结束后可以观察室内。':'';}

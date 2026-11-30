@@ -26,6 +26,7 @@ import { setOccupied } from '../dusk/occupancy';
 import { type Crowd, type Person } from './crowd';
 import { MENU, type Drink, type BrewStage } from './rustle';
 import { RUSTLE_LAYOUT as R, STUDIO_DISPLAY as D, STUDIO_PROTOTYPE as P } from '@/core/animal-layout';
+import { civicAt,civicOccupant } from '@/core/civic-layout';
 import type { LabStage,LabSnapshot } from './ai-lab';
 import type { DroneSnapshot } from './rooftop';
 import { CONTRACTS } from './collaboration';
@@ -1039,7 +1040,16 @@ export default defineSystem<State>({
       const d = state.drawn.get(p);
       if (!d) continue;
       const gust = p.visible && d.look.hat !== 'none' && signals.wind(p.x, p.z).strength > PEOPLE.gust;
-      draw(p, d, ctx.stage, gust, signals.time.seconds);
+      // Reveal only actual indoor occupants when their building is being observed.
+      const indoorDoor=p.mode==='home'?state.crowd.nav?.doors.find(q=>q.structure===p.home):p.mode==='visit'?p.inside:null;
+      const civic=indoorDoor?civicAt(keyX(indoorDoor.cell),keyZ(indoorDoor.cell)):undefined;
+      const showIndoor=animalTown&&d.look.core&&civic?.id===state.crowd.interiorStyle;
+      if(showIndoor&&civic){
+        const residents=state.crowd.people.filter(q=>q.mode==='home'&&q.home===p.home&&q.id.startsWith('animal-town:')).sort((a,b)=>a.id.localeCompare(b.id));
+        const slot=p.mode==='home'?Math.max(0,residents.indexOf(p)):0;
+        const pose=civicOccupant(civic,slot,signals.time.seconds,signals.time.isNight);
+        draw({...p,...pose,visible:true,inCloud:false,fade:1,lift:0,drawX:0,drawZ:0,edgeX:0,edgeZ:0,react:null,poseTime:signals.time.seconds,load:null,carrying:false,flying:false},d,ctx.stage,false,signals.time.seconds);
+      }else draw(p,d,ctx.stage,gust,signals.time.seconds);
       // The chat bubble over whoever is talking (L26).
       const talking = p.bubble && p.visible;
       if (talking) {

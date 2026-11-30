@@ -39,6 +39,7 @@ import {readAnimalCheckpoint,count} from '@/app/animal-checkpoint';
 import {createCollaboration,CONTRACTS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
 import { RUSTLE_LAYOUT as R, canHandoff, venueHeading } from '@/core/animal-layout';
+import { CIVIC_SITES,civicAt } from '@/core/civic-layout';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
 import type { TimeSignal } from '@/life/api';
@@ -106,6 +107,7 @@ export interface Goal {
   meetingSite?:MeetingSite;
   coreStop?: string;
   coreCell?: CellKey;
+  civicId?:number;
   cafeStop?: 'counter'|'order'|'seat';
   labWork?: boolean;
   outdoorStop?: 'shop'|'camp';
@@ -1046,6 +1048,18 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(p.goal?.deliveryId!==undefined&&p.goal.deliveryId!==active?.id){p.goal.deliveryId=undefined;if(p.mode==='linger')p.timer=0;}
     }
   };
+  const civicGoal=(p:Person):Goal|null=>{
+    if(!nav||!router||!memoryEnabled||p.node<0||p.trips%7!==0||p.cafeRequest||p.cafePhase||p.localVisit||p.roofVisit)return null;
+    const name=residentOf(p.id);if(!name||name==='Milo'||name==='Lumi'||outdoor.snapshot().guest||lab.snapshot().queued||studio.snapshot().queued||collaboration.snapshot().active)return null;
+    const ids=name==='Nini'?[15,23,12]:name==='Pip'?[20,23,21]:[11,14,13,19];
+    const start=Math.floor(p.trips/7)%ids.length;
+    for(let i=0;i<ids.length;i++){
+      const id=ids[(start+i)%ids.length],site=CIVIC_SITES.find(s=>s.id===id);if(!site)continue;
+      const door=nav.doors.find(d=>d.node>=0&&civicAt(keyX(d.cell),keyZ(d.cell))?.id===id&&router!.find(p.node,d.node,[p.home,d.structure]));
+      if(!door||people.some(q=>q!==p&&(q.goal?.civicId===id||q.mode==='visit'&&q.inside?.structure===door.structure)))continue;
+      return {kind:'haunt',node:door.node,haunt:null,door,spot:null,face:NaN,pose:'stand',linger:12,seat:-1,coreStop:site.name,coreCell:nav.nodes[door.node]!.cell,civicId:id};
+    }return null;
+  };
   const nextGoal = (p: Person, time: TimeSignal, fromHome: boolean): Goal | null => {
     p.trips++;
     if (p.leaving) return leaveGoal(p);
@@ -1059,6 +1073,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(p.cafePhase==='waiting'||p.cafePhase==='brewing')clearCoffee(p);
       const job=collaboration.snapshot().active;if(job?.phase==='delivery'&&!p.cafeRequest&&!p.cafePhase){const g=deliveryGoal(p,job);if(g)return g;}
       if(name&&!p.cafeRequest&&meetingFree(p)){const energy=minds.metrics(name).energy;if(energy<35)resting.add(name);if(energy>=65)resting.delete(name);if(resting.has(name)){if(fromHome){p.timer=5;return null;}const back=homeGoal(p);if(back)return back;}}
+      const civic=civicGoal(p);if(civic)return civic;
       const goal=coreGoal(p,time);if(goal){if(goal.photoSite)photography.assign(goal.photoSite);return goal;}
     }
     // The town's chains first: an errand under way goes on; a new one may be offered.

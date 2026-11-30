@@ -69,6 +69,7 @@ import { buildTerrainColumns } from '@/gen/terrain/terrain.gen';
 import { createGroundMotion } from './ground-motion';
 import { itemKind, meshInAir } from './item-kind';
 import { landmarkMesh } from './animal-landmarks';
+import { civicById,civicForCells } from '@/core/civic-layout';
 import { eyeFrame, type EyeFrame } from './eyecam';
 
 /** While only props and actors move, the grounding picture is redrawn every this many frames. */
@@ -1423,14 +1424,14 @@ export function createTownView(canvas: HTMLCanvasElement, opts: ViewOptions = {}
 
     getCamera: () => ({ ...goal, target: [...goal.target] as [number, number, number] }),
     setLandmarkInterior(style) {
-      const next=Number.isInteger(style)&&style>=7&&style<=10?style:0;
+      const next=Number.isInteger(style)&&(style>=7&&style<=10||!!civicById(style))?style:0;
       if(next===landmarkInterior)return;
       const old=landmarkInterior;landmarkInterior=next;
       if(!shape)return;
       const t0=beginRebuild();
       for(const s of shape.structures.values()){
         const st=shape.world.blocks.get(s.cells[0]!)?.style;
-        if(s.kind==='house'&&st&&(st===old||st===next))buildStructure(s,shape);
+        if(s.kind==='house'&&st){const id=civicForCells(shape.world.seed,s.cells,st)?.id??st;if(id===old||id===next)buildStructure(s,shape);}
       }
       rebuildLayout();endRebuild(t0);
     },

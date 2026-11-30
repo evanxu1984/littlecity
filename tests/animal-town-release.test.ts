@@ -11,6 +11,8 @@ import {createStudio} from '@/life/people/studio';
 import {createOutdoor} from '@/life/people/whizwave';
 import {createPhotoJournal,PHOTO_SITES} from '@/life/people/photography';
 import {key} from '@/core/grid';
+import {CIVIC_SITES,civicForCells,civicOccupant} from '@/core/civic-layout';
+import {civicInterior} from '@/render/civic-interiors';
 import {createRoofVisit,createLocalVisit,stepRoof,createDrone} from '@/life/people/rooftop';
 import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
@@ -93,6 +95,15 @@ describe('Animal Town actual map integration',()=>{
   const loaded=readAnimalCheckpoint(storage,town.world.seed);
   expect(loaded?.world.blocks).toEqual(town.world.blocks);expect(loaded?.world.floors).toEqual(town.world.floors);expect(loaded?.data.seconds).toBe(123);
   expect(readAnimalCheckpoint(storage,town.world.seed+1)).toBeNull();
+ });
+ it('provides thirteen authored civilian interiors without changing saved house styles',()=>{
+  const town=resolveScenario(scenario);expect(CIVIC_SITES).toHaveLength(13);
+  for(const site of CIVIC_SITES){
+   const cells=[];for(let dx=0;dx<site.w;dx++)for(let dz=0;dz<site.d;dz++)for(let y=1;y<=site.floors;y++){const k=key(site.x+dx,y,site.z+dz);cells.push(k);expect(town.world.blocks.get(k)?.style).toBe(site.style);}
+   expect(civicForCells(town.world.seed,cells,site.style)?.id).toBe(site.id);expect(civicForCells(1,cells,site.style)).toBeUndefined();
+   const mesh=civicInterior(site);expect(mesh.position.length).toBeGreaterThan(0);
+   const p=civicOccupant(site,0,0,false);expect(p.x).toBeGreaterThan(site.x);expect(p.x).toBeLessThan(site.x+site.w);expect(p.z).toBeLessThan(site.z+site.d);
+  }
  });
  it('keeps civic paths and market browsing cells clear in the actual authored world',()=>{
   const town=resolveScenario(scenario);

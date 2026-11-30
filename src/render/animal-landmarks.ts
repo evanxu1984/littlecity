@@ -1,6 +1,8 @@
 import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
 import { RUSTLE_LAYOUT as R, STORE_FRONT as S, LAB_DOCK, WHIZWAVE_SERVICE as WZ, CAMP_LAYOUT } from '@/core/animal-layout';
 import { MeshBuilder, meshBounds, type MeshData } from '@/gen/mesh';
+import { civicForCells } from '@/core/civic-layout';
+import { civicInterior } from './civic-interiors';
 import type { ShapePlan, Structure } from '@/resolve/plan';
 const FONT: Record<string,string[]> = {
  A:['010','101','111','101','101'], B:['110','101','110','101','110'], C:['011','100','100','100','011'],
@@ -14,7 +16,7 @@ const FONT: Record<string,string[]> = {
 export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,interiorStyle=0):MeshData {
  if(s.kind!=='house'||s.cells.length===0)return original;
  const style=plan.world.blocks.get(s.cells[0]!)?.style??0;
- if(style<7||style>10)return original;
+ if(style<7||style>10){const civic=civicForCells(plan.world.seed,s.cells,style);return civic?.id===interiorStyle?civicInterior(civic):original;}
  const x0=Math.min(...s.cells.map(keyX)),x1=Math.max(...s.cells.map(keyX))+1;
  const z0=Math.min(...s.cells.map(keyZ)),z1=Math.max(...s.cells.map(keyZ))+1;
  const y0=Math.min(...s.cells.map(keyY))*CELL_H, cx=(x0+x1)/2,cz=(z0+z1)/2;
