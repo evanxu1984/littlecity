@@ -24,12 +24,15 @@ import { PERSON } from '@/style/people';
 export type HairStyle = 'short' | 'bob' | 'bun' | 'long' | 'bald';
 export type HatStyle = 'none' | 'straw' | 'cap' | 'bobble' | 'helmet';
 
-export type AnimalSpecies = 'bear' | 'rabbit' | 'cat' | 'fox' | 'capybara' | 'dog';
+export type AnimalSpecies = 'bear' | 'rabbit' | 'cat' | 'fox' | 'capybara' | 'dog' | 'owl' | 'otter';
 export const CORE_CAST = [
   {name:'Milo',gender:'male',height:.69,species:'bear',fur:'#a77b57',top:'#089092',bottom:'#54463b',role:'咖啡师',color:'#087d7d',girth:1.16},
   {name:'Nini',gender:'female',height:.59,species:'rabbit',fur:'#f6e9df',top:'#84accd',bottom:'#566b87',role:'AI 工程师',color:'#537fa8',girth:.93},
   {name:'Kiki',gender:'female',height:.61,species:'cat',fur:'#9a9da9',top:'#64855b',bottom:'#3c5147',role:'户外店主',color:'#527553',girth:.97},
   {name:'Pip',gender:'male',height:.65,species:'dog',fur:'#d8aa76',top:'#e1ad48',bottom:'#627c9d',role:'潮玩设计师',color:'#b17b2d',girth:1.10},
+  {name:'Momo',gender:'male',height:.64,species:'capybara',fur:'#bd946c',top:'#d6b77b',bottom:'#687f66',role:'杂货店主理人',color:'#a48747',girth:1.18},
+  {name:'Coco',gender:'female',height:.58,species:'owl',fur:'#bba38b',top:'#b6a5c9',bottom:'#776b82',role:'社区管理员',color:'#806c9b',girth:1.02},
+  {name:'Ollie',gender:'male',height:.66,species:'otter',fur:'#967052',top:'#547f92',bottom:'#596e6b',role:'码头管理员',color:'#547b87',girth:1.07},
   {name:'Lumi',gender:'female',height:.62,species:'fox',fur:'#dc884b',top:'#8b77a6',bottom:'#554963',role:'摄影师',color:'#8b638d',girth:.94},
 ] as const;
 export type CoreProfile = typeof CORE_CAST[number];
@@ -73,9 +76,9 @@ export function lookOf(seed: number, child = false): Look {
   const hatRoll = r('hat');
   const hat: HatStyle = hatRoll < 0.14 ? 'straw' : hatRoll < 0.24 ? 'cap' : hatRoll < 0.3 ? 'bobble' : 'none';
   const species = pickOf<AnimalSpecies>(['bear', 'rabbit', 'cat', 'fox', 'capybara'], r('species'));
-  const wardrobe: Record<AnimalSpecies, string> = { bear: '#089092', rabbit: '#e9b6a9', cat: '#718ba5', fox: '#698c70', capybara: '#d3ad68', dog:'#e1ad48' };
+  const wardrobe: Record<AnimalSpecies, string> = { bear: '#089092', rabbit: '#e9b6a9', cat: '#718ba5', fox: '#698c70', capybara: '#d3ad68', dog:'#e1ad48',owl:'#b6a5c9',otter:'#547f92' };
   if (r('signature-outfit') < 0.65) top = wardrobe[species];
-  const fur: Record<AnimalSpecies, string> = { bear: '#a77b57', rabbit: '#f1dfc8', cat: '#a6a4ae', fox: '#d88b50', capybara: '#b58a65', dog:'#d8aa76' };
+  const fur: Record<AnimalSpecies, string> = { bear: '#a77b57', rabbit: '#f1dfc8', cat: '#a6a4ae', fox: '#d88b50', capybara: '#b58a65', dog:'#d8aa76',owl:'#bba38b',otter:'#967052' };
   return {
     species,
     skin: fur[species],
@@ -120,7 +123,7 @@ export interface Rig {
 }
 
 /** Authored adult character styling: not applied to random residents or costumes. */
-function feminine(look:Look):boolean{return look.core==='Nini'||look.core==='Kiki'||look.core==='Lumi';}
+function feminine(look:Look):boolean{return look.core==='Nini'||look.core==='Kiki'||look.core==='Lumi'||look.core==='Coco';}
 export function rigOf(look: Look): Rig {
   const head = PERSON.head * (look.child ? 1.12 : feminine(look)?1.025:1);
   return {
@@ -337,7 +340,7 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig, split=false): void {
   const fur = look.skin, cream = species === 'fox' ? '#f8e4ca' : '#e8c6a5';
   b.setInk('head').setPattern(PATTERN.none);
   // Authored silhouettes, not a generic male/female shape multiplier.
-  const shape=look.core==='Milo'?[1.16,1.00,1.03]:look.core==='Nini'?[1.04,1.02,.96]:look.core==='Kiki'?[1.08,.93,.96]:look.core==='Pip'?[1.15,.97,1.00]:look.core==='Lumi'?[1.03,1.04,1.00]:[1.10,.98,.98];
+  const shape=look.core==='Momo'?[1.15,.88,1.13]:look.core==='Coco'?[1.12,1.04,.98]:look.core==='Ollie'?[1.06,.96,1.02]:look.core==='Milo'?[1.16,1.00,1.03]:look.core==='Nini'?[1.04,1.02,.96]:look.core==='Kiki'?[1.08,.93,.96]:look.core==='Pip'?[1.15,.97,1.00]:look.core==='Lumi'?[1.03,1.04,1.00]:[1.10,.98,.98];
   ball(0,0,0,shape[0]!,shape[1]!,shape[2]!,fur);
   // Distinct hair/fur silhouettes visible from the orbit camera.
   if(look.core==='Milo'){
@@ -370,13 +373,17 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig, split=false): void {
     const ex = side*(rabbit ? 0.48 : 0.76);
     const ey = rabbit ? 1.48 : pointed ? 0.92 : 0.74;
     const eh = rabbit ? 0.85 : pointed ? 0.53 : species === 'capybara' ? 0.23 : 0.37;
-    if (species === 'dog') {
+    if(species==='owl'){
+      ball(side*.66,.79,-.04,.22,.26,.26,fur);ball(side*.43,.09,.79,.43,.49,.23,'#f1e1cc');
+    }else if(species==='otter'){
+      ball(side*.83,.46,-.04,.24,.25,.19,fur);ball(side*.83,.46,.10,.13,.14,.08,'#d7ac88');
+    }else if (species === 'dog') {
       ball(side*1.02,-.10,-.06,.31,.78,.30,'#916344');
     } else if (pointed) {
       b.setColor(fur);
       b.at(translation(ex*r,y+(ey-eh*0.55)*r,0), () => smoothLathe(b, [[0,0],[r*0.35,0],[r*0.24,r*eh],[0,r*eh*1.9]], { segments: 6, crease: 1.2 }));
     } else ball(ex,ey,0, rabbit ? 0.25 : 0.34,eh,0.24,fur);
-    if(species!=='dog') ball(ex,ey,0.18,rabbit ? 0.13 : 0.18,eh*0.68,0.09,'#d6a69a');
+    if(species!=='dog'&&species!=='owl'&&species!=='otter') ball(ex,ey,0.18,rabbit ? 0.13 : 0.18,eh*0.68,0.09,'#d6a69a');
     const eyeH=look.core==='Nini'?.175:look.core==='Kiki'?.135:look.core==='Lumi'?.16:.13;
     const eyeW=look.core==='Kiki'?.134:look.core==='Milo'?.095:.105;
     if(!split){ball(side*.43,.10,.91,eyeW,eyeH,.075,'#302a29');
@@ -398,8 +405,8 @@ function animalHead(b: MeshBuilder, look: Look, rig: Rig, split=false): void {
     }else if(look.core==='Pip')ball(side*.67,-.17,.82,.13,.067,.039,'#ca926c');
   }
   const capy = species === 'capybara';
-  ball(0,-0.34,0.81,capy ? 0.64 : 0.48,capy ? 0.36 : 0.31,capy ? 0.52 : 0.32,cream);
-  ball(0,-0.23,capy ? 1.28 : 1.11,0.15,0.095,0.09,'#49352e');
+  if(species==='owl'){ball(0,-.27,1.01,.17,.21,.23,'#ce9551');ball(0,-.38,1.13,.095,.08,.09,'#b77c3d');}
+  else {ball(0,-0.34,0.81,capy ? 0.64 : 0.48,capy ? 0.36 : 0.31,capy ? 0.52 : 0.32,cream);ball(0,-0.23,capy ? 1.28 : 1.11,0.15,0.095,0.09,'#49352e');}
   if (look.hat !== 'none') {
     const crown = species === 'rabbit' ? 0.93 : 1.04;
     ball(0,crown,-0.12,0.48,0.24,0.43,look.hatColor);
@@ -418,6 +425,8 @@ function animalTail(b:MeshBuilder,look:Look,rig:Rig):void {
   } else if (species === 'rabbit') {
     ball(0,-2.05,-0.72,0.28,0.28,0.28,'#fff2df');
   } else if(species==='dog') ball(0,-1.95,-.96,.18,.38,.47,'#916344');
+  else if(species==='otter'){ball(0,-2.0,-1.0,.24,.28,.65,fur);ball(0,-2.05,-1.52,.14,.16,.35,fur);}
+  else if(species==='owl')ball(0,-1.94,-.85,.32,.45,.28,'#98836d');
 }
 
 /** Signature occupational details, attached to the rigid torso. */
@@ -457,6 +466,12 @@ function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
    for(const x of [-.029,.029])rect('#627c9d',x,.20,.042,.014,.064,.014);
    rect('#f4dca0',0,.164,.061,.038,.024,.008);
    rect('#47617b',.044,.145,.044,.022,.042,.015);
+ }else if(look.core==='Momo'){
+   rect('#687f66',0,.14,.052,.09,.105,.015);for(const x of [-.028,.028])rect('#687f66',x,.22,.047,.012,.052,.012);rect('#f2ddb4',0,.17,.064,.036,.026,.008);
+ }else if(look.core==='Coco'){
+   if(!splitHead)coreGlasses(b,look);for(const x of [-.026,.026])rect('#eee0c7',x,.234,.048,.031,.026,.01);for(const y of [.17,.20,.23])rect('#eee0c7',0,y,.059,.009,.009,.008);
+ }else if(look.core==='Ollie'){
+   for(const x of [-.034,.034])rect('#e1ba77',x,.14,.051,.025,.115,.013);rect('#e1ba77',0,.16,.059,.079,.037,.014);rect('#e8e1ce',0,.213,.062,.037,.023,.009);
  }else if(look.core==='Lumi'){
    for(const x of [-.032,.032])for(let j=0;j<8;j++)rect('#3a323d',x,.19+j*.010,.047,.009,.011,.01);
    // Camera geometry is rendered as a separate prop on the neck strap or in the paws.
@@ -471,7 +486,7 @@ function coreAccessories(b:MeshBuilder,look:Look,splitHead=false):void {
 }
 
 function coreGlasses(b:MeshBuilder,look:Look):void {
- if(look.core!=='Nini')return;
+ if(look.core!=='Nini'&&look.core!=='Coco')return;
  const r=rigOf(look).head,y=rigOf(look).headY+.009,z=r*1.06;
  const rect=(x:number,yy:number,w:number,h:number)=>{b.setInk('glasses').setColor('#455b76').box([x-w/2,yy,z-.006],[x+w/2,yy+h,z+.006]);};
  for(const x of [-r*.43,r*.43]){

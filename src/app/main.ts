@@ -440,7 +440,7 @@ function updateCastPanel():void{
  const relationship='\n\n性格：'+PERSONALITY[profile.name]+'\n人际关系\n'+bonds.map(b=>(b.a===profile.name?b.b:b.a)+' · '+b.affinity+'/100 · '+b.interactions+' 次互动').join('\n')+(recent.length?'\n\n最近互动\n'+recent.map(m=>(m.a===profile.name?m.b:m.a)+' · '+labels[m.kind]+(m.site?' · '+MEETING_SITES[m.site].label:'')+(m.topic?' · '+m.topic:'')).join('\n'):'\n暂无互动记录');
  const mind=crowd?.minds?.[profile.name];
  const feeling=mind?'\n\n心情：'+mind.label+' · 当前需求：'+mind.need+'\n精力 '+Math.round(mind.energy)+'/100 · 快乐 '+Math.round(mind.joy)+'/100\n社交满足 '+Math.round(mind.connection)+'/100 · 灵感 '+Math.round(mind.inspiration)+'/100'+(mind.memories.length?'\n个人记忆\n'+mind.memories.slice(0,3).map(v=>v.detail+(v.friend?' · '+v.friend:'')).join('\n'):'')+'\n'+(crowd?.memorySaved?'个人记忆已保存在此设备':'个人记忆尚未保存'):'\n';
- const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+'\n日常工作点：'+routine.work.label+'\n当前：'+status+feeling+relationship;
+ const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+' · '+routine.unit+'\n日常工作点：'+routine.work.label+'\n当前：'+status+feeling+relationship;
  const state=body+'|'+followingCast;
  if(lastCastStatus!==state){castDetails.textContent=body;castFollow.textContent=followingCast?'停止跟随':'跟随角色';lastCastStatus=state;}
 }
@@ -804,7 +804,7 @@ menuButton('📷 小镇相册',()=>showTownSheet('photo'));
 menuButton('📖 小镇日记',()=>showTownSheet('journal'));
 menuButton('保存小镇进度',()=>{const ok=saveAnimalNow();ui?.feedback.toast(ok?'小镇进度已保存。':'暂时无法保存，请稍后重试。');closeTownSheet();});
 menuButton('🌿 沉浸陪伴',()=>showTownSheet('companion'));
-const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.3 Hills & Harbor';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
+const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.4 Living Together';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
 menuButton('🌙 夜景观察',()=>{setInterior(0);followingCast=false;signals.glideTime('night');view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
 menuButton('🌇 黄昏观察',()=>{setInterior(0);followingCast=false;signals.glideTime('dusk');closeTownSheet();});

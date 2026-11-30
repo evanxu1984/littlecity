@@ -4,7 +4,7 @@ export type LifeEvent=SocialEvent|'creation'|'research'|'photo'|'relax'|'civic';
 export interface PersonalMemory {kind:LifeEvent;detail:string;seconds:number;friend?:Resident;site?:MeetingSite;}
 export interface Mind {energy:number;joy:number;connection:number;inspiration:number;activity:Activity;memories:PersonalMemory[];places:Partial<Record<MeetingSite,number>>;}
 export interface MindSnapshot extends Mind {label:string;need:'休息'|'交流'|'创作'|'放松'|'日常';}
-const initial:Record<Resident,number[]>={Milo:[82,74,68,65],Nini:[88,70,62,85],Kiki:[90,82,75,68],Pip:[80,77,65,89],Lumi:[84,75,58,83]};
+const initial:Record<Resident,number[]>={Milo:[82,74,68,65],Nini:[88,70,62,85],Kiki:[90,82,75,68],Pip:[80,77,65,89],Lumi:[84,75,58,83],Momo:[86,76,72,60],Coco:[80,72,80,84],Ollie:[91,78,62,67]};
 const clamp=(n:number)=>Math.max(0,Math.min(100,n));
 const validNumber=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v);
 const events:LifeEvent[]=['chat','coffee','outing','visit','cooperate','gift','creation','research','photo','relax','civic'];

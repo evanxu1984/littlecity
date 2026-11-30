@@ -1,9 +1,9 @@
 // Relationship changes are based on simulation events, not a random timer.
 import { CAMP_LAYOUT,venuePoint } from '@/core/animal-layout';
-export const RESIDENTS=['Milo','Nini','Kiki','Pip','Lumi'] as const;
+export const RESIDENTS=['Milo','Nini','Kiki','Pip','Lumi','Momo','Coco','Ollie'] as const;
 export type Resident=typeof RESIDENTS[number];
 export type SocialEvent='chat'|'coffee'|'outing'|'visit'|'cooperate'|'gift';
-export const PERSONALITY:Record<Resident,string>={Milo:'温和 · 善于倾听',Nini:'好奇 · 专注',Kiki:'开朗 · 热爱自然',Pip:'活泼 · 富有创意',Lumi:'细腻 · 善于观察'};
+export const PERSONALITY:Record<Resident,string>={Milo:'温和 · 善于倾听',Nini:'好奇 · 专注',Kiki:'开朗 · 热爱自然',Pip:'活泼 · 富有创意',Lumi:'细腻 · 善于观察',Momo:'温和 · 务实',Coco:'耐心 · 爱阅读',Ollie:'沉稳 · 喜爱水边'};
 export interface Bond {a:Resident;b:Resident;affinity:number;interactions:number;last?:SocialEvent;}
 export interface SocialMemory {a:Resident;b:Resident;kind:SocialEvent;seconds:number;topic?:string;site?:MeetingSite;}
 export interface SocialSnapshot {bonds:Bond[];memories:SocialMemory[];}
@@ -45,9 +45,12 @@ const TOPICS:Record<Resident,readonly [string,string,string]>={
  Nini:['小镇的新发明','我最近在研究一个小装置。','希望它能帮上大家的忙。'],
  Kiki:['户外散步','水边的风今天很舒服。','下次一起出去走走吧。'],
  Pip:['创意与潮玩','今天又想到一个新作品。','想听听你的意见。'],
- Lumi:['小镇的光影','今天的光线特别温柔。','有机会一起拍张照片吧。']
+ Lumi:['小镇的光影','今天的光线特别温柔。','有机会一起拍张照片吧。'],
+ Momo:['新鲜食材','今天的杂货已经整理好了。','下次试试新的食谱吧。'],
+ Coco:['社区生活','社区中心有新的书和公告。','欢迎有空来坐坐。'],
+ Ollie:['码头与天气','今天水面很平静。','下次一起去码头散步吧。']
 };
-const REPLIES:Record<Resident,string>={Milo:'好呀，慢慢来。',Nini:'听起来很有意思！',Kiki:'说定了，真期待！',Pip:'我已经有新灵感了！',Lumi:'我会记住这个时刻。'};
+const REPLIES:Record<Resident,string>={Milo:'好呀，慢慢来。',Nini:'听起来很有意思！',Kiki:'说定了，真期待！',Pip:'我已经有新灵感了！',Lumi:'我会记住这个时刻。',Momo:'我给你留一点好食材。',Coco:'我把这个点子记下来。',Ollie:'水边见，慢慢走。'};
 const SITE_TOPICS:Partial<Record<MeetingSite,readonly [string,string,string]>>={
  rustle:['咖啡馆的新菜单','想想下次要试哪种咖啡。','改天再来坐坐。'],
  lab:['实验室的创意','小镇的新工具可以帮助哪些居民呢？','下次再交流新点子。'],

@@ -1073,7 +1073,7 @@ export default defineSystem<State>({
       if(showIndoor&&civic){
         const residents=state.crowd.people.filter(q=>q.mode==='home'&&q.home===p.home&&q.id.startsWith('animal-town:')).sort((a,b)=>a.id.localeCompare(b.id));
         const slot=p.mode==='home'?Math.max(0,residents.indexOf(p)):0;
-        const pose=civicOccupant(civic,slot,signals.time.seconds,signals.time.isNight);
+        const pose=p.goal?.civicWork?{x:civic.x+civic.w-.24,y:.85,z:civic.z+.76,heading:Math.PI,pose:'tend' as const,seat:-1,activity:'查看商品' as const}:civicOccupant(civic,slot,signals.time.seconds,signals.time.isNight);
         draw({...p,...pose,civicActivity:pose.activity,visible:true,inCloud:false,fade:1,lift:0,drawX:0,drawZ:0,edgeX:0,edgeZ:0,react:null,poseTime:signals.time.seconds,load:null,carrying:false,flying:false},d,ctx.stage,false,signals.time.seconds);
       }else draw(p,d,ctx.stage,gust,signals.time.seconds);
       // The chat bubble over whoever is talking (L26).

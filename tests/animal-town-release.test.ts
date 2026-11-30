@@ -33,14 +33,15 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   const c=createCollaboration();expect(c.reserveCoffee('Kiki','americano')).toBe(true);expect(c.request('rustleToy')).toBe(true);
   const before=c.snapshot();const stable=c.checkpoint();expect(c.snapshot()).toEqual(before);
   const b=createCollaboration();expect(b.restore(stable)).toBe(true);const s=b.snapshot();
-  expect(s.balances).toEqual({Milo:200,Nini:200,Kiki:200,Pip:200,Lumi:200});expect(s.cafeEscrow+s.escrow).toBe(0);expect(s.pantry).toEqual({beans:12,milk:8,cups:12});expect(s.active).toBeNull();
+  expect(s.balances).toEqual({Milo:200,Nini:200,Kiki:200,Pip:200,Lumi:200,Momo:200,Coco:200,Ollie:200});expect(s.cafeEscrow+s.escrow).toBe(0);expect(s.pantry).toEqual({beans:12,milk:8,cups:12});expect(s.active).toBeNull();
  });
  it('preserves settled coffee, contract inventory, and currency conservation',()=>{
   const c=createCollaboration();expect(c.reserveCoffee('Nini','latte')).toBe(true);expect(c.settleCoffee('Nini','latte',5)).toBe(true);expect(c.request('rustleToy')).toBe(true);
   for(let i=0;i<3;i++)c.step(1,true,i,ports);
   const b=createCollaboration();expect(b.restore(JSON.parse(JSON.stringify(c.checkpoint())))).toBe(true);const a=b.snapshot();
-  expect(a.cafeSales).toBe(1);expect(a.cafeRevenue).toBe(22);expect(a.received.Milo.rustle).toBe(1);expect(a.completed).toBe(1);expect(Object.values(a.balances).reduce((x,y)=>x+y,0)+a.supplyFund).toBe(1000);
+  expect(a.cafeSales).toBe(1);expect(a.cafeRevenue).toBe(22);expect(a.received.Milo.rustle).toBe(1);expect(a.completed).toBe(1);expect(Object.values(a.balances).reduce((x,y)=>x+y,0)+a.supplyFund).toBe(1600);
   expect(b.restore({balances:{Milo:99999}})).toBe(false);
+  const legacy=structuredClone(b.checkpoint());delete (legacy.balances as Partial<typeof legacy.balances>).Momo;delete (legacy.balances as Partial<typeof legacy.balances>).Coco;delete (legacy.balances as Partial<typeof legacy.balances>).Ollie;const upgraded=createCollaboration();expect(upgraded.restore(legacy)).toBe(true);expect(upgraded.snapshot().balances.Momo).toBe(200);expect(upgraded.snapshot().balances.Milo).toBe(legacy.balances.Milo);
  });
  it('restores memory, relationships and journal without replaying completed events',()=>{
   const m=createMinds(),s=createSocial(),j=createJournal();s.record('Milo','Nini','coffee',5);m.record('Nini','coffee','拿铁',5,'Milo','rustle');j.clock(0,'day');j.record('coffee',['Milo','Nini'],'咖啡',5,'rustle');
@@ -244,7 +245,7 @@ describe('Animal Town actual map integration',()=>{
  });
  it('routes an explicit civic visit through a real door and returns to the town',()=>{
   vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:7}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
    let chosen:string|undefined,site=0,arrived=false,left=false;
    for(let i=0;i<10000&&!left;i++){
     c.step(s.advance(.1),s.time);
@@ -259,7 +260,7 @@ describe('Animal Town actual map integration',()=>{
  });
  it('records real summit and harbor photography only after Lumi reaches the destination',()=>{
   vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:7}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
    for(const site of ['hill','harbor'] as const){let observed=false;
     for(let i=0;i<16000;i++){
       c.step(s.advance(.1),s.time);
@@ -274,7 +275,7 @@ describe('Animal Town actual map integration',()=>{
  });
  it('actually completes a Rustle pickup and sale in the authored town',()=>{
   vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:7}),s=createSignals(town.world.seed);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);
    s.hold('day');c.sync(town.shape,town.dressing,s.time);
    let handoffs=0;const phases=new Set<string>();
    for(let i=0;i<9000;i++){
@@ -293,16 +294,16 @@ describe('Animal Town actual map integration',()=>{
    expect(c.collaboration?.cafeSales).toBe(c.cafe?.served);
   }finally{vi.unstubAllGlobals();}
  });
- it('advances the actual resolved town with five named residents across day and night',()=>{
+ it('advances the actual resolved town with eight named residents across day and night',()=>{
   vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:7}),s=createSignals(town.world.seed);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);
    c.sync(town.shape,town.dressing,s.time);
-   expect(c.people.filter(p=>p.id.startsWith('animal-town:'))).toHaveLength(5);
+   expect(c.people.filter(p=>p.id.startsWith('animal-town:'))).toHaveLength(8);
    for(let i=0;i<3600;i++){if(i===2600)s.hold('night');if(i===3200)s.hold('day');const dt=s.advance(.1);c.step(dt,s.time);
      if(i%50===0){for(const p of c.people)expect([p.x,p.y,p.z].every(Number.isFinite)).toBe(true);}
    }
    const data=c.checkpoint?.();expect(data).toBeTruthy();const ledger=c.collaboration!;
-   expect(Object.values(ledger.balances).reduce((a,b)=>a+b,0)+ledger.escrow+ledger.cafeEscrow+ledger.supplyFund).toBe(1000);
+   expect(Object.values(ledger.balances).reduce((a,b)=>a+b,0)+ledger.escrow+ledger.cafeEscrow+ledger.supplyFund).toBe(1600);
   }finally{vi.unstubAllGlobals();}
  });
 });
