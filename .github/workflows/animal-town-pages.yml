@@ -26,6 +26,8 @@ jobs:
       - name: Verify GitHub Pages configuration
         uses: actions/configure-pages@v5
       - run: npm ci
+      - name: TypeScript release check
+        run: npm run typecheck
       - name: Release regression tests
         run: npx vitest run --project unit tests/animal-town-release.test.ts
       - name: Build for repository subdirectory
