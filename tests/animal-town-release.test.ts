@@ -24,7 +24,7 @@ import {civicInterior} from '@/render/civic-interiors';
 import {SlotTable} from '@/render/slots';
 import {reachArm,UPPER,FORE,PALM} from '@/parts/people/articulated-arm';
 import {createRoofVisit,createLocalVisit,stepRoof,createDrone, usesRustleDoor, rustleDoorOwner} from '@/life/people/rooftop';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend, HILL,HARBOR,VENUE_SITES,venueCells,ROBOT_LAYOUT,FERRY,WHIZWAVE_SPORT,VISITOR_STOPS } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend, HILL,HARBOR,VENUE_SITES,venueCells,ROBOT_LAYOUT,FERRY,WHIZWAVE_SPORT,VISITOR_STOPS,SUPPLY_STOP } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
 const ports={available:()=>true,begin:()=>0,produced:()=>true,delivered:()=> 'verified',demand:()=>0};
@@ -40,6 +40,21 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   expect(c.canDeliverSupply()).toBe(true);const before=c.snapshot();expect(c.restock()).toBe(true);const a=c.snapshot();
   expect(a.services.stock).toBe(0);expect(a.services.deliveries).toBe(1);expect(a.balances.Momo-before.balances.Momo).toBe(24);expect(a.balances.Milo-before.balances.Milo).toBe(-24);expect(a.pantry.beans-before.pantry.beans).toBe(12);expect(c.restock()).toBe(false);
   c.completeService('community');c.completeService('patrols');const restored=createCollaboration();expect(restored.restore(c.checkpoint())).toBe(true);expect(restored.snapshot().services).toEqual(c.snapshot().services);expect(Object.values(a.balances).reduce((n,v)=>n+v,0)+a.supplyFund).toBe(1600);
+ });
+ it('observes an actual Momo delivery to Rustle from a low-stock saved town',()=>{
+  const town=resolveScenario(scenario),store=new Map<string,string>(),storage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v)} as Storage;
+  const economy=createCollaboration();expect(economy.prepareSupply()).toBe(true);
+  for(let i=0;i<6;i++){expect(economy.reserveCoffee('Nini','latte')).toBe(true);expect(economy.settleCoffee('Nini','latte',i)).toBe(true);}
+  expect(economy.canDeliverSupply()).toBe(true);expect(writeAnimalCheckpoint(storage,town.world,.5,0,{economy:economy.checkpoint()},new Map())).toBe(true);
+  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',storage);
+  try{const c=createCrowd({cap:8}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
+   let traveled=false,delivered=false;
+   for(let i=0;i<10000;i++){c.step(s.advance(.1),s.time);const m=c.people.find(p=>p.id==='animal-town:Momo');
+    if(m?.goal?.supplyDelivery&&m.mode==='walk')traveled=true;
+    if((c.collaboration?.services.deliveries??0)>0){expect(m?.visible).toBe(true);expect(Math.hypot(m!.x-SUPPLY_STOP.x,m!.z-SUPPLY_STOP.z)).toBeLessThan(.25);delivered=true;break;}
+   }
+   expect(traveled).toBe(true);expect(delivered).toBe(true);
+  }finally{vi.unstubAllGlobals();}
  });
  it('refunds unfinished coffee and contracts without modifying the running simulation',()=>{
   const c=createCollaboration();expect(c.reserveCoffee('Kiki','americano')).toBe(true);expect(c.request('rustleToy')).toBe(true);
