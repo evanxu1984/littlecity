@@ -38,7 +38,7 @@ import {createMinds,loadResidentMemory,type Activity,type MindSnapshot} from './
 import {readAnimalCheckpoint,count} from '@/app/animal-checkpoint';
 import {createCollaboration,CONTRACTS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, VENUE_SITES, venueCells, CAFE_STOPS, type VenueId, BREW_CONTACTS, WHIZWAVE_SPORT } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, VENUE_SITES, venueCells, CAFE_STOPS, type VenueId, BREW_CONTACTS, WHIZWAVE_SPORT, SUPPLY_STOP,HARBOR } from '@/core/animal-layout';
 import { CIVIC_SITES,civicAt,civicOccupant,type CivicActivity } from '@/core/civic-layout';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit, usesRustleDoor, rustleDoorOwner,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
@@ -109,6 +109,8 @@ export interface Goal {
   coreCell?: CellKey;
   civicId?:number;
   civicWork?:boolean;
+  supplyDelivery?:boolean;
+  harborPatrol?:boolean;
   cafeStop?: 'counter'|'order'|'seat';
   labWork?: boolean;
   outdoorStop?: 'shop'|'camp'|'sport';
@@ -860,7 +862,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         else p.timer=Math.max(p.timer,2);
       }
     }
-    if(available&&!cafeService)collaboration.restock();
+    // Supplies arrive through Momo's actual delivery route, never automatically at the counter.
     if(available&&cleanRemaining>0)cleanRemaining=Math.max(0,cleanRemaining-dt);
     if(cafeService){
       const p=people.find(q=>q.id===cafeService!.id);
@@ -893,7 +895,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       if(milo.pose!==pose){milo.pose=pose;milo.poseTime=0;}
     }
   };
-  const coreGoal = (p:Person, time:TimeSignal, override?:Goal['cafeStop'],campOverride:boolean|OutingKind=false,photoOverride?:PhotoSite):Goal|null => {
+  const coreGoal = (p:Person, time:TimeSignal, override?:Goal['cafeStop'],campOverride:boolean|OutingKind=false,photoOverride?:PhotoSite,supplyOverride=false):Goal|null => {
     const routine=routineOf(p.id);
     if(!routine||!nav||p.node<0||(!time.isDay&&!time.isDawn&&!(time.isDusk&&p.id===CORE_PREFIX+'Lumi')))return null;
     const outing=outdoor.snapshot();
@@ -906,8 +908,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     const photoSite=takingPhoto?(photoOverride??photography.choose(time.isDusk?'rustle-roof':undefined)):undefined;
     const name=residentOf(p.id),mind=name?minds.metrics(name):null;
     const leisure=!!mind&&(mind.joy<45||mind.inspiration<35)&&!labPriority&&!studioPriority&&!time.isDawn;
-    const cafeStop=camping||photoSite?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!studioPriority&&!time.isDawn&&wantsCoffee(p)))?'order':undefined);
-    const stop:TownStop = photoSite?PHOTO_SITES[photoSite]:camping?{label:sport?'Whizwave 运动场':'Whizwave 滨水营地',...(sport?(p.id===CORE_PREFIX+'Kiki'?WHIZWAVE_SPORT.host:WHIZWAVE_SPORT.guest):(p.id===CORE_PREFIX+'Kiki'?CAMP_HOST:CAMP_GUEST))}:cafeStop==='counter'?{label:'Rustle 咖啡操作台',...CAFE_STOPS.counter}:
+    const cafeStop=supplyOverride||camping||photoSite?undefined:override??(p.id===CORE_PREFIX+'Milo'?'counter':(p.cafeRequest||(!labPriority&&!studioPriority&&!time.isDawn&&wantsCoffee(p)))?'order':undefined);
+    const stop:TownStop = supplyOverride?{label:'Rustle 食材交货点',...SUPPLY_STOP}:photoSite?PHOTO_SITES[photoSite]:camping?{label:sport?'Whizwave 运动场':'Whizwave 滨水营地',...(sport?(p.id===CORE_PREFIX+'Kiki'?WHIZWAVE_SPORT.host:WHIZWAVE_SPORT.guest):(p.id===CORE_PREFIX+'Kiki'?CAMP_HOST:CAMP_GUEST))}:cafeStop==='counter'?{label:'Rustle 咖啡操作台',...CAFE_STOPS.counter}:
       cafeStop==='order'?{label:'Rustle 点单区',...CAFE_STOPS.order}:
       cafeStop==='seat'?{label:'Rustle 露台座位',...CAFE_STOPS.seat}:
       labPriority||studioPriority||time.isDawn||!leisure&&p.trips%4<2?routine.work:routine.hobby;
@@ -924,14 +926,14 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if(best<0||score>4)return null;
     const c=nodeCentre(nav,best);
     if((cafeStop||labWork||shopWork||camping||studioWork||photoSite||stop.level!==undefined)&&Math.hypot(c.x-stop.x,c.z-stop.z)>.55)return null;
-    return {kind:'haunt',node:best,haunt:null,door:null,spot:photoSite?{x:stop.x,z:stop.z}:studioWork?{x:c.x,z:c.z-.20}:shopWork?{x:c.x,z:c.z-.20}:camping?{x:stop.x,z:stop.z}:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:photoSite?Math.atan2(PHOTO_SITES[photoSite].tx-c.x,PHOTO_SITES[photoSite].tz-c.z):cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork||shopWork||studioWork?Math.PI:camping?(p.id===CORE_PREFIX+'Kiki'?Math.PI/2:-Math.PI/2):NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork||shopWork||camping||studioWork||photoSite?'stand':'look',linger:photoSite?6:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{}),...(studioWork?{studioWork:true}:{}),...(photoSite?{photoSite}:{}),...(camping?{outdoorStop:sport?'sport' as const:'camp' as const}:shopWork?{outdoorStop:'shop' as const}:{})};
+    return {kind:'haunt',node:best,haunt:null,door:null,spot:supplyOverride||photoSite?{x:stop.x,z:stop.z}:studioWork?{x:c.x,z:c.z-.20}:shopWork?{x:c.x,z:c.z-.20}:camping?{x:stop.x,z:stop.z}:labWork?{x:c.x,z:c.z-.20}:cafeStop==='seat'||cafeStop==='counter'?{x:c.x,z:c.z}:freeSpot(p,best,{x:c.x,z:c.z}),face:photoSite?Math.atan2(PHOTO_SITES[photoSite].tx-c.x,PHOTO_SITES[photoSite].tz-c.z):cafeStop==='counter'?Math.PI/2:cafeStop==='order'?-Math.PI/2:cafeStop==='seat'?Math.PI/2:labWork||shopWork||studioWork?Math.PI:camping?(p.id===CORE_PREFIX+'Kiki'?Math.PI/2:-Math.PI/2):NaN,pose:cafeStop==='seat'?'sit':cafeStop||labWork||shopWork||camping||studioWork||photoSite?'stand':'look',linger:photoSite?6:cafeStop==='seat'?10:cafeStop?25:stop===routine.work?22:12,seat:cafeStop==='seat'?.22:-1,coreStop:stop.label,coreCell:nav.nodes[best]!.cell,...(supplyOverride?{supplyDelivery:true}:{}),...(name==='Ollie'&&stop===routine.work?{harborPatrol:true}:{}),...(cafeStop?{cafeStop}:{}),...(labWork?{labWork:true}:{}),...(studioWork?{studioWork:true}:{}),...(photoSite?{photoSite}:{}),...(camping?{outdoorStop:sport?'sport' as const:'camp' as const}:shopWork?{outdoorStop:'shop' as const}:{})};
   };
   // Committed jobs, orders, outings, photographs and roof routes have priority.
   const meetingFree=(p:Person):boolean=>{
     const name=residentOf(p.id),outing=outdoor.snapshot();
     if(!name||p.leaving||p.shutIn||p.localVisit||p.roofVisit||p.cafePhase||p.cafeRequest||p.load||p.scuffle||p.tumble||p.mode==='gone'||p.mode==='thrown'||p.mode==='hop'||p.node<0)return false;
     if(outing.guest&&(name==='Kiki'||name===outing.guest))return false;
-    if(p.goal?.civicWork&&p.mode==='visit')return false;
+    if(p.goal?.civicWork&&p.mode==='visit'||p.goal?.supplyDelivery||p.want?.supplyDelivery||p.goal?.harborPatrol&&p.mode==='linger')return false;
     const job=collaboration.snapshot().active;if(job&&CONTRACTS[job.kind].provider===name)return false;
     if(name==='Nini'&&lab.snapshot().queued||name==='Pip'&&(studio.snapshot().order||studio.snapshot().queued||pendingExhibits.length)||name==='Lumi'&&photography.pending())return false;
     return !p.brewStage&&!p.labStage&&!p.outdoorStage&&!p.studioStage&&!p.photoStage;
@@ -1074,6 +1076,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     if (p.leaving) return leaveGoal(p);
     if(routineOf(p.id)){
       const name=residentOf(p.id),slot=name?meetings.slot(name):-1,m=meetings.snapshot().active;
+      if(name==='Momo'&&!p.cafeRequest&&!p.cafePhase&&(time.isDay||time.isDawn)&&collaboration.canDeliverSupply()){const g=coreGoal(p,time,undefined,false,undefined,true);if(g)return g;}
       if(slot>=0&&m&&meetingFree(p)&&(time.isDay||time.isDawn||time.isDusk&&m.evening)){const g=meetingGoal(p,slot,m.site);if(g)return g;}
       if(p.cafePhase==='drinking'&&p.goal?.cafeStop==='seat'){if(p.timer<=0&&(time.isDay||time.isDawn)){cafeCompleted++;const guest=residentOf(p.id);if(guest)social.record('Milo',guest,'coffee',time.seconds);}clearCoffee(p);}
       if(time.isDusk&&p.id===CORE_PREFIX+'Lumi'){clearCoffee(p);p.cafeRequest=undefined;const photo=coreGoal(p,time);if(photo?.photoSite){photography.assign(photo.photoSite);return photo;}}
@@ -2445,6 +2448,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       doors.step(dt);
       follow(dt);
       stepCafe(dt,time);
+      const momo=personFor('Momo'),milo=personFor('Milo');
+      if((time.isDay||time.isDawn)&&momo?.visible&&momo.mode==='linger'&&momo.goal?.supplyDelivery&&Math.hypot(momo.x-SUPPLY_STOP.x,momo.z-SUPPLY_STOP.z)<.23&&milo&&atCafe(milo,'counter')&&collaboration.restock()){
+        momo.goal.supplyDelivery=false;momo.timer=0;social.record('Momo','Milo','cooperate',time.seconds,'杂货店完成咖啡原料交付','rustle');journal.record('cooperate',['Momo','Milo'],'咖啡豆、牛奶与杯具已交付 · 24 币',time.seconds,'rustle');
+      }
       stepMeetings(dt,time);
       const nini=people.find(p=>p.id===CORE_PREFIX+'Nini');
       if(nini){
@@ -2570,7 +2577,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             p.timer -= dt;
             if(p.timer<=0&&p.goal?.civicId!==undefined&&p.inside){
               const site=CIVIC_SITES.find(s=>s.id===p.goal!.civicId),resident=residentOf(p.id);
-              if(site&&resident){const action=p.goal?.civicWork?(resident==='Momo'?'整理商品与食材':'整理书籍和社区公告'):civicOccupant(site,0,time.seconds,false).activity,detail=site.name+' · '+action;minds.record(resident,'civic',detail,time.seconds);journal.record('civic',[resident],detail,time.seconds);}
+              if(site&&resident){if(p.goal?.civicWork&&(time.isDay||time.isDawn)){if(resident==='Momo')collaboration.prepareSupply();if(resident==='Coco')collaboration.completeService('community');}const action=p.goal?.civicWork?(resident==='Momo'?'整理商品与食材':'整理书籍和社区公告'):civicOccupant(site,0,time.seconds,false).activity,detail=site.name+' · '+action;minds.record(resident,'civic',detail,time.seconds);journal.record('civic',[resident],detail,time.seconds);}
               p.goal.civicId=undefined;p.goal.civicWork=false;
             }
             // The keeper comes down when it is day.
@@ -2592,6 +2599,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             }
             p.poseTime += dt;
             p.timer -= dt;
+            if(p.goal?.harborPatrol&&p.timer<=0){p.goal.harborPatrol=false;if((time.isDay||time.isDawn)&&p.visible&&Math.hypot(p.x-HARBOR.tip.x,p.z-HARBOR.tip.z)<.55){collaboration.completeService('patrols');journal.record('civic',['Ollie'],'完成码头安全巡视',time.seconds,'waterfront');}}
             if (p.goal && !Number.isNaN(p.goal.face) && !p.flying) turnTo(p, cafeFacing(p,p.goal.face), dt);
             if (p.goal?.kind === 'leave') {
               p.fade = Math.max(0, p.timer / p.fadeTime);
@@ -2652,6 +2660,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             }
             p.poseTime += dt;
             p.timer -= dt;
+            if(p.goal?.harborPatrol&&p.timer<=0){p.goal.harborPatrol=false;if((time.isDay||time.isDawn)&&p.visible&&Math.hypot(p.x-HARBOR.tip.x,p.z-HARBOR.tip.z)<.55){collaboration.completeService('patrols');journal.record('civic',['Ollie'],'完成码头安全巡视',time.seconds,'waterfront');}}
             if (p.timer <= 0 && !p.want) {
               p.want = p.leaving ? leaveGoal(p) : nextGoal(p, time, false);
               if (!p.want) {

@@ -19,7 +19,9 @@ export type ContractPhase='queued'|'working'|'delivery';
 export interface Contract {id:number;kind:ContractKind;phase:ContractPhase;baseline:number;age:number;}
 export interface Receipt {id:number;kind:ContractKind;seconds:number;evidence:string;price:number;}
 export interface CafeReceipt {id:number;customer:Resident;drink:Drink;price:number;seconds:number;}
-export interface CollaborationSnapshot {active:Contract|null;balances:Record<Resident,number>;receipts:Receipt[];completed:number;failed:number;escrow:number;cafeEscrow:number;cafeRevenue:number;cafeSales:number;pantry:{beans:number;milk:number;cups:number};supplyFund:number;restocks:number;cafeReceipts:CafeReceipt[];received:Record<Resident,Record<Toy,number>>;}
+export interface TownServices {stock:number;prepared:number;deliveries:number;community:number;patrols:number;}
+export const WHOLESALE_COST=12,DELIVERY_PRICE=24;
+export interface CollaborationSnapshot {services:TownServices;active:Contract|null;balances:Record<Resident,number>;receipts:Receipt[];completed:number;failed:number;escrow:number;cafeEscrow:number;cafeRevenue:number;cafeSales:number;pantry:{beans:number;milk:number;cups:number};supplyFund:number;restocks:number;cafeReceipts:CafeReceipt[];received:Record<Resident,Record<Toy,number>>;}
 export interface ContractPorts {
  available:(kind:ContractKind)=>boolean;
  demand?:(kind:ContractKind)=>number;
@@ -34,7 +36,13 @@ export function createCollaboration(){
  const receipts:Receipt[]=[],cafeReceipts:CafeReceipt[]=[];
  const holds=new Map<Resident,{drink:Drink;price:number}>();let cafeRevenue=0,cafeSales=0,supplyFund=0,restocks=0;
  const pantry={beans:12,milk:8,cups:12};
- function restock(){if(pantry.beans>=4&&pantry.milk>=3&&pantry.cups>=4)return false;if(balances.Milo<24)return false;balances.Milo-=24;supplyFund+=24;pantry.beans+=12;pantry.milk+=8;pantry.cups+=12;restocks++;return true;}
+ const services:TownServices={stock:0,prepared:0,deliveries:0,community:0,patrols:0};
+ function needsSupply(){return pantry.beans<4||pantry.milk<3||pantry.cups<4;}
+ function prepareSupply(){if(services.stock>=3||balances.Momo<WHOLESALE_COST)return false;balances.Momo-=WHOLESALE_COST;supplyFund+=WHOLESALE_COST;services.stock++;services.prepared++;return true;}
+ function canDeliverSupply(){return needsSupply()&&services.stock>0&&balances.Milo>=DELIVERY_PRICE;}
+ // Called only on confirmed physical delivery; the transaction is atomic.
+ function restock(){if(!canDeliverSupply())return false;balances.Milo-=DELIVERY_PRICE;balances.Momo+=DELIVERY_PRICE;services.stock--;services.deliveries++;pantry.beans+=12;pantry.milk+=8;pantry.cups+=12;restocks++;return true;}
+ function completeService(kind:'community'|'patrols'){services[kind]++;}
  function canBuy(name:Resident,drink:Drink){return name!=='Milo'&&Object.hasOwn(balances,name)&&Object.hasOwn(MENU,drink)&&!holds.has(name)&&balances[name]>=MENU[drink].price&&pantry.beans>0&&pantry.cups>0&&(!MENU[drink].milk||pantry.milk>0);}
  function reserveCoffee(name:Resident,drink:Drink){if(!canBuy(name,drink))return false;const price=MENU[drink].price;balances[name]-=price;pantry.beans--;pantry.cups--;if(MENU[drink].milk)pantry.milk--;holds.set(name,{drink,price});return true;}
  function refundCoffee(name:Resident){const h=holds.get(name);if(!h)return false;balances[name]+=h.price;pantry.beans++;pantry.cups++;if(MENU[h.drink].milk)pantry.milk++;holds.delete(name);return true;}
@@ -63,14 +71,15 @@ export function createCollaboration(){
    balances[d.provider]+=escrow;escrow=0;completed++;if(j.kind==='gift')gifted=true;if(d.kind==='toy')received[d.customer][d.toy]++;receipts.unshift(receipt);if(receipts.length>48)receipts.pop();
    active=null;cooldown=25;return {...receipt};
  }
- function checkpoint(){const b={...balances},p={...pantry};if(active)b[CONTRACTS[active.kind].customer]+=escrow;for(const [name,h] of holds){b[name]+=h.price;p.beans++;p.cups++;if(MENU[h.drink].milk)p.milk++;}return {balances:b,pantry:p,supplyFund,restocks,cafeRevenue,cafeSales,completed,failed,seq,gifted,receipts:receipts.map(r=>({...r})),cafeReceipts:cafeReceipts.map(r=>({...r})),received:structuredClone(received)};}
+ function checkpoint(){const b={...balances},p={...pantry};if(active)b[CONTRACTS[active.kind].customer]+=escrow;for(const [name,h] of holds){b[name]+=h.price;p.beans++;p.cups++;if(MENU[h.drink].milk)p.milk++;}return {services:{...services},balances:b,pantry:p,supplyFund,restocks,cafeRevenue,cafeSales,completed,failed,seq,gifted,receipts:receipts.map(r=>({...r})),cafeReceipts:cafeReceipts.map(r=>({...r})),received:structuredClone(received)};}
  function restore(raw:unknown){if(!raw||typeof raw!=='object')return false;const d=raw as ReturnType<typeof checkpoint>;const number=(v:unknown,max=1000000)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?Math.min(v,max):0;
  const names=Object.keys(balances) as Resident[];const valid=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
  const original=names.slice(0,5),added=names.slice(5);const legacy=!!d.balances&&added.every(n=>!Object.hasOwn(d.balances,n));const saved=legacy?original:names;
  if(!d.balances||!d.pantry||!saved.every(n=>valid(d.balances[n]))||!valid(d.supplyFund)||saved.reduce((a,n)=>a+d.balances[n],d.supplyFund)!==saved.length*200||!['beans','milk','cups'].every(k=>valid(d.pantry[k as keyof typeof pantry])))return false;
  for(const n of names){balances[n]=legacy&&added.includes(n)?200:d.balances[n];for(const t of ['bear','rustle','whizwave'] as const)received[n][t]=number(d.received?.[n]?.[t]);}
+ const svc=d.services;const prepared=number(svc?.prepared),deliveries=Math.min(prepared,number(svc?.deliveries));Object.assign(services,{prepared,deliveries,stock:Math.min(3,prepared-deliveries,number(svc?.stock)),community:number(svc?.community),patrols:number(svc?.patrols)});
  Object.assign(pantry,{beans:number(d.pantry.beans),milk:number(d.pantry.milk),cups:number(d.pantry.cups)});supplyFund=d.supplyFund;restocks=number(d.restocks);cafeRevenue=number(d.cafeRevenue);cafeSales=number(d.cafeSales);completed=number(d.completed);failed=number(d.failed);seq=number(d.seq);gifted=d.gifted===true||received.Nini.bear>0;
  receipts.splice(0,receipts.length,...(Array.isArray(d.receipts)?d.receipts.filter(r=>r&&Object.hasOwn(CONTRACTS,r.kind)&&valid(r.id)&&typeof r.evidence==='string'&&Number.isFinite(r.seconds)&&r.price===CONTRACTS[r.kind].price).slice(0,48).map(r=>({...r,evidence:r.evidence.slice(0,240)})):[]));seq=Math.max(seq,...receipts.map(r=>r.id));
  cafeReceipts.splice(0,cafeReceipts.length,...(Array.isArray(d.cafeReceipts)?d.cafeReceipts.filter(r=>r&&names.includes(r.customer)&&Object.hasOwn(MENU,r.drink)&&valid(r.id)&&Number.isFinite(r.seconds)&&r.price===MENU[r.drink].price).slice(0,32):[]));cafeSales=Math.max(cafeSales,...cafeReceipts.map(r=>r.id));active=null;escrow=0;holds.clear();cooldown=20;return true;}
- return {checkpoint,restore,request,step,canBuy,reserveCoffee,refundCoffee,settleCoffee,restock,balance,hasCoffeeHold(name:Resident){return holds.has(name);},cancelQueued(){return active?.phase==='queued'?abort():false;},snapshot():CollaborationSnapshot{return {active:active?{...active}:null,balances:{...balances},receipts:receipts.map(r=>({...r})),completed,failed,escrow,cafeEscrow:[...holds.values()].reduce((n,h)=>n+h.price,0),cafeRevenue,cafeSales,pantry:{...pantry},supplyFund,restocks,cafeReceipts:cafeReceipts.map(r=>({...r})),received:{Milo:{...received.Milo},Nini:{...received.Nini},Kiki:{...received.Kiki},Pip:{...received.Pip},Lumi:{...received.Lumi},Momo:{...received.Momo},Coco:{...received.Coco},Ollie:{...received.Ollie}}};}};
+ return {checkpoint,restore,request,step,canBuy,reserveCoffee,refundCoffee,settleCoffee,restock,needsSupply,prepareSupply,canDeliverSupply,completeService,balance,hasCoffeeHold(name:Resident){return holds.has(name);},cancelQueued(){return active?.phase==='queued'?abort():false;},snapshot():CollaborationSnapshot{return {services:{...services},active:active?{...active}:null,balances:{...balances},receipts:receipts.map(r=>({...r})),completed,failed,escrow,cafeEscrow:[...holds.values()].reduce((n,h)=>n+h.price,0),cafeRevenue,cafeSales,pantry:{...pantry},supplyFund,restocks,cafeReceipts:cafeReceipts.map(r=>({...r})),received:{Milo:{...received.Milo},Nini:{...received.Nini},Kiki:{...received.Kiki},Pip:{...received.Pip},Lumi:{...received.Lumi},Momo:{...received.Momo},Coco:{...received.Coco},Ollie:{...received.Ollie}}};}};
 }

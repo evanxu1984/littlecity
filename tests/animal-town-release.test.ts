@@ -34,6 +34,13 @@ describe('Animal Town 5.1 release checkpoint',()=>{
  for(const u of HOME_UNITS){const s=civicById(u.site)!;expect(s.floors).toBe(2);expect(town.world.blocks.get(key(s.x+u.col,u.floor+1,s.z))?.kind).toBe('house');const p=homeRoom(u),a=homePose(s,u.name,0,true)!;expect(a.x).toBeGreaterThan(p.x);expect(a.z).toBeGreaterThan(p.z);}
  expect(new Set(HOME_UNITS.map(u=>{const p=homeRoom(u);return p.x+':'+p.z;})).size).toBe(8);
  });
+ it('settles Momo supply only when low stock and a prepared batch exist, with conserved money',()=>{
+  const c=createCollaboration();expect(c.restock()).toBe(false);expect(c.prepareSupply()).toBe(true);expect(c.snapshot().services.stock).toBe(1);expect(c.restock()).toBe(false);
+  for(let i=0;i<6;i++){expect(c.reserveCoffee('Nini','latte')).toBe(true);expect(c.settleCoffee('Nini','latte',i)).toBe(true);}
+  expect(c.canDeliverSupply()).toBe(true);const before=c.snapshot();expect(c.restock()).toBe(true);const a=c.snapshot();
+  expect(a.services.stock).toBe(0);expect(a.services.deliveries).toBe(1);expect(a.balances.Momo-before.balances.Momo).toBe(24);expect(a.balances.Milo-before.balances.Milo).toBe(-24);expect(a.pantry.beans-before.pantry.beans).toBe(12);expect(c.restock()).toBe(false);
+  c.completeService('community');c.completeService('patrols');const restored=createCollaboration();expect(restored.restore(c.checkpoint())).toBe(true);expect(restored.snapshot().services).toEqual(c.snapshot().services);expect(Object.values(a.balances).reduce((n,v)=>n+v,0)+a.supplyFund).toBe(1600);
+ });
  it('refunds unfinished coffee and contracts without modifying the running simulation',()=>{
   const c=createCollaboration();expect(c.reserveCoffee('Kiki','americano')).toBe(true);expect(c.request('rustleToy')).toBe(true);
   const before=c.snapshot();const stable=c.checkpoint();expect(c.snapshot()).toEqual(before);
