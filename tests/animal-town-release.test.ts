@@ -56,6 +56,18 @@ describe('Animal Town 5.1 release checkpoint',()=>{
    expect(traveled).toBe(true);expect(delivered).toBe(true);
   }finally{vi.unstubAllGlobals();}
  });
+ it('uses a small forward-facing supply crate and persists real reception counters and notices',()=>{
+  const m=meshBounds(carriedMesh('supply-crate')),a=holdAnchor('supply-crate');
+  expect(HOLD_OF['supply-crate']).toBe('tray');expect(NOT_GROWN.has('supply-crate')).toBe(true);expect(a[2]+m.min[2]).toBeGreaterThan(.075);
+  const c=createCollaboration();c.visitorEvent('arrival',true);c.visitorEvent('arrival',false);c.visitorEvent('departure');c.completeService('community');
+  expect(c.snapshot().services).toMatchObject({arrivals:2,departures:1,welcomes:1,community:1});expect(c.snapshot().services.notice).toContain('杂货');
+  const d=createCollaboration();expect(d.restore(c.checkpoint())).toBe(true);expect(d.snapshot().services).toEqual(c.snapshot().services);
+ });
+ it('reports only actual visitor arrival and departure events at the dock',()=>{
+  const town=resolveScenario(scenario),v=createHarborVisitors();v.sync(town.dressing.nav);let arrivals=0,departures=0;
+  for(let i=0;i<4500;i++){v.step(.1,i<2200,()=>false,(a,event)=>{expect(Math.hypot(a.position.x-VISITOR_STOPS.dock.x,a.position.z-VISITOR_STOPS.dock.z)).toBeLessThan(.01);if(event==='arrival')arrivals++;else departures++;expect(departures).toBeLessThanOrEqual(arrivals);});if(i>2200&&v.snapshot().every(a=>a.completed>0&&!a.visible))break;}
+  expect(arrivals).toBeGreaterThanOrEqual(2);expect(departures).toBe(arrivals);
+ });
  it('refunds unfinished coffee and contracts without modifying the running simulation',()=>{
   const c=createCollaboration();expect(c.reserveCoffee('Kiki','americano')).toBe(true);expect(c.request('rustleToy')).toBe(true);
   const before=c.snapshot();const stable=c.checkpoint();expect(c.snapshot()).toEqual(before);

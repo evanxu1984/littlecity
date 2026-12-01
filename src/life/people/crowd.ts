@@ -38,7 +38,7 @@ import {createMinds,loadResidentMemory,type Activity,type MindSnapshot} from './
 import {readAnimalCheckpoint,count} from '@/app/animal-checkpoint';
 import {createCollaboration,CONTRACTS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, VENUE_SITES, venueCells, CAFE_STOPS, type VenueId, BREW_CONTACTS, WHIZWAVE_SPORT, SUPPLY_STOP,HARBOR } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, VENUE_SITES, venueCells, CAFE_STOPS, type VenueId, BREW_CONTACTS, WHIZWAVE_SPORT, SUPPLY_STOP,HARBOR,FERRY } from '@/core/animal-layout';
 import { CIVIC_SITES,civicAt,civicOccupant,type CivicActivity } from '@/core/civic-layout';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit, usesRustleDoor, rustleDoorOwner,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
@@ -352,6 +352,7 @@ export interface Crowd {
   checkpoint?():unknown;
   markSaved?(saved:boolean):void;
   readonly collaboration?:CollaborationSnapshot;
+  harborVisitorEvent?(id:number,event:'arrival'|'departure',x:number,z:number):void;
   requestContract?(kind:ContractKind):boolean;
   cancelContract?():boolean;
   readonly social?: SocialSnapshot;
@@ -2123,6 +2124,12 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     markSaved(saved){memorySaved=saved;},
     checkpoint(){if(!memoryEnabled)return null;return {minds:minds.all(),social:social.snapshot(),journal:journal.snapshot(),economy:collaboration.checkpoint(),studio:studio.snapshot(),lab:lab.snapshot(),outdoor:outdoor.snapshot(),drone:drone.snapshot(),photo:photography.snapshot(),cafe:{completed:cafeCompleted,counts:{...cafeCounts}},roof:{relax:relaxVisits,exhibits,last:lastExhibit,pending:[...pendingExhibits]}};},
     get collaboration(){return collaboration.snapshot();},
+    harborVisitorEvent(id,event,x,z){
+      if(!memoryEnabled||!now||!Number.isInteger(id)||id<0||id>1||!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x-FERRY.boarding.x,z-FERRY.boarding.z)>.25)return;
+      const ollie=personFor('Ollie');const greeted=event==='arrival'&&!!ollie?.visible&&ollie.mode==='linger'&&!!ollie.goal?.harborPatrol&&Math.hypot(ollie.x-x,ollie.z-z)<2.5;
+      collaboration.visitorEvent(event,greeted);
+      if(greeted&&ollie){ollie.pose='wave';ollie.poseTime=0;ollie.heading=Math.atan2(x-ollie.x,z-ollie.z);journal.record('civic',['Ollie'],'在码头迎接游客 '+(id+1),now.seconds,'waterfront');}
+    },
     requestContract(kind){return !!now&&(now.isDay||now.isDawn)&&Object.hasOwn(CONTRACTS,kind)&&contractAvailable(kind)&&collaboration.request(kind);},
     cancelContract(){return collaboration.cancelQueued();},
     get social(){return social.snapshot();},
@@ -2660,7 +2667,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             }
             p.poseTime += dt;
             p.timer -= dt;
-            if(p.goal?.harborPatrol&&p.timer<=0){p.goal.harborPatrol=false;if((time.isDay||time.isDawn)&&p.visible&&Math.hypot(p.x-HARBOR.tip.x,p.z-HARBOR.tip.z)<.55){collaboration.completeService('patrols');journal.record('civic',['Ollie'],'完成码头安全巡视',time.seconds,'waterfront');}}
+
             if (p.timer <= 0 && !p.want) {
               p.want = p.leaving ? leaveGoal(p) : nextGoal(p, time, false);
               if (!p.want) {

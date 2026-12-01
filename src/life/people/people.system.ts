@@ -622,6 +622,8 @@ function photoPose(pose:ReturnType<typeof poseOf>,stage:PhotoStage,t:number):voi
  if(stage==='shoot'){pose.armR+=.02*Math.sin(t*Math.PI*10);}
 }
 function draw(p: Person, d: Drawn, stage: LifeStage, gust: boolean, seconds=0): void {
+  // Render-only carried goods, not a generic engine errand. The physical delivery controls their lifetime.
+  if(p.id==='animal-town:Momo'&&p.goal?.supplyDelivery&&(p.mode==='walk'||p.mode==='linger')&&p.visible)p={...p,load:'supply-crate',carrying:true};
   // At the water or the map's edge people climb up into view or step down out of it; elsewhere they fade.
   const edge = p.edgeX !== 0 || p.edgeZ !== 0;
   const visible = p.visible && !p.inCloud && p.fade > (edge ? 0.001 : 0.02);
@@ -1027,7 +1029,7 @@ export default defineSystem<State>({
     sky.rain = weatherOf(signals).rain;
     sky.cold = seasonOf(signals).cold;
     state.town.step(dt, signals.time);
-    state.tourists.step(dt,signals.time.isDay||signals.time.isDawn,(x,z)=>state.crowd.people.some(p=>p.visible&&Math.abs(p.y-.8)<.25&&Math.hypot(p.x-x,p.z-z)<.26));
+    state.tourists.step(dt,signals.time.isDay||signals.time.isDawn,(x,z)=>state.crowd.people.some(p=>p.visible&&Math.abs(p.y-.8)<.25&&Math.hypot(p.x-x,p.z-z)<.26),(visitor,event)=>state.crowd.harborVisitorEvent?.(visitor.id,event,visitor.position.x,visitor.position.z));
     updateHarborArt(state.harbor,ctx.stage,state.harborPresent,state.sportPresent,state.tourists.snapshot(),signals.time.seconds,state.crowd.outdoor);
     updateLabRobot(state,ctx.stage,state.crowd.lab,signals.time.seconds);
     updateDrone(state,ctx.stage,state.crowd.drone,signals.time.seconds);

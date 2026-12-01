@@ -22,16 +22,16 @@ export function createHarborVisitors(){
  let graph:NavGraph|null=null;
  const agents=plans.map((_,id)=>({id,visible:false,moving:false,heading:0,position:{x:0,y:0,z:0},stride:0,stop:'dock' as VisitorStop,completed:0,leg:0,at:0,route:[] as VisitorPoint[],wait:3+id*22}));
  function sync(nav:NavGraph|null){if(graph===nav)return;graph=nav;for(const a of agents){a.visible=false;a.moving=false;a.leg=0;a.at=0;a.route=[];a.wait=3+a.id*22;}}
- function step(dt:number,day:boolean,occupied:(x:number,z:number,id:number)=>boolean=()=>false){
+ function step(dt:number,day:boolean,occupied:(x:number,z:number,id:number)=>boolean=()=>false,onEvent?:(visitor:Visitor,event:'arrival'|'departure')=>void){
   if(!graph)return;const t=Math.min(.2,Math.max(0,dt));
   for(const a of agents){const plan=plans[a.id]!;a.moving=false;
    if(a.wait>0){a.wait=Math.max(0,a.wait-t);continue;}
    if(!a.visible){if(!day)continue;const r=visitorRoute(graph,'dock',plan[1]!);if(!r||r.length<2)continue;
     if(occupied(r[0]!.x,r[0]!.z,a.id)||agents.some(b=>b!==a&&b.visible&&Math.hypot(b.position.x-r[0]!.x,b.position.z-r[0]!.z)<.45))continue;
-    a.visible=true;a.position={...r[0]!};a.stop='dock';a.leg=1;a.route=r;a.at=1;
+    a.visible=true;a.position={...r[0]!};a.stop='dock';a.leg=1;a.route=r;a.at=1;onEvent?.(a,'arrival');
    }
    const p=a.route[a.at];
-   if(!p){a.stop=plan[a.leg]!;if(a.stop==='dock'){a.visible=false;a.completed++;a.wait=38+a.id*12;continue;}
+   if(!p){a.stop=plan[a.leg]!;if(a.stop==='dock'){onEvent?.(a,'departure');a.visible=false;a.completed++;a.wait=38+a.id*12;continue;}
     // Visitors leave by the pier after dusk, not by vanishing in the street.
     const leg=day?a.leg+1:plan.length-1;const r=visitorRoute(graph,a.stop,plan[leg]!);
     if(!r){a.wait=2;continue;}a.leg=leg;a.route=r;a.at=1;if(a.stop==='sport')a.heading=0;a.wait=day?(a.stop==='sport'?14:6+a.id*2):0;continue;

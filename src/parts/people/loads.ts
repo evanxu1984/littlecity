@@ -43,7 +43,7 @@ import { drawLoot, type Loot } from './loot';
  * L66, a picnic (picnic.ts):
  *   blanket-n       a checked blanket rolled up, on the shoulder
  */
-export type Load = 'sack' | 'tray' | 'loaf' | 'bucket' | 'fish' | 'fishes' | 'ladder' | 'hod' | 'crate' | 'lantern' | 'basket' | 'washing' | 'sheaf' | 'petals' | 'bouquet' | 'barrel' | 'cart' | 'cart-1' | 'cart-2' | 'cart-3' | 'scythe' | 'trestle' | 'lantern-pole' | 'icecart' | 'cone' | `blanket-${0 | 1 | 2 | 3}` | BeachLoad | Loot;
+export type Load = 'supply-crate' | 'sack' | 'tray' | 'loaf' | 'bucket' | 'fish' | 'fishes' | 'ladder' | 'hod' | 'crate' | 'lantern' | 'basket' | 'washing' | 'sheaf' | 'petals' | 'bouquet' | 'barrel' | 'cart' | 'cart-1' | 'cart-2' | 'cart-3' | 'scythe' | 'trestle' | 'lantern-pole' | 'icecart' | 'cone' | `blanket-${0 | 1 | 2 | 3}` | BeachLoad | Loot;
 
 /** The six canvas colours (beach.ts CANVAS_COLOURS) and four pail colours. */
 type Canvas = 0 | 1 | 2 | 3 | 4 | 5;
@@ -149,6 +149,12 @@ function drawLoadAt(b: MeshBuilder, kind: Load): void {
       b.box([0.03, 0, -0.07], [0.04, 0.05, 0.07]);
       b.setInk('bricks').setColor('#c4583f').setPattern(PATTERN.brick);
       b.box([-0.03, 0.012, -0.06], [0.03, 0.05, 0.06]);
+      break;
+    case 'supply-crate':
+      // Small reusable grocery box, clear of the torso; no camera-dependent enlargement.
+      b.setInk('supply').setColor('#b69b73').box([-.075,0,-.04],[.075,.070,.04]);
+      b.setColor('#e4cfad').box([-.078,.07,-.043],[.078,.080,.043]);
+      b.setColor('#729887').box([-.026,.02,.040],[.026,.056,.043]);
       break;
     case 'crate':
       b.setInk('crate').setColor('#cf8a43').setPattern(PATTERN.planks);
@@ -276,6 +282,7 @@ export const HOLD_OF: Readonly<Record<Load, Hold>> = {
   ...(Object.fromEntries(BEACH_LOADS.map((k) => [k, BEACH_HOLD(k)])) as Record<BeachLoad, Hold>),
   sack: 'shoulder',
   crate: 'shoulder',
+  'supply-crate':'tray',
   sheaf: 'shoulder',
   ladder: 'shoulder',
   hod: 'shoulderL',
@@ -314,7 +321,7 @@ export const HOLD_OF: Readonly<Record<Load, Hold>> = {
   candlestick: 'high',
 };
 /** Loads drawn at their own size whatever the camera's distance (they are big enough, or would swamp their carrier). */
-export const NOT_GROWN: ReadonlySet<Load> = new Set<Load>(['tray','icecart', 'cart', 'cart-1', 'cart-2', 'cart-3', ...BEACH_LOADS.filter((k) => k.startsWith('parasol-open-'))]);
+export const NOT_GROWN: ReadonlySet<Load> = new Set<Load>(['supply-crate','tray','icecart', 'cart', 'cart-1', 'cart-2', 'cart-3', ...BEACH_LOADS.filter((k) => k.startsWith('parasol-open-'))]);
 /** Loads heavy enough that their carrier leans into them and walks slower. */
 export const HEAVY: ReadonlySet<Load> = new Set<Load>(['trestle', 'sack', 'crate', 'sheaf', 'hod', 'fish', 'bucket', 'washing', 'ladder', 'barrel', 'cart-2', 'cart-3', 'chest']);
 
@@ -341,6 +348,7 @@ const HOLD: Record<Load, Mat4Like> = {
   // Lying fore and aft along the shoulder.
   sack: multiply(translation(0.075, 0.3, -0.14), rotX(Math.PI / 2)),
   crate: translation(0.07, 0.26, 0),
+  'supply-crate':translation(...TRAY_AT),
   sheaf: multiply(translation(0.07, 0.27, -0.12), rotX(Math.PI / 2 - 0.4)),
   ladder: translation(0.1, 0.3, 0.02),
   hod: translation(-0.085, 0.28, -0.01),
@@ -408,6 +416,7 @@ export function carriedMesh(kind: Load): MeshData {
         for (const x of [-0.19, 0.19]) b.box([x - 0.003, 0.11, -0.003], [x + 0.003, 0.26, 0.003]);
         for (const x of [-0.19, 0.19]) b.at(translation(x, 0.02, 0), () => drawLoad(b, kind, 1.3));
       } else if (kind==='tray') drawBreadTray(b);
+      else if (kind==='supply-crate') drawLoadAt(b,kind);
       else if (isBeach(kind)) drawLoadAt(b, kind);
       else if (kind === 'ladder') drawLoad(b, kind, 1.25);
       else if (HOLD_OF[kind] === 'push') drawLoad(b, kind, 1.15);
