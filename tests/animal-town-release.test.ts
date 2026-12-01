@@ -6,7 +6,7 @@ import {meshBounds} from '@/gen/mesh';
 import {HOLD_OF,holdAnchor,carriedMesh,NOT_GROWN} from '@/parts/people/loads';
 import {toolMesh} from '@/parts/people/extras';
 import {createHarborVisitors,visitorRoute} from '@/life/people/harbor-visitors';
-import {harborFerryMesh,practiceBallPosition} from '@/render/harbor-life';
+import {harborFerryMesh,practiceBallPosition,badmintonNetMesh,shuttlePosition} from '@/render/harbor-life';
 import {createLab,robotPath,LAB_HOME,LAB_DEST} from '@/life/people/ai-lab';
 import {createCrowd} from '@/life/people/crowd';
 import {readAnimalCheckpoint,writeAnimalCheckpoint,migratePristineLayout,ANIMAL_LAYOUT_BACKUP_KEY,ANIMAL_SAVE_KEY} from '@/app/animal-checkpoint';
@@ -245,6 +245,18 @@ describe('Animal Town actual map integration',()=>{
   expect(o.request('Pip','sport')).toBe(true);o.step(2,true,false,true,true,true);o.step(.1,true,false,false,true,true);expect(o.snapshot().sports).toBe(1);
   for(let t=0;t<16;t+=.05){const p=practiceBallPosition(t);expect(p.x).toBeGreaterThan(WHIZWAVE_SPORT.host.x);expect(p.x).toBeLessThan(WHIZWAVE_SPORT.guest.x);expect(p.y).toBeGreaterThan(1.1);}
  });
+ it('reserves rental fees, refunds interruption and settles a completed badminton activity exactly once',()=>{
+  const c=createCollaboration(),o=createOutdoor();o.step(.1,true,true,false,false,true);
+  expect(c.reserveRental('Nini','badminton')).toBe(true);expect(c.snapshot().rentalEscrow).toBe(8);expect(c.snapshot().balances.Nini).toBe(192);
+  expect(o.request('Nini','badminton',true)).toBe(true);o.step(5,true,false,true,false,true);expect(o.snapshot().badminton).toBe(0);
+  expect(o.cancel()).toBe(true);expect(c.finishRental(false)).toBe(true);expect(c.snapshot().balances.Nini).toBe(200);
+  expect(c.reserveRental('Pip','badminton')).toBe(true);expect(o.request('Pip','badminton',true)).toBe(true);
+  const saved=createCollaboration();expect(saved.restore(c.checkpoint())).toBe(true);expect(saved.snapshot().balances.Pip).toBe(200);
+  o.step(10,true,false,true,true,true);expect(o.snapshot().active).toBe(true);o.step(10,true,false,true,true,true);
+  expect(o.snapshot().badminton).toBe(1);expect(c.finishRental(true)).toBe(true);expect(c.finishRental(true)).toBe(false);
+  const a=c.snapshot();expect(a.services.rentals).toBe(1);expect(a.services.rentalRevenue).toBe(8);expect(a.balances.Kiki).toBe(208);expect(a.balances.Pip).toBe(192);
+  const m=meshBounds(badmintonNetMesh());expect(m.max[1]).toBeGreaterThan(.58);expect(shuttlePosition(.775).y).toBeGreaterThan(.81+m.max[1]);
+ });
  it('circulates two staggered visitors from the dock and returns both by the ground graph',()=>{
   const town=resolveScenario(scenario),nav=town.dressing.nav;
   for(const stop of ['outdoor','sport','cafe','square'] as const)expect(visitorRoute(nav,'dock',stop),stop).not.toBeNull();
@@ -342,7 +354,7 @@ describe('Animal Town actual map integration',()=>{
      if(i%50===0){for(const p of c.people)expect([p.x,p.y,p.z].every(Number.isFinite)).toBe(true);}
    }
    const data=c.checkpoint?.();expect(data).toBeTruthy();const ledger=c.collaboration!;
-   expect(Object.values(ledger.balances).reduce((a,b)=>a+b,0)+ledger.escrow+ledger.cafeEscrow+ledger.supplyFund).toBe(1600);
+   expect(Object.values(ledger.balances).reduce((a,b)=>a+b,0)+ledger.escrow+ledger.cafeEscrow+ledger.rentalEscrow+ledger.supplyFund).toBe(1600);
   }finally{vi.unstubAllGlobals();}
  });
 });

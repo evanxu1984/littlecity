@@ -3,6 +3,7 @@
 import type {Resident,MeetingSite} from './social';
 import {MENU,type Drink} from './rustle';
 import type {Toy} from './studio';
+import {SPORT_FEE} from './whizwave';
 import type {PhotoSite} from './photography';
 export const CONTRACTS={
  lab:{label:'Rustle 机器人巡检',provider:'Nini',customer:'Milo',price:36,kind:'lab',site:'rustle'},
@@ -19,9 +20,9 @@ export type ContractPhase='queued'|'working'|'delivery';
 export interface Contract {id:number;kind:ContractKind;phase:ContractPhase;baseline:number;age:number;}
 export interface Receipt {id:number;kind:ContractKind;seconds:number;evidence:string;price:number;}
 export interface CafeReceipt {id:number;customer:Resident;drink:Drink;price:number;seconds:number;}
-export interface TownServices {stock:number;prepared:number;deliveries:number;community:number;patrols:number;welcomes:number;arrivals:number;departures:number;notice:string;}
+export interface TownServices {stock:number;prepared:number;deliveries:number;community:number;patrols:number;welcomes:number;arrivals:number;departures:number;notice:string;rentals:number;rentalRevenue:number;}
 export const WHOLESALE_COST=12,DELIVERY_PRICE=24;
-export interface CollaborationSnapshot {services:TownServices;active:Contract|null;balances:Record<Resident,number>;receipts:Receipt[];completed:number;failed:number;escrow:number;cafeEscrow:number;cafeRevenue:number;cafeSales:number;pantry:{beans:number;milk:number;cups:number};supplyFund:number;restocks:number;cafeReceipts:CafeReceipt[];received:Record<Resident,Record<Toy,number>>;}
+export interface CollaborationSnapshot {services:TownServices;active:Contract|null;balances:Record<Resident,number>;receipts:Receipt[];completed:number;failed:number;escrow:number;cafeEscrow:number;rentalEscrow:number;cafeRevenue:number;cafeSales:number;pantry:{beans:number;milk:number;cups:number};supplyFund:number;restocks:number;cafeReceipts:CafeReceipt[];received:Record<Resident,Record<Toy,number>>;}
 export interface ContractPorts {
  available:(kind:ContractKind)=>boolean;
  demand?:(kind:ContractKind)=>number;
@@ -36,7 +37,10 @@ export function createCollaboration(){
  const receipts:Receipt[]=[],cafeReceipts:CafeReceipt[]=[];
  const holds=new Map<Resident,{drink:Drink;price:number}>();let cafeRevenue=0,cafeSales=0,supplyFund=0,restocks=0;
  const pantry={beans:12,milk:8,cups:12};
- const services:TownServices={stock:0,prepared:0,deliveries:0,community:0,patrols:0,welcomes:0,arrivals:0,departures:0,notice:'社区公告尚未更新'};
+ const services:TownServices={stock:0,prepared:0,deliveries:0,community:0,patrols:0,welcomes:0,arrivals:0,departures:0,notice:'社区公告尚未更新',rentals:0,rentalRevenue:0};
+ let rental:{guest:Resident;fee:number}|null=null;
+ function reserveRental(guest:Resident,kind:keyof typeof SPORT_FEE){const fee=SPORT_FEE[kind];if(rental||guest==='Kiki'||!Object.hasOwn(balances,guest)||!fee||balances[guest]<fee)return false;balances[guest]-=fee;rental={guest,fee};return true;}
+ function finishRental(completed:boolean){if(!rental)return false;const {guest,fee}=rental;rental=null;if(completed){balances.Kiki+=fee;services.rentals++;services.rentalRevenue+=fee;}else balances[guest]+=fee;return true;}
  function needsSupply(){return pantry.beans<4||pantry.milk<3||pantry.cups<4;}
  function prepareSupply(){if(services.stock>=3||balances.Momo<WHOLESALE_COST)return false;balances.Momo-=WHOLESALE_COST;supplyFund+=WHOLESALE_COST;services.stock++;services.prepared++;return true;}
  function canDeliverSupply(){return needsSupply()&&services.stock>0&&balances.Milo>=DELIVERY_PRICE;}
@@ -72,15 +76,15 @@ export function createCollaboration(){
    balances[d.provider]+=escrow;escrow=0;completed++;if(j.kind==='gift')gifted=true;if(d.kind==='toy')received[d.customer][d.toy]++;receipts.unshift(receipt);if(receipts.length>48)receipts.pop();
    active=null;cooldown=25;return {...receipt};
  }
- function checkpoint(){const b={...balances},p={...pantry};if(active)b[CONTRACTS[active.kind].customer]+=escrow;for(const [name,h] of holds){b[name]+=h.price;p.beans++;p.cups++;if(MENU[h.drink].milk)p.milk++;}return {services:{...services},balances:b,pantry:p,supplyFund,restocks,cafeRevenue,cafeSales,completed,failed,seq,gifted,receipts:receipts.map(r=>({...r})),cafeReceipts:cafeReceipts.map(r=>({...r})),received:structuredClone(received)};}
+ function checkpoint(){const b={...balances},p={...pantry};if(active)b[CONTRACTS[active.kind].customer]+=escrow;if(rental)b[rental.guest]+=rental.fee;for(const [name,h] of holds){b[name]+=h.price;p.beans++;p.cups++;if(MENU[h.drink].milk)p.milk++;}return {services:{...services},balances:b,pantry:p,supplyFund,restocks,cafeRevenue,cafeSales,completed,failed,seq,gifted,receipts:receipts.map(r=>({...r})),cafeReceipts:cafeReceipts.map(r=>({...r})),received:structuredClone(received)};}
  function restore(raw:unknown){if(!raw||typeof raw!=='object')return false;const d=raw as ReturnType<typeof checkpoint>;const number=(v:unknown,max=1000000)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0?Math.min(v,max):0;
  const names=Object.keys(balances) as Resident[];const valid=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0;
  const original=names.slice(0,5),added=names.slice(5);const legacy=!!d.balances&&added.every(n=>!Object.hasOwn(d.balances,n));const saved=legacy?original:names;
  if(!d.balances||!d.pantry||!saved.every(n=>valid(d.balances[n]))||!valid(d.supplyFund)||saved.reduce((a,n)=>a+d.balances[n],d.supplyFund)!==saved.length*200||!['beans','milk','cups'].every(k=>valid(d.pantry[k as keyof typeof pantry])))return false;
  for(const n of names){balances[n]=legacy&&added.includes(n)?200:d.balances[n];for(const t of ['bear','rustle','whizwave'] as const)received[n][t]=number(d.received?.[n]?.[t]);}
- const svc=d.services;const prepared=number(svc?.prepared),deliveries=Math.min(prepared,number(svc?.deliveries));Object.assign(services,{prepared,deliveries,stock:Math.min(3,prepared-deliveries,number(svc?.stock)),community:number(svc?.community),patrols:number(svc?.patrols),arrivals:number(svc?.arrivals),departures:number(svc?.departures),welcomes:Math.min(number(svc?.arrivals),number(svc?.welcomes)),notice:typeof svc?.notice==='string'?svc.notice.slice(0,160):'社区公告尚未更新'});
+ const svc=d.services;const prepared=number(svc?.prepared),deliveries=Math.min(prepared,number(svc?.deliveries));Object.assign(services,{prepared,deliveries,stock:Math.min(3,prepared-deliveries,number(svc?.stock)),community:number(svc?.community),patrols:number(svc?.patrols),arrivals:number(svc?.arrivals),departures:number(svc?.departures),welcomes:Math.min(number(svc?.arrivals),number(svc?.welcomes)),notice:typeof svc?.notice==='string'?svc.notice.slice(0,160):'社区公告尚未更新',rentals:number(svc?.rentals),rentalRevenue:number(svc?.rentalRevenue)});
  Object.assign(pantry,{beans:number(d.pantry.beans),milk:number(d.pantry.milk),cups:number(d.pantry.cups)});supplyFund=d.supplyFund;restocks=number(d.restocks);cafeRevenue=number(d.cafeRevenue);cafeSales=number(d.cafeSales);completed=number(d.completed);failed=number(d.failed);seq=number(d.seq);gifted=d.gifted===true||received.Nini.bear>0;
  receipts.splice(0,receipts.length,...(Array.isArray(d.receipts)?d.receipts.filter(r=>r&&Object.hasOwn(CONTRACTS,r.kind)&&valid(r.id)&&typeof r.evidence==='string'&&Number.isFinite(r.seconds)&&r.price===CONTRACTS[r.kind].price).slice(0,48).map(r=>({...r,evidence:r.evidence.slice(0,240)})):[]));seq=Math.max(seq,...receipts.map(r=>r.id));
- cafeReceipts.splice(0,cafeReceipts.length,...(Array.isArray(d.cafeReceipts)?d.cafeReceipts.filter(r=>r&&names.includes(r.customer)&&Object.hasOwn(MENU,r.drink)&&valid(r.id)&&Number.isFinite(r.seconds)&&r.price===MENU[r.drink].price).slice(0,32):[]));cafeSales=Math.max(cafeSales,...cafeReceipts.map(r=>r.id));active=null;escrow=0;holds.clear();cooldown=20;return true;}
- return {checkpoint,restore,request,step,canBuy,reserveCoffee,refundCoffee,settleCoffee,restock,needsSupply,prepareSupply,canDeliverSupply,completeService,visitorEvent,balance,hasCoffeeHold(name:Resident){return holds.has(name);},cancelQueued(){return active?.phase==='queued'?abort():false;},snapshot():CollaborationSnapshot{return {services:{...services},active:active?{...active}:null,balances:{...balances},receipts:receipts.map(r=>({...r})),completed,failed,escrow,cafeEscrow:[...holds.values()].reduce((n,h)=>n+h.price,0),cafeRevenue,cafeSales,pantry:{...pantry},supplyFund,restocks,cafeReceipts:cafeReceipts.map(r=>({...r})),received:{Milo:{...received.Milo},Nini:{...received.Nini},Kiki:{...received.Kiki},Pip:{...received.Pip},Lumi:{...received.Lumi},Momo:{...received.Momo},Coco:{...received.Coco},Ollie:{...received.Ollie}}};}};
+ cafeReceipts.splice(0,cafeReceipts.length,...(Array.isArray(d.cafeReceipts)?d.cafeReceipts.filter(r=>r&&names.includes(r.customer)&&Object.hasOwn(MENU,r.drink)&&valid(r.id)&&Number.isFinite(r.seconds)&&r.price===MENU[r.drink].price).slice(0,32):[]));cafeSales=Math.max(cafeSales,...cafeReceipts.map(r=>r.id));active=null;escrow=0;rental=null;holds.clear();cooldown=20;return true;}
+ return {checkpoint,restore,request,step,canBuy,reserveCoffee,refundCoffee,settleCoffee,restock,needsSupply,prepareSupply,canDeliverSupply,completeService,visitorEvent,reserveRental,finishRental,balance,hasCoffeeHold(name:Resident){return holds.has(name);},cancelQueued(){return active?.phase==='queued'?abort():false;},snapshot():CollaborationSnapshot{return {services:{...services},active:active?{...active}:null,balances:{...balances},receipts:receipts.map(r=>({...r})),completed,failed,escrow,cafeEscrow:[...holds.values()].reduce((n,h)=>n+h.price,0),rentalEscrow:rental?.fee??0,cafeRevenue,cafeSales,pantry:{...pantry},supplyFund,restocks,cafeReceipts:cafeReceipts.map(r=>({...r})),received:{Milo:{...received.Milo},Nini:{...received.Nini},Kiki:{...received.Kiki},Pip:{...received.Pip},Lumi:{...received.Lumi},Momo:{...received.Momo},Coco:{...received.Coco},Ollie:{...received.Ollie}}};}};
 }

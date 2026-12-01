@@ -34,12 +34,16 @@ function sportsMarker():MeshData{
 }
 let practiceBall:MeshData|undefined;
 export function practiceBallPosition(seconds:number){const t=Math.max(0,seconds)%2,reverse=Math.floor(Math.max(0,seconds)/2)%2===1,a=reverse?WHIZWAVE_SPORT.guest:WHIZWAVE_SPORT.host,b=reverse?WHIZWAVE_SPORT.host:WHIZWAVE_SPORT.guest,dir=Math.sign(b.x-a.x),u=Math.max(0,Math.min(1,(t-.35)/.85));return {x:a.x+dir*.20+(b.x-a.x-dir*.40)*u,y:.8+.37+.20*Math.sin(Math.PI*u),z:a.z};}
-export interface HarborArt {ball?:InstanceHandle;boat?:InstanceHandle;gear?:InstanceHandle;visitors?:{handles:InstanceHandle[];look:Look}[]}
+let netMesh:MeshData|undefined,shuttleMesh:MeshData|undefined;
+export function badmintonNetMesh(){if(netMesh)return netMesh;const b=new MeshBuilder({ink:'portable Whizwave net'});for(const z of [-.8,.8]){box(b,'#486f67',0,0,z,.04,.59,.04);box(b,'#647b72',0,0,z,.18,.035,.13);}for(let i=0;i<=16;i++)box(b,'#dce5d9',0,.32,-.8+i*.1,.008,.25,.008);for(let i=0;i<=5;i++)box(b,'#dce5d9',0,.32+i*.05,0,.008,.008,1.6);box(b,'#f2e7ce',0,.57,0,.035,.025,1.64);return netMesh=b.build();}
+export function shuttlePosition(seconds:number){const p=practiceBallPosition(seconds),u=Math.max(0,Math.min(1,((Math.max(0,seconds)%2)-.35)/.85));return {...p,y:1.42+.36*Math.sin(Math.PI*u)};}
+export interface HarborArt {net?:InstanceHandle;shuttle?:InstanceHandle;ball?:InstanceHandle;boat?:InstanceHandle;gear?:InstanceHandle;visitors?:{handles:InstanceHandle[];look:Look}[]}
 export function updateHarborArt(art:HarborArt,stage:LifeStage,present:boolean,sport:boolean,visitors:Visitor[],seconds:number,outing?:OutdoorSnapshot){
  const matrix=(x:number,y:number,z:number,yaw:number)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return [c,0,-s,0,0,1,0,0,s,0,c,0,x,y,z,1];};
  if(present){const m=matrix(FERRY.x,SEA_Y+.012*Math.sin(seconds*1.5),FERRY.z,FERRY.yaw);art.boat??=stage.spawnMesh(harborFerryMesh(),m);art.boat.setMatrix(m);art.boat.setVisible(true);}else art.boat?.setVisible(false);
  if(sport){const m=matrix(WHIZWAVE_SPORT.x+3.55,.83,WHIZWAVE_SPORT.z+.15,0);art.gear??=stage.spawnMesh(sportsMarker(),m);art.gear.setMatrix(m);art.gear.setVisible(true);}else art.gear?.setVisible(false);
  if(sport&&outing?.kind==='sport'&&outing.active){if(!practiceBall){const b=new MeshBuilder({ink:'practice basketball'});b.setColor('#c98748').lathe(Array.from({length:13},(_,i)=>[.083*Math.sin(i*Math.PI/12),-.083*Math.cos(i*Math.PI/12)] as const),{segments:16});practiceBall=b.build();}const p=practiceBallPosition(outing.sportSeconds),m=matrix(p.x,p.y,p.z,0);art.ball??=stage.spawnMesh(practiceBall,m);art.ball.setMatrix(m);art.ball.setVisible(true);}else art.ball?.setVisible(false);
+ if(sport&&outing?.kind==='badminton'&&outing.active){const m=matrix((WHIZWAVE_SPORT.host.x+WHIZWAVE_SPORT.guest.x)/2,.81,WHIZWAVE_SPORT.host.z,0);art.net??=stage.spawnMesh(badmintonNetMesh(),m);art.net.setMatrix(m);art.net.setVisible(true);if(!shuttleMesh){const b=new MeshBuilder({ink:'shuttlecock'});b.setColor('#eadbc0').lathe([[0,0],[.025,0],[.025,.025],[.043,.085],[.033,.085],[.014,.025],[0,.025]],{segments:12});shuttleMesh=b.build();}const p=shuttlePosition(outing.sportSeconds),s=matrix(p.x,p.y,p.z,0);art.shuttle??=stage.spawnMesh(shuttleMesh,s);art.shuttle.setMatrix(s);art.shuttle.setVisible(true);}else{art.net?.setVisible(false);art.shuttle?.setVisible(false);}
  art.visitors??=[];
  for(const v of visitors){
    let d=art.visitors[v.id];if(!present||!v.visible){for(const h of d?.handles??[])h.setVisible(false);continue;}
@@ -51,4 +55,4 @@ export function updateHarborArt(art:HarborArt,stage:LifeStage,present:boolean,sp
    for(let i=0;i<5;i++){const m=new Float32Array(16);for(let j=0;j<4;j++){const k=i*16+j*4,x=local[k]!,y=local[k+1]!,z=local[k+2]!;m[j*4]=c*x+s*z+(j===3?v.position.x:0);m[j*4+1]=d.look.scale*y+(j===3?v.position.y:0);m[j*4+2]=-s*x+c*z+(j===3?v.position.z:0);m[j*4+3]=j===3?1:0;}d.handles[i]!.setMatrix(m);d.handles[i]!.setVisible(true);}
  }
 }
-export function disposeHarborArt(art:HarborArt){art.ball?.release();art.boat?.release();art.gear?.release();for(const d of art.visitors??[])for(const h of d.handles)h.release();}
+export function disposeHarborArt(art:HarborArt){art.net?.release();art.shuttle?.release();art.ball?.release();art.boat?.release();art.gear?.release();for(const d of art.visitors??[])for(const h of d.handles)h.release();}

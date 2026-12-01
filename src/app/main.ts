@@ -549,18 +549,21 @@ const outdoorStatus=document.createElement('div');outdoorStatus.style.whiteSpace
 const outdoorProgress=document.createElement('progress');outdoorProgress.max=1;outdoorProgress.style.width='100%';outdoorProgress.style.accentColor='#67967d';
 const outdoorGuest=document.createElement('select');outdoorGuest.setAttribute('aria-label','露营同行居民');
 for(const name of ['Nini','Pip','Lumi']){const o=document.createElement('option');o.value=name;o.textContent=name;outdoorGuest.append(o);}
-const outdoorSport=document.createElement('button');outdoorSport.textContent='邀请篮球练习';
+const outdoorSport=document.createElement('button');outdoorSport.textContent='篮球练习 · 6 币';
+const outdoorBadminton=document.createElement('button');outdoorBadminton.textContent='羽毛球练习 · 8 币';
+const outdoorCoffee=document.createElement('input');outdoorCoffee.type='checkbox';outdoorCoffee.checked=true;const outdoorCoffeeLabel=document.createElement('label');outdoorCoffeeLabel.append(outdoorCoffee,' 运动后去 Rustle 喝咖啡（另付咖啡费用）');
 const outdoorInvite=document.createElement('button'),outdoorCancel=document.createElement('button'),outdoorCamp=document.createElement('button');
 outdoorInvite.textContent='邀请一起露营';outdoorCancel.textContent='取消活动';outdoorCamp.textContent='查看滨水营地';
-for(const el of [outdoorGuest,outdoorInvite,outdoorSport,outdoorCancel,outdoorCamp])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #b5c6ad',borderRadius:'6px',padding:'5px',color:'#3d5e4b',background:'#f3f7e9',font:'12px system-ui'});
-for(const el of [outdoorInvite,outdoorSport,outdoorCancel,outdoorCamp])el.type='button';
+for(const el of [outdoorGuest,outdoorInvite,outdoorSport,outdoorBadminton,outdoorCancel,outdoorCamp])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #b5c6ad',borderRadius:'6px',padding:'5px',color:'#3d5e4b',background:'#f3f7e9',font:'12px system-ui'});
+for(const el of [outdoorInvite,outdoorSport,outdoorBadminton,outdoorCancel,outdoorCamp])el.type='button';
 const outdoorFeedback=document.createElement('div');outdoorFeedback.setAttribute('aria-live','polite');
 outdoorTitle.addEventListener('click',()=>{outdoorBody.hidden=!outdoorBody.hidden;photoBody.hidden=true;rustleBody.hidden=true;labBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!outdoorBody.hidden)view.setCamera({target:[27,1.5,26],zoom:8.5,pitch:35});});
 outdoorInvite.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as import('@/life/people/whizwave').Guest);outdoorFeedback.textContent=ok?'已安排，等待两位居民到营地集合。':'暂时无法安排：居民忙碌、天色已晚或道路不通。';});
-outdoorSport.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as import('@/life/people/whizwave').Guest,'sport');outdoorFeedback.textContent=ok?'已安排，等待两位居民到运动场集合。':'暂时无法安排：居民忙碌、天色已晚或道路不通。';if(ok){followingCast=false;view.setCamera({target:[25,1,30.5],zoom:7,pitch:40});}});
+outdoorSport.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as import('@/life/people/whizwave').Guest,'sport',outdoorCoffee.checked);outdoorFeedback.textContent=ok?'已安排，等待两位居民到运动场集合。':'暂时无法安排：居民忙碌、天色已晚或道路不通。';if(ok){followingCast=false;view.setCamera({target:[25,1,30.5],zoom:7,pitch:40});}});
+outdoorBadminton.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as import('@/life/people/whizwave').Guest,'badminton',outdoorCoffee.checked);outdoorFeedback.textContent=ok?'已预约球拍，等待居民集合。':'暂不可预约：余额不足、居民忙碌或道路不通。';if(ok){followingCast=false;view.setCamera({target:[25,1,30.5],zoom:7,pitch:40});}});
 outdoorCancel.addEventListener('click',()=>{outdoorFeedback.textContent=crowdOf(view.stage)?.cancelOuting?.()?'活动已取消。':'当前没有活动。';});
 outdoorCamp.addEventListener('click',()=>{followingCast=false;view.setCamera({target:[29,1.35,28.4],zoom:8.5,pitch:35});});
-outdoorBody.append(outdoorStatus,outdoorProgress,outdoorGuest,outdoorInvite,outdoorSport,outdoorCancel,outdoorCamp,outdoorFeedback);outdoorPanel.append(outdoorTitle,outdoorBody);
+outdoorBody.append(outdoorStatus,outdoorProgress,outdoorGuest,outdoorInvite,outdoorSport,outdoorBadminton,outdoorCoffeeLabel,outdoorCancel,outdoorCamp,outdoorFeedback);outdoorPanel.append(outdoorTitle,outdoorBody);
 const studioPanel=document.createElement('section');
 Object.assign(studioPanel.style,{padding:'8px 10px',background:'#f5eff8ee',color:'#654c72',borderRadius:'11px',boxShadow:'0 2px 8px #0002',font:'12px/1.45 system-ui',pointerEvents:'auto'});
 const studioTitle=document.createElement('button');studioTitle.type='button';studioTitle.textContent='🧸 Studio';
@@ -805,7 +808,7 @@ menuButton('📷 小镇相册',()=>showTownSheet('photo'));
 menuButton('📖 小镇日记',()=>showTownSheet('journal'));
 menuButton('保存小镇进度',()=>{const ok=saveAnimalNow();ui?.feedback.toast(ok?'小镇进度已保存。':'暂时无法保存，请稍后重试。');closeTownSheet();});
 menuButton('🌿 沉浸陪伴',()=>showTownSheet('companion'));
-const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.4.2 Community Life';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
+const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.4.3 Outdoor & Coffee';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
 menuButton('🌙 夜景观察',()=>{setInterior(0);followingCast=false;signals.glideTime('night');view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
 menuButton('🌇 黄昏观察',()=>{setInterior(0);followingCast=false;signals.glideTime('dusk');closeTownSheet();});
@@ -831,9 +834,10 @@ let outdoorText='';
 function updateOutdoor():void{
  const o=crowdOf(view.stage)?.outdoor;if(!o)return;
  const roof=crowdOf(view.stage)?.roofActivities;
- const text=o.phase+'\n装备套装 '+o.prepared+' · 露营 '+o.outings+' 次 · 篮球 '+o.sports+' 次'+(o.guest?'\nKiki & '+o.guest+' · 已到 '+o.arrived+'/2':'')+(roof?'\n天台休闲 '+roof.relax+' 次'+(roof.busy.includes(8)?' · 使用中':''):'');
+ const ledger=crowdOf(view.stage)?.collaboration;
+ const text=o.phase+'\n装备套装 '+o.prepared+' · 露营 '+o.outings+' 次 · 篮球 '+o.sports+' 次 · 羽毛球 '+o.badminton+' 次'+(ledger?'\n租赁收入 '+ledger.services.rentalRevenue+' 币 · 预留 '+ledger.rentalEscrow+' 币':'')+(o.guest?'\nKiki & '+o.guest+' · 已到 '+o.arrived+'/2':'')+(roof?'\n天台休闲 '+roof.relax+' 次'+(roof.busy.includes(8)?' · 使用中':''):'');
  if(text!==outdoorText){outdoorText=text;outdoorStatus.textContent=text;}
- outdoorProgress.value=Math.min(1,Math.max(0,o.progress));outdoorInvite.disabled=!o.open||!!o.guest;outdoorSport.disabled=outdoorInvite.disabled;outdoorCancel.disabled=!o.guest;outdoorGuest.disabled=!!o.guest;
+ outdoorProgress.value=Math.min(1,Math.max(0,o.progress));outdoorInvite.disabled=!o.open||!!o.guest;outdoorSport.disabled=outdoorInvite.disabled;outdoorBadminton.disabled=outdoorInvite.disabled;outdoorCoffee.disabled=!!o.guest;outdoorCancel.disabled=!o.guest;outdoorGuest.disabled=!!o.guest;
 }
 let studioText='';
 function updateStudio():void{

@@ -289,7 +289,7 @@ export function toolOf(p: Person, pose: string): Tool | null {
   if (pose === 'mow') return 'scythe';
   // The playing field: a racket or a mallet for the whole game (src/life/field).
   const tag = p.mode === 'linger' ? p.goal?.errand?.tag : undefined;
-  if (tag === 'field:racket') return 'racket';
+  if (tag === 'field:racket'||p.mode==='linger'&&p.goal?.outdoorStop==='badminton'&&(pose==='swing'||pose==='ready')) return 'racket';
   if (tag === 'field:mallet') return 'mallet';
   // L63: a book in a deckchair, a spade at a sandcastle.
   if (pose === 'read') return 'book';
