@@ -831,7 +831,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     }
     return fallback;
   };
-  const coffeeNeed=new Map<Resident,number>([['Nini',45],['Kiki',35],['Pip',25],['Lumi',15]]);
+  const coffeeNeed=new Map<Resident,number>([['Nini',45],['Kiki',35],['Pip',25],['Lumi',15],['Momo',12],['Coco',20],['Ollie',8]]);
   const coffeeThreshold:Partial<Record<Resident,number>>={Nini:55,Kiki:65,Pip:70,Lumi:48,Momo:74,Coco:68,Ollie:76};
   const wantsCoffee=(p:Person)=>{const name=residentOf(p.id);return !!name&&name!=='Milo'&&(coffeeNeed.get(name)??0)>=(coffeeThreshold[name]??60)&&collaboration.canBuy(name,preferredDrink(p.id))&&collaboration.balance(name)>=MENU[preferredDrink(p.id)].price+20;};
   const clearCoffee=(p:Person)=>{const name=residentOf(p.id);if(name)collaboration.refundCoffee(name);p.cafePhase=undefined;p.cafeDrink=undefined;if(!p.cafeRequest)p.roofPreference=undefined;};
@@ -931,6 +931,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     const name=residentOf(p.id),outing=outdoor.snapshot();
     if(!name||p.leaving||p.shutIn||p.localVisit||p.roofVisit||p.cafePhase||p.cafeRequest||p.load||p.scuffle||p.tumble||p.mode==='gone'||p.mode==='thrown'||p.mode==='hop'||p.node<0)return false;
     if(outing.guest&&(name==='Kiki'||name===outing.guest))return false;
+    if(p.goal?.civicWork&&p.mode==='visit')return false;
     const job=collaboration.snapshot().active;if(job&&CONTRACTS[job.kind].provider===name)return false;
     if(name==='Nini'&&lab.snapshot().queued||name==='Pip'&&(studio.snapshot().order||studio.snapshot().queued||pendingExhibits.length)||name==='Lumi'&&photography.pending())return false;
     return !p.brewStage&&!p.labStage&&!p.outdoorStage&&!p.studioStage&&!p.photoStage;

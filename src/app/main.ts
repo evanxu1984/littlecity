@@ -57,7 +57,7 @@ import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
 import { createInterface, type Interface } from '@/ui/interface';
 import { loadTown } from '@/world/save';
-import {previousHillsHarborScenario} from '../../scenarios/core/animal-town-v4.scenario';
+import {previousHillsHarborScenario,previousHomesScenario} from '../../scenarios/core/animal-town-v4.scenario';
 import {readAnimalCheckpoint,writeAnimalCheckpoint,migratePristineLayout} from './animal-checkpoint';
 import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
 import { createAutosave } from './autosave';
@@ -131,7 +131,7 @@ if (shared?.ok) {
 } else if (scn) {
   const built = buildScenario(scn);
   animalCheckpoint=scn.name==='animal-town-v4'?readAnimalCheckpoint(storage(),built.world.seed):null;
-  if(animalCheckpoint&&scn.name==='animal-town-v4')animalCheckpoint=migratePristineLayout(storage(),animalCheckpoint,buildScenario(previousHillsHarborScenario()).world,built.world);
+  if(animalCheckpoint&&scn.name==='animal-town-v4'){animalCheckpoint=migratePristineLayout(storage(),animalCheckpoint,buildScenario(previousHillsHarborScenario()).world,built.world);animalCheckpoint=migratePristineLayout(storage(),animalCheckpoint,buildScenario(previousHomesScenario()).world,built.world);}
 
   start = { world: animalCheckpoint?.world??built.world, terrain: built.terrain, resolve: scenarioResolveOptions(scn) };
   scenarioCamera = built.cameras[0];
@@ -813,7 +813,7 @@ menuButton('全景观察',()=>{setInterior(0);followingCast=false;view.setCamera
 const civicSelect=document.createElement('select');civicSelect.setAttribute('aria-label','观察公共建筑与住宅');civicSelect.style.gridColumn='1 / -1';
 const civicPlaceholder=document.createElement('option');civicPlaceholder.value='0';civicPlaceholder.textContent='观察住宅 / 公共建筑室内…';civicSelect.append(civicPlaceholder);
 for(const s of CIVIC_SITES){const o=document.createElement('option');o.value=String(s.id);o.textContent=s.name;civicSelect.append(o);}
-civicSelect.addEventListener('change',()=>{const s=civicById(Number(civicSelect.value));if(!s)return;followingCast=false;setInterior(s.id);view.setCamera({target:[s.x+s.w/2,1.1,s.z+s.d/2],pitch:65,zoom:9});civicSelect.value='0';closeTownSheet();});
+civicSelect.addEventListener('change',()=>{const s=civicById(Number(civicSelect.value));if(!s)return;followingCast=false;setInterior(s.id);view.setCamera({target:[s.x+s.w/2,1.1,s.z+s.d/2+(s.kind==='home'?.56:0)],pitch:70,zoom:s.kind==='home'?7:9});civicSelect.value='0';closeTownSheet();});
 menuGrid.append(civicSelect);
 menuButton('恢复建筑屋顶',()=>{followingCast=false;setInterior(0);closeTownSheet();});
 menuButton('设置 / 编辑',()=>{setInterior(0);ui?.el.dispatchEvent(new Event('animal-town:tools'));closeTownSheet();});
@@ -849,7 +849,7 @@ function render(): void {
   const door=followed?.mode==='home'?crowd?.nav?.doors.find(d=>d.structure===followed.home):followed?.mode==='visit'?followed.inside:null;
   const civic=door?civicAt(keyX(door.cell),keyZ(door.cell)):undefined;
   const auto=civic?.id??(followed?.visible?followCutaway(followed,blocked):0);
-  if(civic&&auto&&!interiorStyle&&renderedInterior!==auto)view.setCamera({target:[civic.x+civic.w/2,1.1,civic.z+civic.d/2],pitch:65});
+  if(civic&&auto&&!interiorStyle&&renderedInterior!==auto)view.setCamera({target:[civic.x+civic.w/2,1.1,civic.z+civic.d/2+(civic.kind==='home'?.56:0)],pitch:70});
   if(followed?.visible&&!auto&&!interiorStyle&&renderedInterior>=11)view.setCamera({pitch:35});
   const effective=interiorStyle||auto;if(renderedInterior!==effective){renderedInterior=effective;view.setLandmarkInterior?.(effective);}
   if(crowd&&crowd.interiorStyle!==effective)crowd.setInteriorStyle?.(effective);

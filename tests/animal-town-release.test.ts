@@ -19,7 +19,7 @@ import {createOutdoor} from '@/life/people/whizwave';
 import {createPhotoJournal,PHOTO_SITES} from '@/life/people/photography';
 import {key} from '@/core/grid';
 import {buildScenario} from '@/scenario';
-import {CIVIC_SITES,civicForCells,civicOccupant} from '@/core/civic-layout';
+import {CIVIC_SITES,civicForCells,civicOccupant,HOME_UNITS,homeRoom,homePose,civicById} from '@/core/civic-layout';
 import {civicInterior} from '@/render/civic-interiors';
 import {SlotTable} from '@/render/slots';
 import {reachArm,UPPER,FORE,PALM} from '@/parts/people/articulated-arm';
@@ -29,6 +29,11 @@ import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
 const ports={available:()=>true,begin:()=>0,produced:()=>true,delivered:()=> 'verified',demand:()=>0};
 describe('Animal Town 5.1 release checkpoint',()=>{
+ it('assigns eight distinct personal rooms to three two-storey homes',()=>{
+ const town=resolveScenario(scenario);expect(HOME_UNITS).toHaveLength(8);expect(new Set(HOME_UNITS.map(u=>u.unit)).size).toBe(8);
+ for(const u of HOME_UNITS){const s=civicById(u.site)!;expect(s.floors).toBe(2);expect(town.world.blocks.get(key(s.x+u.col,u.floor+1,s.z))?.kind).toBe('house');const p=homeRoom(u),a=homePose(s,u.name,0,true)!;expect(a.x).toBeGreaterThan(p.x);expect(a.z).toBeGreaterThan(p.z);}
+ expect(new Set(HOME_UNITS.map(u=>{const p=homeRoom(u);return p.x+':'+p.z;})).size).toBe(8);
+ });
  it('refunds unfinished coffee and contracts without modifying the running simulation',()=>{
   const c=createCollaboration();expect(c.reserveCoffee('Kiki','americano')).toBe(true);expect(c.request('rustleToy')).toBe(true);
   const before=c.snapshot();const stable=c.checkpoint();expect(c.snapshot()).toEqual(before);

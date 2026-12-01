@@ -6,6 +6,9 @@ const gait:Record<Core,{leg:number;arm:number;lean:number;bob:number;period:numb
  Nini:{leg:.91,arm:.78,lean:.036,bob:1.04,period:3.8,glance:.19},
  Kiki:{leg:1.01,arm:.92,lean:.052,bob:.9,period:4.2,glance:.17},
  Pip:{leg:1.07,arm:1.12,lean:.08,bob:1.28,period:3.4,glance:.24},
+ Momo:{leg:.84,arm:.72,lean:.028,bob:.79,period:5.2,glance:.13},
+ Coco:{leg:.87,arm:.68,lean:.022,bob:.85,period:4.9,glance:.25},
+ Ollie:{leg:1.02,arm:.91,lean:.045,bob:.93,period:4.4,glance:.16},
  Lumi:{leg:.88,arm:.74,lean:.025,bob:.84,period:5.1,glance:.21},
 };
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));

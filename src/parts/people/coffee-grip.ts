@@ -12,6 +12,9 @@ const styles = {
  Nini:{period:4.3,raise:1.96,rest:1.17,spread:.23,tilt:.23},
  Kiki:{period:3.9,raise:1.84,rest:1.03,spread:.29,tilt:.20},
  Pip:{period:3.5,raise:1.91,rest:1.11,spread:.32,tilt:.26},
+ Momo:{period:4.7,raise:1.89,rest:1.08,spread:.31,tilt:.21},
+ Coco:{period:4.6,raise:1.94,rest:1.12,spread:.26,tilt:.19},
+ Ollie:{period:4.0,raise:1.88,rest:1.09,spread:.28,tilt:.23},
  Lumi:{period:4.5,raise:1.88,rest:1.13,spread:.26,tilt:.19},
 } as const;
 export interface CoffeeGesture { sip:number; yaw:number; tilt:number; }

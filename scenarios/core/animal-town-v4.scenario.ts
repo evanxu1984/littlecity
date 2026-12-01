@@ -32,9 +32,9 @@ function buildMap(b:TownBuilder,legacy=false){
  b.put('dock',30,27); b.path(30,27);
  for(const [x,z] of [[16,17],[17,18],[18,16],[20,16],[22,16],legacy?[16,24]:[15,25],[29,24],[32,26],[16,26],[20,15]] as const) b.put('tree',x,z);
 }
-function buildHillsHarbor(b:TownBuilder,previous=false){
+function buildHillsHarbor(b:TownBuilder,previous=false,oldHomes=false){
  const sites=[...([7,8,9,10] as const).map(style=>({...VENUE_SITES[style],style,color:style===7||style===9?5:style===8?3:1,floors:1})),
- {x:17,z:23,w:2,d:1,floors:1,color:1,style:2},{x:15,z:20,w:2,d:1,floors:2,color:1,style:4},{x:17,z:21,w:1,d:1,floors:1,color:2,style:6},{x:15,z:25,w:1,d:1,floors:1,color:6,style:5},{x:24,z:17,w:2,d:1,floors:2,color:4,style:4}];
+ {x:17,z:23,w:2,d:1,floors:1,color:1,style:2},{x:15,z:20,w:2,d:1,floors:2,color:1,style:4},{x:17,z:21,w:1,d:1,floors:previous||oldHomes?1:2,color:2,style:6},{x:15,z:25,w:1,d:1,floors:previous||oldHomes?1:2,color:6,style:5},{x:24,z:17,w:2,d:1,floors:2,color:4,style:4}];
  for(const v of sites)for(let dx=0;dx<v.w;dx++)for(let dz=0;dz<v.d;dz++)for(let f=0;f<v.floors;f++){const x=v.x+dx,z=v.z+dz,y=1+f;b.edit({type:'placeBlock',cell:b.cell(x,y,z),kind:'house',color:v.color,style:v.style,from:f?b.cell(x,y-1,z):null});}
  const path=(x:number,z:number)=>{const y=b.ground(x,z),k=b.cell(x,y,z);if(y&&!b.world.blocks.has(k)&&!b.world.floors.has(k))b.path(x,z);};
  const routes=[[[16,22],[29,22]],[[16,21],[16,26]],[[14,24],[28,24]],[[20,17],[20,24]],[[20,19],[25,19]],[[24,18],[25,18]],[[24,18],[24,24]],[[26,21],[28,21]],[[26,21],[26,24]],[[25,24],[25,28]],[[20,24],[20,30]],[[16,27],[29,27]],[[19,28],[25,28]],[[22,22],[22,28]],[[29,24],[29,27]],[[16,26],[16,27]],[[19,27],[20,27]]];
@@ -59,6 +59,7 @@ const definition:ScenarioDef={
  about:'Hills & Harbor: nine buildings, dual-brand foreground, hill walks and a waterfront pier.'
 };
 export default scenario(definition);
+export const previousHomesScenario=()=>scenario({...definition,build:b=>buildHillsHarbor(b,false,true)});
 export const previousHillsHarborScenario=()=>scenario({...definition,build:b=>buildHillsHarbor(b,true)});
 // Construct only for a save migration; a function is not a discovered scenario.
 export const legacyAnimalScenario=()=>scenario({...definition,terrain(t){t.disc(22,23,10,1).disc(29,26,7,1).disc(18,18,6,1);t.water(33,29,37,36);t.water(30,27,30,32);},build:b=>buildMap(b,true)});
