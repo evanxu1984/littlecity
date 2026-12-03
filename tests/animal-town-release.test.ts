@@ -23,7 +23,7 @@ import {CIVIC_SITES,civicForCells,civicOccupant,HOME_UNITS,homeRoom,homePose,civ
 import {civicInterior} from '@/render/civic-interiors';
 import {SlotTable} from '@/render/slots';
 import {reachArm,UPPER,FORE,PALM} from '@/parts/people/articulated-arm';
-import {createRoofVisit,createLocalVisit,stepRoof,createDrone, usesRustleDoor, rustleDoorOwner} from '@/life/people/rooftop';
+import {createRoofVisit,createLocalVisit,stepRoof, usesRustleDoor, rustleDoorOwner} from '@/life/people/rooftop';
 import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend, HILL,HARBOR,VENUE_SITES,venueCells,ROBOT_LAYOUT,FERRY,WHIZWAVE_SPORT,VISITOR_STOPS,SUPPLY_STOP } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
