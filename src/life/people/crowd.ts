@@ -35,7 +35,7 @@ import { createStudio,TOYS,type StudioSnapshot,type StudioStage,type Toy } from 
 import {createPhotoJournal,PHOTO_SITES,type PhotoSite,type PhotoStage,type PhotoSnapshot} from './photography';
 import {createJournal,JOURNAL_LABELS,type JournalSnapshot} from './journal';
 import {createMinds,loadResidentMemory,type Activity,type MindSnapshot} from './mind';
-import {readAnimalCheckpoint,count} from '@/app/animal-checkpoint';
+import {readAnimalCheckpoint,count} from '@/world/animal-checkpoint';
 import {createCollaboration,CONTRACTS,BREAD_PRICE,BAKE_SECONDS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
 import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, VENUE_SITES, venueCells, CAFE_STOPS, type VenueId, BREW_CONTACTS, WHIZWAVE_SPORT, SUPPLY_STOP,HARBOR,FERRY,VISITOR_STOPS } from '@/core/animal-layout';
@@ -1032,7 +1032,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         const bond=social.snapshot().bonds.find(b=>[b.a,b.b].includes(d.provider)&&[b.a,b.b].includes(d.customer));
         if(kind==='gift'&&(bond?.affinity??20)<35)return 0;
         return (d.kind==='toy'?35:d.kind==='lab'?25:20)+(bond?.affinity??20)*.25+Math.min(20,ledger.balances[d.customer]/20);},
-      begin(kind,id){
+      begin(kind,_id){
         const d=CONTRACTS[kind],p=personFor(d.provider);if(!p)return null;
         if(d.kind==='lab'){const l=lab.snapshot();if(l.queued||!l.ready||!lab.request())return null;contractFlight=null;return l.projects;}
         if(d.kind==='toy'){const st=studio.snapshot();if(st.order||st.queued||pendingExhibits.length||!studio.request(d.toy))return null;return st.counts[d.toy];}
@@ -2321,7 +2321,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
         if(!memoryEnabled){
           memoryEnabled=true;
           let checkpoint:ReturnType<typeof readAnimalCheckpoint>=null;
-          try{checkpoint=readAnimalCheckpoint(globalThis.localStorage,seed);}catch{}
+          try{checkpoint=readAnimalCheckpoint(globalThis.localStorage,seed);}catch{/* Storage may be unavailable. */}
           if(checkpoint){
             const d=checkpoint.data.life as {minds?:unknown;social?:unknown;journal?:unknown;economy?:unknown;studio?:unknown;lab?:unknown;outdoor?:unknown;drone?:unknown;photo?:unknown;cafe?:{completed?:unknown;counts?:Partial<Record<Drink,number>>};roof?:{relax?:unknown;exhibits?:unknown;last?:Toy;pending?:Toy[]}};
             minds.restore(d.minds);social.restore(d.social);journal.restore(d.journal);collaboration.restore(d.economy);studio.restore(d.studio);lab.restore(d.lab);outdoor.restore(d.outdoor);drone.restore(d.drone);photography.restore(d.photo);
