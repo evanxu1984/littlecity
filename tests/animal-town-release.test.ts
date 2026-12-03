@@ -122,6 +122,19 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   expect(d.restore({...saved,services:{...saved.services,visitorBreadSales:3}})).toBe(false);
   expect(d.arriveVisitor(1)).toBe(true);d.resetVisitors();expect(d.buyVisitorBread(1)).toBe(false);
  });
+ it('V5.6: keeps visitor waiting away from resident cafe and supply stops, and returns at dusk',()=>{
+  const town=resolveScenario(scenario),v=createHarborVisitors();v.sync(town.dressing.nav);
+  expect(Math.hypot(VISITOR_STOPS.cafe.x-SUPPLY_STOP.x,VISITOR_STOPS.cafe.z-SUPPLY_STOP.z)).toBeGreaterThan(1);
+  expect(visitorRoute(town.dressing.nav,'dock','cafe')).not.toBeNull();
+  let night=false,waitingId=-1,departed=false,nightAttempts=0;
+  for(let i=0;i<6000;i++){
+   v.step(.1,!night,()=>false,(a,event)=>{if(event==='departure'&&a.id===waitingId)departed=true;},undefined,undefined,()=>{if(night)nightAttempts++;return false;});
+   if(!night){const waiting=v.snapshot().find(a=>a.cafeWaiting);if(waiting){night=true;waitingId=waiting.id;const before=v.snapshot();v.step(NaN,true);v.step(0,true);expect(v.snapshot()).toEqual(before);}}
+   if(night&&departed)break;
+  }
+  expect(night).toBe(true);expect(departed).toBe(true);expect(nightAttempts).toBe(0);
+  expect(v.snapshot().find(a=>a.id===waitingId)?.takeaway).toBe(false);
+ });
  it('V5.6: waits at the cafe, retries pickup, and carries bread only after success',()=>{
   const town=resolveScenario(scenario),v=createHarborVisitors();v.sync(town.dressing.nav);
   const arrived=new Map<number,number>(),attempts=new Map<number,number>();let ticks=0,carried=false;
