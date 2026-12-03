@@ -81,6 +81,19 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   expect(Object.values(a.balances).reduce((x,y)=>x+y,0)+a.supplyFund).toBe(1600);
   expect(restored.restore(c.checkpoint())).toBe(true);expect(restored.snapshot().cafeReceipts).toEqual(a.cafeReceipts);expect(restored.snapshot().services).toEqual(a.services);
  });
+ it('V5.6: scores observed experiences once, then adjusts return delay and restores ratings',()=>{
+  const c=createCollaboration();expect(c.visitorExperience(0,'welcome')).toBe(false);
+  expect(c.arriveVisitor(0)).toBe(true);expect(c.visitorExperience(0,'welcome')).toBe(true);expect(c.visitorExperience(0,'welcome')).toBe(false);
+  expect(c.visitorExperience(0,'outdoor')).toBe(true);expect(c.visitorExperience(0,'sport')).toBe(true);
+  expect(c.visitorExperience(0,'cafeUnavailable')).toBe(true);expect(c.bakeBatch()).toBe(true);expect(c.buyVisitorBread(0)).toBe(true);
+  expect(c.visitorExperience(0,'cafeUnavailable')).toBe(false);expect(c.leaveVisitor(0)).toBe(true);expect(c.leaveVisitor(0)).toBe(false);
+  expect(c.snapshot().services).toMatchObject({visitorRated:1,visitorScoreTotal:96,visitorReturns:0});expect(c.revisitDelay(0)).toBe(25);
+  expect(c.arriveVisitor(1)).toBe(true);expect(c.visitorExperience(1,'cafeUnavailable')).toBe(true);expect(c.leaveVisitor(1)).toBe(true);expect(c.revisitDelay(1)).toBe(90);
+  const d=createCollaboration();expect(d.restore(JSON.parse(JSON.stringify(c.checkpoint())))).toBe(true);
+  expect(d.revisitDelay(0)).toBe(25);expect(d.revisitDelay(1)).toBe(90);
+  expect(d.arriveVisitor(0)).toBe(true);expect(d.arriveVisitor(0)).toBe(false);expect(d.snapshot().services.visitorReturns).toBe(1);
+  d.resetVisitors();expect(d.leaveVisitor(0)).toBe(false);expect(d.snapshot().services.visitorRated).toBe(2);
+ });
  it('V5.6: settles visitor bread only once per trip and restores external income',()=>{
   const c=createCollaboration();expect(c.buyVisitorBread(0)).toBe(false);expect(c.arriveVisitor(-1)).toBe(false);expect(c.arriveVisitor(0)).toBe(true);
   expect(c.arriveVisitor(0)).toBe(false);expect(c.buyVisitorBread(0)).toBe(false);expect(c.bakeBatch()).toBe(true);
