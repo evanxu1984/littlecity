@@ -381,9 +381,11 @@ const civicVisitBox=document.createElement('div');Object.assign(civicVisitBox.st
 const civicVisitSelect=document.createElement('select');civicVisitSelect.setAttribute('aria-label','前往公共建筑');
 for(const site of CIVIC_SITES.filter(s=>s.kind!=='home')){const o=document.createElement('option');o.value=String(site.id);o.textContent=site.name;civicVisitSelect.append(o);}
 const civicVisitButton=document.createElement('button');civicVisitButton.textContent='安排居民到访';
+const groceryButton=document.createElement('button');groceryButton.textContent='到杂货店购买生活用品 · 6 币';
 const civicVisitFeedback=document.createElement('div');civicVisitFeedback.setAttribute('aria-live','polite');
 civicVisitButton.addEventListener('click',()=>{if(!selectedCast)return;const ok=crowdOf(view.stage)?.requestCivicVisit?.(selectedCast.name,Number(civicVisitSelect.value));civicVisitFeedback.textContent=ok?'已安排步行到访，可跟随观察。':'暂不可到访：居民忙碌、建筑不可达或非营业时间。';});
-civicVisitBox.append(civicVisitSelect,civicVisitButton,civicVisitFeedback);
+groceryButton.addEventListener('click',()=>{if(!selectedCast)return;const ok=crowdOf(view.stage)?.requestGrocery?.(selectedCast.name);civicVisitFeedback.textContent=ok?'已安排到店购物，店主在场时才成交。':'暂不可购物：余额、库存、时间或路线条件不满足。';});
+civicVisitBox.append(civicVisitSelect,civicVisitButton,groceryButton,civicVisitFeedback);
 const meetingBox=document.createElement('div');Object.assign(meetingBox.style,{marginTop:'10px',borderTop:'1px solid #d6ddd2',paddingTop:'8px',display:'grid',gap:'5px'});
 const meetingStatus=document.createElement('div');meetingStatus.style.whiteSpace='pre-line';meetingStatus.style.fontSize='12px';
 const meetingFriend=document.createElement('select');meetingFriend.setAttribute('aria-label','会面对象');
@@ -440,7 +442,8 @@ function updateCastPanel():void{
  const relationship='\n\n性格：'+PERSONALITY[profile.name]+'\n人际关系\n'+bonds.map(b=>(b.a===profile.name?b.b:b.a)+' · '+b.affinity+'/100 · '+b.interactions+' 次互动').join('\n')+(recent.length?'\n\n最近互动\n'+recent.map(m=>(m.a===profile.name?m.b:m.a)+' · '+labels[m.kind]+(m.site?' · '+MEETING_SITES[m.site].label:'')+(m.topic?' · '+m.topic:'')).join('\n'):'\n暂无互动记录');
  const mind=crowd?.minds?.[profile.name];
  const feeling=mind?'\n\n心情：'+mind.label+' · 当前需求：'+mind.need+'\n精力 '+Math.round(mind.energy)+'/100 · 快乐 '+Math.round(mind.joy)+'/100\n社交满足 '+Math.round(mind.connection)+'/100 · 灵感 '+Math.round(mind.inspiration)+'/100'+(mind.memories.length?'\n个人记忆\n'+mind.memories.slice(0,3).map(v=>v.detail+(v.friend?' · '+v.friend:'')).join('\n'):'')+'\n'+(crowd?.memorySaved?'个人记忆已保存在此设备':'个人记忆尚未保存'):'\n';
- const svc=ledger?.services;const jobInfo=svc?(profile.name==='Momo'?'\n杂货库存 '+svc.stock+' 批 · 已交付 '+svc.deliveries+' 批':profile.name==='Coco'?'\n社区服务完成 '+svc.community+' 次\n最新公告：'+svc.notice:profile.name==='Ollie'?'\n码头巡视完成 '+svc.patrols+' 次 · 亲自接待 '+svc.welcomes+' 位\n累计游客到访 '+svc.arrivals+' 人次 · 离开 '+svc.departures+' 人次':''):'';
+ const svc=ledger?.services;const jobInfo=svc?(profile.name==='Momo'?'\n杂货库存 '+svc.stock+' 批 · 已交付 '+svc.deliveries+' 批\n零售库存 '+svc.retailStock+' 件 · 已售 '+svc.retailSales+' 件 · 营收 '+svc.retailRevenue+' 币':profile.name==='Coco'?'\n社区服务完成 '+svc.community+' 次\n最新公告：'+svc.notice:profile.name==='Ollie'?'\n码头巡视完成 '+svc.patrols+' 次 · 亲自接待 '+svc.welcomes+' 位\n累计游客到访 '+svc.arrivals+' 人次 · 离开 '+svc.departures+' 人次':''):'';
+ groceryButton.disabled=profile.name==='Momo'||!ledger||ledger.services.retailStock<=0||ledger.balances[profile.name]<6||!(signals.time.isDay||signals.time.isDawn);
  const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+' · '+routine.unit+'\n日常工作点：'+routine.work.label+'\n当前：'+status+jobInfo+feeling+relationship;
  const state=body+'|'+followingCast;
  if(lastCastStatus!==state){castDetails.textContent=body;castFollow.textContent=followingCast?'停止跟随':'跟随角色';lastCastStatus=state;}
@@ -486,16 +489,17 @@ const rustleBody=document.createElement('div');rustleBody.hidden=true;
 const rustleStatus=document.createElement('div');rustleStatus.style.whiteSpace='pre-line';
 const rustleProgress=document.createElement('progress');rustleProgress.max=1;rustleProgress.value=0;rustleProgress.style.width='100%';rustleProgress.style.accentColor='#a5764f';
 const rustleGuest=document.createElement('select');rustleGuest.setAttribute('aria-label','邀请居民');
-for(const name of ['Nini','Kiki','Pip','Lumi']){const o=document.createElement('option');o.value='animal-town:'+name;o.textContent=name;rustleGuest.append(o);}
+for(const name of RESIDENTS.filter(n=>n!=='Milo')){const o=document.createElement('option');o.value='animal-town:'+name;o.textContent=name;rustleGuest.append(o);}
 const rustleDrink=document.createElement('select');rustleDrink.setAttribute('aria-label','咖啡种类');
 for(const [id,label] of [['espresso','浓缩 · 12'],['americano','美式 · 16'],['latte','拿铁 · 22'],['cappuccino','卡布奇诺 · 24']]){const o=document.createElement('option');o.value=id!;o.textContent=label!;rustleDrink.append(o);}
 rustleDrink.value='latte';
 const rustleSeat=document.createElement('select');rustleSeat.setAttribute('aria-label','座位偏好');for(const [value,label] of [['auto','自动安排座位'],['ground','一层室外座位'],['roof','二层露台座位']]){const o=document.createElement('option');o.value=value!;o.textContent=label!;rustleSeat.append(o);}
+const rustleBread=document.createElement('input');rustleBread.type='checkbox';const rustleBreadLabel=document.createElement('label');rustleBreadLabel.append(rustleBread,' 加购面包 · 8 币');
 const rustleInvite=document.createElement('button');rustleInvite.type='button';rustleInvite.textContent='请居民喝咖啡';
 const rustleFeedback=document.createElement('div');rustleFeedback.setAttribute('aria-live','polite');rustleFeedback.style.color='#806447';
 for(const el of [rustleGuest,rustleDrink,rustleSeat,rustleInvite])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #d4c1a9',borderRadius:'6px',padding:'4px',color:'#5d4634',background:'#fffaf0',font:'12px system-ui'});
-rustleInvite.addEventListener('click',()=>{const drink=rustleDrink.value as import('@/life/people/rustle').Drink;const ok=crowdOf(view.stage)?.requestCoffee?.(rustleGuest.value,drink,rustleSeat.value==='auto'?undefined:rustleSeat.value==='roof');rustleFeedback.textContent=ok?'已安排，居民将在当前活动结束后前来。':'暂时无法安排：咖啡馆休息、居民已有订单或道路不通。';});
-rustleBody.append(rustleStatus,rustleProgress,rustleGuest,rustleDrink,rustleSeat,rustleInvite,rustleFeedback);
+rustleInvite.addEventListener('click',()=>{const drink=rustleDrink.value as import('@/life/people/rustle').Drink;const ok=crowdOf(view.stage)?.requestCoffee?.(rustleGuest.value,drink,rustleSeat.value==='auto'?undefined:rustleSeat.value==='roof',rustleBread.checked);rustleFeedback.textContent=ok?'已安排，居民将在当前活动结束后前来。':'暂时无法安排：咖啡馆休息、居民已有订单或道路不通。';});
+rustleBody.append(rustleStatus,rustleProgress,rustleGuest,rustleDrink,rustleSeat,rustleBreadLabel,rustleInvite,rustleFeedback);
 rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;photoBody.hidden=true;labBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[19.4,1.5,25.8],zoom:8.5,pitch:35});});
 rustlePanel.append(rustleTitle,rustleBody);landmarkLayer.append(rustlePanel);
 let rustleText='';
@@ -504,9 +508,9 @@ function updateRustle():void{
  if(!cafe)return;
  const guest=crowdOf(view.stage)?.terraceGuest;
  const ledger=crowdOf(view.stage)?.collaboration;
- const text=(guest?'二层使用中 · '+guest.slice('animal-town:'.length)+'\n':'')+cafe.phase+(cafe.customer?' · '+cafe.customer:'')+(cafe.drink?'\n'+cafe.drink:'')+'\n等候 '+cafe.waiting+' 位 · 邀请 '+cafe.requested+'\n已出杯 '+cafe.served+' · 完成 '+cafe.completed+'\n累计营收 '+cafe.revenue+' 小镇币'+(ledger?'\n可用余额 '+ledger.balances.Milo+' 币\n库存：咖啡豆 '+ledger.pantry.beans+' · 牛奶 '+ledger.pantry.milk+' · 杯具 '+ledger.pantry.cups+'\n采购补货 '+ledger.restocks+' 次 · Momo 已交付 '+ledger.services.deliveries+' 批\n杂货店待交付 '+ledger.services.stock+' 批':'');
+ const text=(guest?'二层使用中 · '+guest.slice('animal-town:'.length)+'\n':'')+cafe.phase+(cafe.customer?' · '+cafe.customer:'')+(cafe.drink?'\n'+cafe.drink:'')+'\n等候 '+cafe.waiting+' 位 · 邀请 '+cafe.requested+'\n已出杯 '+cafe.served+' · 完成 '+cafe.completed+'\n累计营收 '+cafe.revenue+' 小镇币'+(ledger?'\n可用余额 '+ledger.balances.Milo+' 币\n库存：咖啡豆 '+ledger.pantry.beans+' · 牛奶 '+ledger.pantry.milk+' · 杯具 '+ledger.pantry.cups+'\n采购补货 '+ledger.restocks+' 次 · Momo 已交付 '+ledger.services.deliveries+' 批\n杂货店待交付 '+ledger.services.stock+' 批\n面粉 '+ledger.services.flour+' · 面包 '+ledger.services.bread+' 份\n累计烘焙 '+ledger.services.baked+' · 售出 '+ledger.services.breadSold+' 份':'');
  if(text!==rustleText){rustleText=text;rustleStatus.textContent=text;}
- rustleProgress.hidden=!cafe.drink;rustleProgress.value=cafe.progress;rustleInvite.disabled=!cafe.open;
+ rustleProgress.hidden=!cafe.drink&&cafe.progress<=0;rustleProgress.value=cafe.progress;rustleInvite.disabled=!cafe.open;
 }
 const labPanel=document.createElement('section');
 Object.assign(labPanel.style,{position:'absolute',right:'12px',top:'max(165px, 25vh)',padding:'8px 10px',background:'#f0f8faee',color:'#385469',borderRadius:'11px',boxShadow:'0 2px 8px #0002',font:'12px/1.45 system-ui',pointerEvents:'auto',maxWidth:'170px'});
@@ -808,7 +812,7 @@ menuButton('📷 小镇相册',()=>showTownSheet('photo'));
 menuButton('📖 小镇日记',()=>showTownSheet('journal'));
 menuButton('保存小镇进度',()=>{const ok=saveAnimalNow();ui?.feedback.toast(ok?'小镇进度已保存。':'暂时无法保存，请稍后重试。');closeTownSheet();});
 menuButton('🌿 沉浸陪伴',()=>showTownSheet('companion'));
-const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.4.3 Outdoor & Coffee';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
+const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.5 Living Economy (dev)';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
 menuButton('🌙 夜景观察',()=>{setInterior(0);followingCast=false;signals.glideTime('night');view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
 menuButton('🌇 黄昏观察',()=>{setInterior(0);followingCast=false;signals.glideTime('dusk');closeTownSheet();});

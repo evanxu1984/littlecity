@@ -68,6 +68,19 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   for(let i=0;i<4500;i++){v.step(.1,i<2200,()=>false,(a,event)=>{expect(Math.hypot(a.position.x-VISITOR_STOPS.dock.x,a.position.z-VISITOR_STOPS.dock.z)).toBeLessThan(.01);if(event==='arrival')arrivals++;else departures++;expect(departures).toBeLessThanOrEqual(arrivals);});if(i>2200&&v.snapshot().every(a=>a.completed>0&&!a.visible))break;}
   expect(arrivals).toBeGreaterThanOrEqual(2);expect(departures).toBe(arrivals);
  });
+ it('bakes from finite flour, holds bread orders, refunds and restores settled retail purchases',()=>{
+  const c=createCollaboration();expect(c.snapshot().services.bread).toBe(0);expect(c.reserveCoffee('Nini','latte',true)).toBe(false);
+  expect(c.bakeBatch()).toBe(true);expect(c.snapshot().services).toMatchObject({flour:2,bread:4,baked:4});
+  expect(c.reserveCoffee('Nini','latte',true)).toBe(true);expect(c.snapshot().cafeEscrow).toBe(30);expect(c.snapshot().services.bread).toBe(3);
+  const restored=createCollaboration();expect(restored.restore(c.checkpoint())).toBe(true);expect(restored.snapshot().services.bread).toBe(4);expect(restored.snapshot().balances.Nini).toBe(200);
+  expect(c.refundCoffee('Nini')).toBe(true);expect(c.snapshot().services.bread).toBe(4);
+  expect(c.reserveCoffee('Nini','latte',true)).toBe(true);expect(c.settleCoffee('Nini','latte',15)).toBe(true);
+  expect(c.snapshot().services).toMatchObject({bread:3,breadSold:1,breadRevenue:8});
+  expect(c.buyGrocery('Pip')).toBe(false);expect(c.prepareRetail()).toBe(true);expect(c.buyGrocery('Momo')).toBe(false);expect(c.buyGrocery('Pip')).toBe(true);
+  const a=c.snapshot();expect(a.services).toMatchObject({retailStock:2,retailSales:1,retailRevenue:6});expect(a.balances.Pip).toBe(194);expect(a.balances.Momo).toBe(202);
+  expect(Object.values(a.balances).reduce((x,y)=>x+y,0)+a.supplyFund).toBe(1600);
+  expect(restored.restore(c.checkpoint())).toBe(true);expect(restored.snapshot().cafeReceipts).toEqual(a.cafeReceipts);expect(restored.snapshot().services).toEqual(a.services);
+ });
  it('refunds unfinished coffee and contracts without modifying the running simulation',()=>{
   const c=createCollaboration();expect(c.reserveCoffee('Kiki','americano')).toBe(true);expect(c.request('rustleToy')).toBe(true);
   const before=c.snapshot();const stable=c.checkpoint();expect(c.snapshot()).toEqual(before);
