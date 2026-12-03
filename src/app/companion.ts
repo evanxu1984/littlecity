@@ -41,7 +41,7 @@ export function createCompanionAudio(){
  let ac:AudioContext|null=null,master:GainNode|null=null,enabled=false,elapsed=0,next=2,level=.45;
  const voices=new Set<OscillatorNode>();
  function unlock(){if(!ac&&typeof window.AudioContext==='function'){try{ac=new AudioContext();master=ac.createGain();master.gain.value=0;master.connect(ac.destination);}catch{return false;}}if(ac){void ac.resume().catch(()=>undefined);return true;}return false;}
- function stop(){for(const osc of voices){try{osc.stop();}catch{}}voices.clear();}
+ function stop(){for(const osc of voices){try{osc.stop();}catch{/* Already stopped. */}}voices.clear();}
  function tone(freq:number,end:number,at:number,duration:number,amp:number,type:OscillatorType='sine'){
    if(!ac||!master)return;
    const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(freq,at);o.frequency.exponentialRampToValueAtTime(end,at+duration);
