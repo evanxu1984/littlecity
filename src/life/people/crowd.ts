@@ -360,6 +360,8 @@ export interface Crowd {
   harborVisitorEvent?(id:number,event:'arrival'|'departure',x:number,z:number):void;
   harborCafeStop?(id:number,x:number,z:number):void;
   resetHarborVisitors?():void;
+  harborLeisureStop?(id:number,stop:'outdoor'|'sport'|'square',x:number,z:number):void;
+  harborRevisitDelay?(id:number):number;
   requestContract?(kind:ContractKind):boolean;
   cancelContract?():boolean;
   readonly social?: SocialSnapshot;
@@ -2145,13 +2147,16 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const ollie=personFor('Ollie');const greeted=event==='arrival'&&!!ollie?.visible&&ollie.mode==='linger'&&!!ollie.goal?.harborPatrol&&Math.hypot(ollie.x-x,ollie.z-z)<2.5;
       if(event==='arrival'?!collaboration.arriveVisitor(id):!collaboration.leaveVisitor(id))return;
       collaboration.visitorEvent(event,greeted);
+      if(greeted)collaboration.visitorExperience(id,'welcome');
       if(greeted&&ollie){ollie.pose='wave';ollie.poseTime=0;ollie.heading=Math.atan2(x-ollie.x,z-ollie.z);journal.record('civic',['Ollie'],'在码头迎接游客 '+(id+1),now.seconds,'waterfront');}
     },
     resetHarborVisitors(){collaboration.resetVisitors();},
+    harborRevisitDelay(id){return collaboration.revisitDelay(id);},
+    harborLeisureStop(id,stop,x,z){if(!memoryEnabled||!now||!(now.isDay||now.isDawn)||!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x-VISITOR_STOPS[stop].x,z-VISITOR_STOPS[stop].z)>.25)return;collaboration.visitorExperience(id,stop);},
     harborCafeStop(id,x,z){
       if(!memoryEnabled||!now||!(now.isDay||now.isDawn)||!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x-VISITOR_STOPS.cafe.x,z-VISITOR_STOPS.cafe.z)>.25)return;
-      const milo=personFor('Milo');if(!milo||!atCafe(milo,'counter')||cafeService||cleanRemaining>0||bakeElapsed>0||people.some(p=>p.cafePhase==='waiting'||p.cafePhase==='brewing'))return;
-      if(collaboration.buyVisitorBread(id)){journal.record('civic',['Milo'],'游客 '+(id+1)+' 购买外带面包 · 8 币',now.seconds,'rustle');minds.record('Milo','civic','完成游客外带面包销售',now.seconds);}
+      const milo=personFor('Milo');if(!milo||!atCafe(milo,'counter')||cafeService||cleanRemaining>0||bakeElapsed>0||people.some(p=>p.cafePhase==='waiting'||p.cafePhase==='brewing')){collaboration.visitorExperience(id,'cafeUnavailable');return;}
+      if(collaboration.buyVisitorBread(id)){journal.record('civic',['Milo'],'游客 '+(id+1)+' 购买外带面包 · 8 币',now.seconds,'rustle');minds.record('Milo','civic','完成游客外带面包销售',now.seconds);}else collaboration.visitorExperience(id,'cafeUnavailable');
     },
     requestContract(kind){return !!now&&(now.isDay||now.isDawn)&&Object.hasOwn(CONTRACTS,kind)&&contractAvailable(kind)&&collaboration.request(kind);},
     cancelContract(){return collaboration.cancelQueued();},
