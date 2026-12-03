@@ -81,6 +81,20 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   expect(Object.values(a.balances).reduce((x,y)=>x+y,0)+a.supplyFund).toBe(1600);
   expect(restored.restore(c.checkpoint())).toBe(true);expect(restored.snapshot().cafeReceipts).toEqual(a.cafeReceipts);expect(restored.snapshot().services).toEqual(a.services);
  });
+ it('V5.6: staggers autonomous grocery needs, saves purchase cooldown and protects reserve',()=>{
+  const c=createCollaboration();expect(c.prepareRetail()).toBe(true);
+  expect(c.canAutoBuyGrocery('Nini',74)).toBe(false);expect(c.canAutoBuyGrocery('Nini',75)).toBe(true);
+  expect(c.canAutoBuyGrocery('Momo',300)).toBe(false);expect(c.canAutoBuyGrocery('Nini',NaN)).toBe(false);
+  expect(c.buyGrocery('Nini',100.5)).toBe(true);expect(c.canAutoBuyGrocery('Nini',280)).toBe(false);expect(c.canAutoBuyGrocery('Nini',280.5)).toBe(true);
+  const saved=JSON.parse(JSON.stringify(c.checkpoint())),d=createCollaboration();expect(d.restore(saved)).toBe(true);
+  expect(d.canAutoBuyGrocery('Nini',200)).toBe(false);expect(d.canAutoBuyGrocery('Nini',281)).toBe(true);
+  const spare=saved.balances.Nini-35;saved.balances.Nini=35;saved.balances.Milo+=spare;
+  expect(d.restore(saved)).toBe(true);expect(d.canAutoBuyGrocery('Nini',500)).toBe(false);
+  expect(d.canBuyGrocery('Nini')).toBe(true);expect(d.buyGrocery('Nini',500)).toBe(true);
+  const a=d.snapshot();expect(a.balances.Nini).toBe(29);expect(a.services.retailSales).toBe(2);
+  expect(Object.values(a.balances).reduce((sum,n)=>sum+n,0)+a.supplyFund).toBe(1600);
+  delete saved.lastGrocery;expect(d.restore(saved)).toBe(true);
+ });
  it('refunds unfinished coffee and contracts without modifying the running simulation',()=>{
   const c=createCollaboration();expect(c.reserveCoffee('Kiki','americano')).toBe(true);expect(c.request('rustleToy')).toBe(true);
   const before=c.snapshot();const stable=c.checkpoint();expect(c.snapshot()).toEqual(before);
