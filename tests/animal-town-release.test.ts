@@ -81,6 +81,24 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   expect(Object.values(a.balances).reduce((x,y)=>x+y,0)+a.supplyFund).toBe(1600);
   expect(restored.restore(c.checkpoint())).toBe(true);expect(restored.snapshot().cafeReceipts).toEqual(a.cafeReceipts);expect(restored.snapshot().services).toEqual(a.services);
  });
+ it('V5.6: settles visitor bread only once per trip and restores external income',()=>{
+  const c=createCollaboration();expect(c.buyVisitorBread(0)).toBe(false);expect(c.arriveVisitor(-1)).toBe(false);expect(c.arriveVisitor(0)).toBe(true);
+  expect(c.arriveVisitor(0)).toBe(false);expect(c.buyVisitorBread(0)).toBe(false);expect(c.bakeBatch()).toBe(true);
+  expect(c.buyVisitorBread(0)).toBe(true);expect(c.buyVisitorBread(0)).toBe(false);expect(c.arriveVisitor(0)).toBe(false);
+  const a=c.snapshot();expect(a.visitorRevenue).toBe(8);expect(a.balances.Milo).toBe(208);expect(a.services).toMatchObject({bread:3,breadSold:1,breadRevenue:8,visitorBreadSales:1});expect(a.cafeSales).toBe(0);
+  expect(Object.values(a.balances).reduce((n,v)=>n+v,0)+a.supplyFund).toBe(1600+a.visitorRevenue);
+  expect(c.leaveVisitor(0)).toBe(true);expect(c.buyVisitorBread(0)).toBe(false);expect(c.arriveVisitor(0)).toBe(true);expect(c.buyVisitorBread(0)).toBe(true);
+  const saved=c.checkpoint(),d=createCollaboration();expect(d.restore(saved)).toBe(true);expect(d.snapshot().visitorRevenue).toBe(16);expect(d.snapshot().balances.Milo).toBe(216);expect(d.buyVisitorBread(0)).toBe(false);
+  expect(d.restore({...saved,services:{...saved.services,visitorBreadSales:3}})).toBe(false);
+  expect(d.arriveVisitor(1)).toBe(true);d.resetVisitors();expect(d.buyVisitorBread(1)).toBe(false);
+ });
+ it('V5.6: emits each actual cafe stop at most once per completed visitor circuit',()=>{
+  const town=resolveScenario(scenario),v=createHarborVisitors();v.sync(town.dressing.nav);const active=new Set<number>(),sold=new Set<number>();let cafeStops=0;
+  for(let i=0;i<4500;i++){v.step(.1,i<2200,()=>false,(a,event)=>{if(event==='arrival'){active.add(a.id);sold.delete(a.id);}else{active.delete(a.id);sold.delete(a.id);}},(a,stop)=>{
+    if(stop!=='cafe')return;expect(active.has(a.id)).toBe(true);expect(sold.has(a.id)).toBe(false);expect(Math.hypot(a.position.x-VISITOR_STOPS.cafe.x,a.position.z-VISITOR_STOPS.cafe.z)).toBeLessThan(.01);sold.add(a.id);cafeStops++;
+  });}
+  expect(cafeStops).toBeGreaterThan(0);
+ });
  it('V5.6: staggers autonomous grocery needs, saves purchase cooldown and protects reserve',()=>{
   const c=createCollaboration();expect(c.prepareRetail()).toBe(true);
   expect(c.canAutoBuyGrocery('Nini',74)).toBe(false);expect(c.canAutoBuyGrocery('Nini',75)).toBe(true);
