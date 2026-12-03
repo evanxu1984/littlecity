@@ -38,7 +38,7 @@ import {createMinds,loadResidentMemory,type Activity,type MindSnapshot} from './
 import {readAnimalCheckpoint,count} from '@/app/animal-checkpoint';
 import {createCollaboration,CONTRACTS,BREAD_PRICE,BAKE_SECONDS,type ContractKind,type Contract,type CollaborationSnapshot} from './collaboration';
 import {createSocial,residentOf,createMeetings,MEETING_SITES,type MeetingSite,type MeetingPlan,type Resident,type Meeting,type SocialSnapshot} from './social';
-import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, VENUE_SITES, venueCells, CAFE_STOPS, type VenueId, BREW_CONTACTS, WHIZWAVE_SPORT, SUPPLY_STOP,HARBOR,FERRY } from '@/core/animal-layout';
+import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, VENUE_SITES, venueCells, CAFE_STOPS, type VenueId, BREW_CONTACTS, WHIZWAVE_SPORT, SUPPLY_STOP,HARBOR,FERRY,VISITOR_STOPS } from '@/core/animal-layout';
 import { CIVIC_SITES,civicAt,civicOccupant,type CivicActivity } from '@/core/civic-layout';
 import {createDrone,createRoofVisit,stepRoof,type RoofVisit,type DroneSnapshot,createLocalVisit, usesRustleDoor, rustleDoorOwner,type LocalVisit,type VenueStyle} from './rooftop';
 import type { SocketType } from '@/core/vocab';
@@ -358,6 +358,8 @@ export interface Crowd {
   markSaved?(saved:boolean):void;
   readonly collaboration?:CollaborationSnapshot;
   harborVisitorEvent?(id:number,event:'arrival'|'departure',x:number,z:number):void;
+  harborCafeStop?(id:number,x:number,z:number):void;
+  resetHarborVisitors?():void;
   requestContract?(kind:ContractKind):boolean;
   cancelContract?():boolean;
   readonly social?: SocialSnapshot;
@@ -2141,8 +2143,15 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     harborVisitorEvent(id,event,x,z){
       if(!memoryEnabled||!now||!Number.isInteger(id)||id<0||id>1||!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x-FERRY.boarding.x,z-FERRY.boarding.z)>.25)return;
       const ollie=personFor('Ollie');const greeted=event==='arrival'&&!!ollie?.visible&&ollie.mode==='linger'&&!!ollie.goal?.harborPatrol&&Math.hypot(ollie.x-x,ollie.z-z)<2.5;
+      if(event==='arrival'?!collaboration.arriveVisitor(id):!collaboration.leaveVisitor(id))return;
       collaboration.visitorEvent(event,greeted);
       if(greeted&&ollie){ollie.pose='wave';ollie.poseTime=0;ollie.heading=Math.atan2(x-ollie.x,z-ollie.z);journal.record('civic',['Ollie'],'在码头迎接游客 '+(id+1),now.seconds,'waterfront');}
+    },
+    resetHarborVisitors(){collaboration.resetVisitors();},
+    harborCafeStop(id,x,z){
+      if(!memoryEnabled||!now||!(now.isDay||now.isDawn)||!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x-VISITOR_STOPS.cafe.x,z-VISITOR_STOPS.cafe.z)>.25)return;
+      const milo=personFor('Milo');if(!milo||!atCafe(milo,'counter')||cafeService||cleanRemaining>0||bakeElapsed>0||people.some(p=>p.cafePhase==='waiting'||p.cafePhase==='brewing'))return;
+      if(collaboration.buyVisitorBread(id)){journal.record('civic',['Milo'],'游客 '+(id+1)+' 购买外带面包 · 8 币',now.seconds,'rustle');minds.record('Milo','civic','完成游客外带面包销售',now.seconds);}
     },
     requestContract(kind){return !!now&&(now.isDay||now.isDawn)&&Object.hasOwn(CONTRACTS,kind)&&contractAvailable(kind)&&collaboration.request(kind);},
     cancelContract(){return collaboration.cancelQueued();},
