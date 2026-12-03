@@ -122,6 +122,21 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   expect(d.restore({...saved,services:{...saved.services,visitorBreadSales:3}})).toBe(false);
   expect(d.arriveVisitor(1)).toBe(true);d.resetVisitors();expect(d.buyVisitorBread(1)).toBe(false);
  });
+ it('V5.6: waits at the cafe, retries pickup, and carries bread only after success',()=>{
+  const town=resolveScenario(scenario),v=createHarborVisitors();v.sync(town.dressing.nav);
+  const arrived=new Map<number,number>(),attempts=new Map<number,number>();let ticks=0,carried=false;
+  for(;ticks<4500;ticks++){
+   v.step(.1,true,()=>false,(a,event)=>{if(event==='arrival'){arrived.delete(a.id);attempts.delete(a.id);}else{expect(a.takeaway).toBe((attempts.get(a.id)??0)>=2);}},(a,stop)=>{if(stop==='cafe'){arrived.set(a.id,ticks);expect(a.takeaway).toBe(false);}},undefined,a=>{
+    expect(a.cafeWaiting).toBe(true);expect(a.moving).toBe(false);
+    expect(ticks-(arrived.get(a.id)??ticks)).toBeGreaterThanOrEqual(39);
+    expect(Math.hypot(a.position.x-VISITOR_STOPS.cafe.x,a.position.z-VISITOR_STOPS.cafe.z)).toBeLessThan(.01);
+    const n=(attempts.get(a.id)??0)+1;attempts.set(a.id,n);return n===2;
+   });
+   for(const a of v.snapshot())if(a.visible&&a.takeaway&&a.moving){expect(attempts.get(a.id)).toBe(2);carried=true;}
+   if(carried)break;
+  }
+  expect(carried).toBe(true);v.sync(null);expect(v.snapshot().every(a=>!a.visible&&!a.takeaway&&!a.cafeWaiting)).toBe(true);
+ });
  it('V5.6: emits each actual cafe stop at most once per completed visitor circuit',()=>{
   const town=resolveScenario(scenario),v=createHarborVisitors();v.sync(town.dressing.nav);const active=new Set<number>(),sold=new Set<number>();let cafeStops=0;
   for(let i=0;i<4500;i++){v.step(.1,i<2200,()=>false,(a,event)=>{if(event==='arrival'){active.add(a.id);sold.delete(a.id);}else{active.delete(a.id);sold.delete(a.id);}},(a,stop)=>{
