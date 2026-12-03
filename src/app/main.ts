@@ -812,7 +812,7 @@ menuButton('📷 小镇相册',()=>showTownSheet('photo'));
 menuButton('📖 小镇日记',()=>showTownSheet('journal'));
 menuButton('保存小镇进度',()=>{const ok=saveAnimalNow();ui?.feedback.toast(ok?'小镇进度已保存。':'暂时无法保存，请稍后重试。');closeTownSheet();});
 menuButton('🌿 沉浸陪伴',()=>showTownSheet('companion'));
-const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.6 Living Town (alpha.4)';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
+const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.6 Living Town (alpha.5)';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
 menuButton('🌙 夜景观察',()=>{setInterior(0);followingCast=false;signals.glideTime('night');view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
 menuButton('🌇 黄昏观察',()=>{setInterior(0);followingCast=false;signals.glideTime('dusk');closeTownSheet();});
