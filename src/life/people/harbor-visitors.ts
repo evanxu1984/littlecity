@@ -23,8 +23,13 @@ export function createHarborVisitors(){
  const agents=plans.map((_,id)=>({id,visible:false,moving:false,heading:0,position:{x:0,y:0,z:0},stride:0,stop:'dock' as VisitorStop,completed:0,leg:0,at:0,route:[] as VisitorPoint[],wait:3+id*22,takeaway:false,cafeWaiting:false,cafeAttempts:0}));
  function sync(nav:NavGraph|null){if(graph===nav)return false;graph=nav;for(const a of agents){a.visible=false;a.moving=false;a.leg=0;a.at=0;a.route=[];a.wait=3+a.id*22;a.takeaway=false;a.cafeWaiting=false;a.cafeAttempts=0;}return true;}
  function step(dt:number,day:boolean,occupied:(x:number,z:number,id:number)=>boolean=()=>false,onEvent?:(visitor:Visitor,event:'arrival'|'departure')=>void,onStop?:(visitor:Visitor,stop:VisitorStop)=>void,revisitDelay?:(id:number)=>number,collectCafe?:(visitor:Visitor)=>boolean){
-  if(!graph)return;const t=Math.min(.2,Math.max(0,dt));
+  if(!graph||!Number.isFinite(dt)||dt<=0)return;const t=Math.min(.2,dt);
   for(const a of agents){const plan=plans[a.id]!;a.moving=false;
+   // When dusk interrupts a stationary visit, start the return route from that exact stop.
+   if(!day&&a.visible&&(a.wait>0||a.cafeWaiting)&&a.at===1&&a.stop!=='dock'){
+    const home=visitorRoute(graph,a.stop,'dock');a.cafeWaiting=false;a.wait=0;
+    if(home&&home.length>1){a.leg=plan.length-1;a.route=home;a.at=1;}
+   }
    if(a.wait>0){a.wait=Math.max(0,a.wait-t);continue;}
    if(a.cafeWaiting){
     if(day&&collectCafe){a.cafeAttempts++;if(collectCafe(a)){a.takeaway=true;a.cafeWaiting=false;a.wait=1.5;continue;}if(a.cafeAttempts<3){a.wait=2;continue;}}
@@ -35,7 +40,7 @@ export function createHarborVisitors(){
     a.visible=true;a.takeaway=false;a.cafeAttempts=0;a.position={...r[0]!};a.stop='dock';a.leg=1;a.route=r;a.at=1;onEvent?.(a,'arrival');
    }
    const p=a.route[a.at];
-   if(!p){a.stop=plan[a.leg]!;if(a.stop==='dock'){onEvent?.(a,'departure');a.visible=false;a.completed++;const delay=revisitDelay?.(a.id);a.wait=typeof delay==='number'&&Number.isFinite(delay)?Math.max(25,Math.min(112,delay)):38+a.id*12;continue;}
+   if(!p){a.stop=plan[a.leg]!;if(a.stop==='dock'){onEvent?.(a,'departure');a.visible=false;a.takeaway=false;a.cafeWaiting=false;a.completed++;const delay=revisitDelay?.(a.id);a.wait=typeof delay==='number'&&Number.isFinite(delay)?Math.max(25,Math.min(112,delay)):38+a.id*12;continue;}
     // Visitors leave by the pier after dusk, not by vanishing in the street.
     const leg=day?a.leg+1:plan.length-1;const r=visitorRoute(graph,a.stop,plan[leg]!);
     if(!r){a.wait=2;continue;}if(day)onStop?.(a,a.stop);a.leg=leg;a.route=r;a.at=1;if(a.stop==='sport')a.heading=0;a.wait=day?(a.stop==='sport'?14:6+a.id*2):0;
