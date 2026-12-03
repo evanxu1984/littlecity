@@ -83,7 +83,7 @@ export const workPoint=(style:VenueStyle):Point3=>style===7?{...R.barista}:{...W
 const footprint=(style:VenueStyle)=>VENUE_SITES[style];
 export function createLocalVisit(style:VenueStyle,purpose:LocalPurpose,start:Point3,toy?:LocalVisit['toy']):LocalVisit{
  const {x,z}=footprint(style),route:Point3[]=[{...start}];
- let dwell=purpose==='work'?55:purpose==='relax'?12:3,face=Math.PI;
+ let dwell=purpose==='work'?55:purpose==='relax'?12:3,face:number;
  if(purpose==='pickup'){
    route.push({...R.approach,y:start.y},{...R.inside},{...R.guestEntry},{...R.pickup});dwell=Infinity;face=venueHeading(R.pickup,R.barista);
  }else if(purpose==='work'){
