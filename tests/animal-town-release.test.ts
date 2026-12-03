@@ -81,6 +81,22 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   expect(Object.values(a.balances).reduce((x,y)=>x+y,0)+a.supplyFund).toBe(1600);
   expect(restored.restore(c.checkpoint())).toBe(true);expect(restored.snapshot().cafeReceipts).toEqual(a.cafeReceipts);expect(restored.snapshot().services).toEqual(a.services);
  });
+ it('V5.6: preserves the monetary invariant across 30 simulated business days and reloads',()=>{
+  let c=createCollaboration();let sales=0;
+  const check=()=>{const a=c.snapshot();expect(Object.values(a.balances).every(n=>Number.isSafeInteger(n)&&n>=0)).toBe(true);
+   expect(Object.values(a.balances).reduce((n,v)=>n+v,0)+a.supplyFund+a.escrow+a.cafeEscrow+a.rentalEscrow).toBe(1600+a.visitorRevenue);
+   expect([...Object.values(a.pantry),a.services.flour,a.services.bread,a.services.retailStock,a.services.stock].every(n=>Number.isSafeInteger(n)&&n>=0)).toBe(true);
+   expect(a.services.communityIncome).toBeLessThanOrEqual(Math.floor(a.services.retailRevenue/4));expect(a.services.patrolIncome).toBeLessThanOrEqual(Math.floor(a.visitorRevenue/4));};
+  for(let day=0;day<30;day++){
+   const now=day*480+100;
+   c.prepareSupply();c.restock();c.bakeBatch();c.prepareRetail();
+   for(const id of [0,1]){expect(c.arriveVisitor(id)).toBe(true);if(c.buyVisitorBread(id))sales++;expect(c.leaveVisitor(id)).toBe(true);}
+   for(const name of ['Nini','Pip','Kiki','Coco','Ollie'] as const){if(c.canAutoBuyGrocery(name,now))c.buyGrocery(name,now);if(c.balance(name)>50&&c.reserveCoffee(name,'espresso')){if(day%3===0)c.refundCoffee(name);else c.settleCoffee(name,'espresso',now);}}
+   c.completeService('community',now);c.completeService('patrols',now);check();
+   if(day%5===4){const next=createCollaboration();expect(next.restore(JSON.parse(JSON.stringify(c.checkpoint())))).toBe(true);expect(next.snapshot()).toEqual(c.snapshot());c=next;check();}
+  }
+  expect(sales).toBeGreaterThan(0);expect(c.snapshot().services.visitorBreadSales).toBe(sales);
+ });
  it('V5.6: funds civic work from realized sales without minting money or double paying',()=>{
   const c=createCollaboration();expect(c.completeService('community',0)).toBe(0);expect(c.completeService('patrols',0)).toBe(0);
   expect(c.prepareRetail()).toBe(true);expect(c.buyGrocery('Pip')).toBe(true);expect(c.completeService('community',1)).toBe(0);
