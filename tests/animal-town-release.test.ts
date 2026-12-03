@@ -81,6 +81,23 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   expect(Object.values(a.balances).reduce((x,y)=>x+y,0)+a.supplyFund).toBe(1600);
   expect(restored.restore(c.checkpoint())).toBe(true);expect(restored.snapshot().cafeReceipts).toEqual(a.cafeReceipts);expect(restored.snapshot().services).toEqual(a.services);
  });
+ it('V5.6: funds civic work from realized sales without minting money or double paying',()=>{
+  const c=createCollaboration();expect(c.completeService('community',0)).toBe(0);expect(c.completeService('patrols',0)).toBe(0);
+  expect(c.prepareRetail()).toBe(true);expect(c.buyGrocery('Pip')).toBe(true);expect(c.completeService('community',1)).toBe(0);
+  expect(c.buyGrocery('Kiki')).toBe(true);expect(c.completeService('community',2)).toBe(2);
+  expect(c.completeService('community',122)).toBe(0); // revenue share exhausted
+  expect(c.arriveVisitor(0)).toBe(true);expect(c.bakeBatch()).toBe(true);expect(c.buyVisitorBread(0)).toBe(true);
+  expect(c.completeService('patrols',3)).toBe(2);expect(c.leaveVisitor(0)).toBe(true);
+  expect(c.arriveVisitor(0)).toBe(true);expect(c.buyVisitorBread(0)).toBe(true);
+  expect(c.completeService('patrols',122)).toBe(0); // cooldown
+  const d=createCollaboration();expect(d.restore(JSON.parse(JSON.stringify(c.checkpoint())))).toBe(true);
+  expect(d.completeService('patrols',122)).toBe(0);expect(d.completeService('patrols',123)).toBe(2);
+  const a=d.snapshot();expect(a.services).toMatchObject({communityIncome:2,patrolIncome:4});expect(a.balances.Coco).toBe(202);expect(a.balances.Ollie).toBe(204);expect(a.balances.Milo).toBe(212);
+  expect(Object.values(a.balances).reduce((n,v)=>n+v,0)+a.supplyFund).toBe(1600+a.visitorRevenue);
+  const saved=d.checkpoint();saved.balances.Milo=61;saved.balances.Nini+=151;expect(d.restore(saved)).toBe(true);expect(d.arriveVisitor(1)).toBe(true);expect(d.buyVisitorBread(1)).toBe(true);
+  const low=d.checkpoint();low.balances.Nini+=low.balances.Milo-61;low.balances.Milo=61;expect(d.restore(low)).toBe(true);
+  expect(d.completeService('patrols',500)).toBe(0); // reserve protected despite earned sales
+ });
  it('V5.6: scores observed experiences once, then adjusts return delay and restores ratings',()=>{
   const c=createCollaboration();expect(c.visitorExperience(0,'welcome')).toBe(false);
   expect(c.arriveVisitor(0)).toBe(true);expect(c.visitorExperience(0,'welcome')).toBe(true);expect(c.visitorExperience(0,'welcome')).toBe(false);
