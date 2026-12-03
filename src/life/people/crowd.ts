@@ -1076,7 +1076,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
   };
   const civicGoal=(p:Person,requested?:number,staff=false):Goal|null=>{
     if(!nav||!router||!memoryEnabled||p.node<0||(requested===undefined&&p.trips%7!==0)||p.cafeRequest||p.cafePhase||p.localVisit||p.roofVisit)return null;
-    const name=residentOf(p.id);if(!name||(!requested&&(name==='Milo'||name==='Lumi'))||!staff&&(outdoor.snapshot().guest||lab.snapshot().queued||studio.snapshot().queued||collaboration.snapshot().active))return null;
+    const name=residentOf(p.id);if(!name||(!requested&&(name==='Milo'||name==='Lumi'))||!staff&&requested===undefined&&(outdoor.snapshot().guest||lab.snapshot().queued||studio.snapshot().queued||collaboration.snapshot().active))return null;
     const ids=requested!==undefined?[requested]:name==='Nini'||name==='Pip'?[23,11]:[11,23];
     const start=Math.floor(p.trips/7)%ids.length;
     for(let i=0;i<ids.length;i++){
