@@ -1,5 +1,6 @@
 // Visual evidence for the spatial QA branch; never deploys or modifies a player save.
 import fs from 'node:fs';
+import { Buffer } from 'node:buffer';
 import path from 'node:path';
 import { launchBrowser, openPage } from './lib/browser.mjs';
 import { startServer } from './lib/vite.mjs';
