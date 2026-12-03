@@ -110,6 +110,7 @@ export interface Goal {
   civicId?:number;
   civicWork?:boolean;
   groceryOrder?:boolean;
+  groceryAuto?:boolean;
   supplyDelivery?:boolean;
   harborPatrol?:boolean;
   cafeStop?: 'counter'|'order'|'seat';
@@ -838,6 +839,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     }
     return fallback;
   };
+  const groceryRetry=new Map<Resident,number>();
   const coffeeNeed=new Map<Resident,number>([['Nini',45],['Kiki',35],['Pip',25],['Lumi',15],['Momo',12],['Coco',20],['Ollie',8]]);
   const coffeeThreshold:Partial<Record<Resident,number>>={Nini:55,Kiki:65,Pip:70,Lumi:48,Momo:74,Coco:68,Ollie:76};
   const wantsCoffee=(p:Person)=>{const name=residentOf(p.id);return !!name&&name!=='Milo'&&(coffeeNeed.get(name)??0)>=(coffeeThreshold[name]??60)&&collaboration.canBuy(name,preferredDrink(p.id))&&collaboration.balance(name)>=MENU[preferredDrink(p.id)].price+20;};
@@ -1095,6 +1097,10 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       const job=collaboration.snapshot().active;if(job?.phase==='delivery'&&!p.cafeRequest&&!p.cafePhase){const g=deliveryGoal(p,job);if(g)return g;}
       if(name&&!p.cafeRequest&&meetingFree(p)){const energy=minds.metrics(name).energy;if(energy<35)resting.add(name);if(energy>=65)resting.delete(name);if(resting.has(name)){if(fromHome){p.timer=5;return null;}const back=homeGoal(p);if(back)return back;}}
       if(!p.cafeRequest&&!p.cafePhase&&(name==='Momo'||name==='Coco')&&(time.isDawn||p.trips%4<2)){const work=civicGoal(p,name==='Momo'?11:23,true);if(work)return work;}
+      // Shop only when a staffed store has goods; failed trips back off instead of looping.
+      if(name&&name!=='Milo'&&!p.cafeRequest&&!p.cafePhase&&!wantsCoffee(p)&&time.seconds>=(groceryRetry.get(name)??0)&&collaboration.canAutoBuyGrocery(name,time.seconds)){
+        const seller=personFor('Momo');if(seller?.mode==='visit'&&seller.goal?.civicId===11&&seller.goal?.civicWork&&seller.timer>12){const g=civicGoal(p,11);groceryRetry.set(name,time.seconds+45);if(g){g.groceryOrder=true;g.groceryAuto=true;return g;}}
+      }
       const civic=civicGoal(p);if(civic)return civic;
       const goal=coreGoal(p,time);if(goal){if(goal.photoSite)photography.assign(goal.photoSite);return goal;}
     }
@@ -2599,9 +2605,9 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             p.timer -= dt;
             if(p.timer<=0&&p.goal?.civicId!==undefined&&p.inside){
               const site=CIVIC_SITES.find(s=>s.id===p.goal!.civicId),resident=residentOf(p.id);
-              if(site&&resident){if(p.goal?.civicWork&&(time.isDay||time.isDawn)){if(resident==='Momo'){collaboration.prepareSupply();collaboration.prepareRetail();}if(resident==='Coco')collaboration.completeService('community');}if(site.id===11&&p.goal?.groceryOrder&&(time.isDay||time.isDawn)){const seller=personFor('Momo');if(seller?.mode==='visit'&&seller.goal?.civicId===11&&seller.goal?.civicWork&&seller.inside?.structure===p.inside?.structure&&collaboration.buyGrocery(resident)){journal.record('civic',['Momo',resident],'完成杂货购买 · 6 币',time.seconds);minds.record(resident,'civic','从杂货店购入生活用品',time.seconds,'Momo');}else journal.record('civic',[resident],'杂货未成交 · 店主不在或库存不足',time.seconds);}
+              if(site&&resident){if(p.goal?.civicWork&&(time.isDay||time.isDawn)){if(resident==='Momo'){collaboration.prepareSupply();collaboration.prepareRetail();}if(resident==='Coco')collaboration.completeService('community');}if(site.id===11&&p.goal?.groceryOrder&&(time.isDay||time.isDawn)){const seller=personFor('Momo');if(seller?.mode==='visit'&&seller.goal?.civicId===11&&seller.goal?.civicWork&&seller.inside?.structure===p.inside?.structure&&(!p.goal?.groceryAuto||collaboration.canAutoBuyGrocery(resident,time.seconds))&&collaboration.buyGrocery(resident,time.seconds)){journal.record('civic',['Momo',resident],'完成杂货购买 · 6 币',time.seconds);minds.record(resident,'civic','从杂货店购入生活用品',time.seconds,'Momo');}else journal.record('civic',[resident],'杂货未成交 · 店主不在或库存不足',time.seconds);}
               const action=p.goal?.civicWork?(resident==='Momo'?'整理商品与食材':'整理书籍和社区公告'):civicOccupant(site,0,time.seconds,false).activity,detail=site.name+' · '+action;minds.record(resident,'civic',detail,time.seconds);journal.record('civic',[resident],detail,time.seconds);}
-              p.goal.civicId=undefined;p.goal.civicWork=false;p.goal.groceryOrder=false;
+              p.goal.civicId=undefined;p.goal.civicWork=false;p.goal.groceryOrder=false;p.goal.groceryAuto=false;
             }
             // The keeper comes down when it is day.
             if (p.goal?.linger === KEEPER_NIGHT) p.timer = time.isDay || time.isDawn ? Math.min(p.timer, 0) : 1;
