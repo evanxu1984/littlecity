@@ -997,7 +997,7 @@ export default defineSystem<State>({
   sync(state, next, _prev, ctx) {
     state.harborPresent=state.animalTown&&HARBOR.cells.every(([x,z])=>next.shape.world.blocks.get(key(x,0,z))?.kind==='dock');
     const sport=WHIZWAVE_SPORT;state.sportPresent=state.animalTown&&Array.from({length:sport.w*sport.d},(_,i)=>key(sport.x+i%sport.w,1,sport.z+Math.floor(i/sport.w))).every(k=>next.shape.world.floors.get(k)==='field');
-    if(next.dressing)state.tourists.sync(state.harborPresent&&state.sportPresent?next.dressing.nav:null);
+    if(next.dressing&&state.tourists.sync(state.harborPresent&&state.sportPresent?next.dressing.nav:null))state.crowd.resetHarborVisitors?.();
     state.rustlePresent=venueCells(7).every(([x,z])=>next.shape.world.blocks.get(key(x!,1,z!))?.style===7);
     state.labPresent=venueCells(9).every(([x,z])=>next.shape.world.blocks.get(key(x,1,z))?.style===9);
     state.poolPresent=next.shape.world.blocks.get(key(26,1,25))?.style===8&&next.shape.world.blocks.get(key(27,1,25))?.style===8;
@@ -1029,7 +1029,7 @@ export default defineSystem<State>({
     sky.rain = weatherOf(signals).rain;
     sky.cold = seasonOf(signals).cold;
     state.town.step(dt, signals.time);
-    state.tourists.step(dt,signals.time.isDay||signals.time.isDawn,(x,z)=>state.crowd.people.some(p=>p.visible&&Math.abs(p.y-.8)<.25&&Math.hypot(p.x-x,p.z-z)<.26),(visitor,event)=>state.crowd.harborVisitorEvent?.(visitor.id,event,visitor.position.x,visitor.position.z));
+    state.tourists.step(dt,signals.time.isDay||signals.time.isDawn,(x,z)=>state.crowd.people.some(p=>p.visible&&Math.abs(p.y-.8)<.25&&Math.hypot(p.x-x,p.z-z)<.26),(visitor,event)=>state.crowd.harborVisitorEvent?.(visitor.id,event,visitor.position.x,visitor.position.z),(visitor,stop)=>{if(stop==='cafe')state.crowd.harborCafeStop?.(visitor.id,visitor.position.x,visitor.position.z);});
     updateHarborArt(state.harbor,ctx.stage,state.harborPresent,state.sportPresent,state.tourists.snapshot(),signals.time.seconds,state.crowd.outdoor);
     updateLabRobot(state,ctx.stage,state.crowd.lab,signals.time.seconds);
     updateDrone(state,ctx.stage,state.crowd.drone,signals.time.seconds);
