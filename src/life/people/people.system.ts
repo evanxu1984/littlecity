@@ -1029,7 +1029,7 @@ export default defineSystem<State>({
     sky.rain = weatherOf(signals).rain;
     sky.cold = seasonOf(signals).cold;
     state.town.step(dt, signals.time);
-    state.tourists.step(dt,signals.time.isDay||signals.time.isDawn,(x,z)=>state.crowd.people.some(p=>p.visible&&Math.abs(p.y-.8)<.25&&Math.hypot(p.x-x,p.z-z)<.26),(visitor,event)=>state.crowd.harborVisitorEvent?.(visitor.id,event,visitor.position.x,visitor.position.z),(visitor,stop)=>{if(stop==='cafe')state.crowd.harborCafeStop?.(visitor.id,visitor.position.x,visitor.position.z);});
+    state.tourists.step(dt,signals.time.isDay||signals.time.isDawn,(x,z)=>state.crowd.people.some(p=>p.visible&&Math.abs(p.y-.8)<.25&&Math.hypot(p.x-x,p.z-z)<.26),(visitor,event)=>state.crowd.harborVisitorEvent?.(visitor.id,event,visitor.position.x,visitor.position.z),(visitor,stop)=>{if(stop==='cafe')state.crowd.harborCafeStop?.(visitor.id,visitor.position.x,visitor.position.z);else if(stop!=='dock')state.crowd.harborLeisureStop?.(visitor.id,stop,visitor.position.x,visitor.position.z);},id=>state.crowd.harborRevisitDelay?.(id)??38+id*12);
     updateHarborArt(state.harbor,ctx.stage,state.harborPresent,state.sportPresent,state.tourists.snapshot(),signals.time.seconds,state.crowd.outdoor);
     updateLabRobot(state,ctx.stage,state.crowd.lab,signals.time.seconds);
     updateDrone(state,ctx.stage,state.crowd.drone,signals.time.seconds);
