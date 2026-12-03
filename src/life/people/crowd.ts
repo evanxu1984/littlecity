@@ -2619,7 +2619,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             p.timer -= dt;
             if(p.timer<=0&&p.goal?.civicId!==undefined&&p.inside){
               const site=CIVIC_SITES.find(s=>s.id===p.goal!.civicId),resident=residentOf(p.id);
-              if(site&&resident){if(p.goal?.civicWork&&(time.isDay||time.isDawn)){if(resident==='Momo'){collaboration.prepareSupply();collaboration.prepareRetail();}if(resident==='Coco')collaboration.completeService('community');}if(site.id===11&&p.goal?.groceryOrder&&(time.isDay||time.isDawn)){const seller=personFor('Momo');if(seller?.mode==='visit'&&seller.goal?.civicId===11&&seller.goal?.civicWork&&seller.inside?.structure===p.inside?.structure&&(!p.goal?.groceryAuto||collaboration.canAutoBuyGrocery(resident,time.seconds))&&collaboration.buyGrocery(resident,time.seconds)){journal.record('civic',['Momo',resident],'完成杂货购买 · 6 币',time.seconds);minds.record(resident,'civic','从杂货店购入生活用品',time.seconds,'Momo');}else journal.record('civic',[resident],'杂货未成交 · 店主不在或库存不足',time.seconds);}
+              if(site&&resident){if(p.goal?.civicWork&&(time.isDay||time.isDawn)){if(resident==='Momo'){collaboration.prepareSupply();collaboration.prepareRetail();}if(resident==='Coco'){const fee=collaboration.completeService('community',time.seconds);if(fee>0){journal.record('civic',['Momo','Coco'],'完成社区服务 · Momo 支付 '+fee+' 币',time.seconds);minds.record('Coco','civic','收到社区服务报酬 '+fee+' 币',time.seconds);}}}if(site.id===11&&p.goal?.groceryOrder&&(time.isDay||time.isDawn)){const seller=personFor('Momo');if(seller?.mode==='visit'&&seller.goal?.civicId===11&&seller.goal?.civicWork&&seller.inside?.structure===p.inside?.structure&&(!p.goal?.groceryAuto||collaboration.canAutoBuyGrocery(resident,time.seconds))&&collaboration.buyGrocery(resident,time.seconds)){journal.record('civic',['Momo',resident],'完成杂货购买 · 6 币',time.seconds);minds.record(resident,'civic','从杂货店购入生活用品',time.seconds,'Momo');}else journal.record('civic',[resident],'杂货未成交 · 店主不在或库存不足',time.seconds);}
               const action=p.goal?.civicWork?(resident==='Momo'?'整理商品与食材':'整理书籍和社区公告'):civicOccupant(site,0,time.seconds,false).activity,detail=site.name+' · '+action;minds.record(resident,'civic',detail,time.seconds);journal.record('civic',[resident],detail,time.seconds);}
               p.goal.civicId=undefined;p.goal.civicWork=false;p.goal.groceryOrder=false;p.goal.groceryAuto=false;
             }
@@ -2642,7 +2642,7 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
             }
             p.poseTime += dt;
             p.timer -= dt;
-            if(p.goal?.harborPatrol&&p.timer<=0){p.goal.harborPatrol=false;if((time.isDay||time.isDawn)&&p.visible&&Math.hypot(p.x-HARBOR.tip.x,p.z-HARBOR.tip.z)<.55){collaboration.completeService('patrols');journal.record('civic',['Ollie'],'完成码头安全巡视',time.seconds,'waterfront');}}
+            if(p.goal?.harborPatrol&&p.timer<=0){p.goal.harborPatrol=false;if((time.isDay||time.isDawn)&&p.visible&&Math.hypot(p.x-HARBOR.tip.x,p.z-HARBOR.tip.z)<.55){const fee=collaboration.completeService('patrols',time.seconds);journal.record('civic',['Ollie'],'完成码头安全巡视'+(fee?' · Rustle 支付 '+fee+' 币':''),time.seconds,'waterfront');if(fee)minds.record('Ollie','civic','收到码头巡视报酬 '+fee+' 币',time.seconds);}}
             if (p.goal && !Number.isNaN(p.goal.face) && !p.flying) turnTo(p, cafeFacing(p,p.goal.face), dt);
             if (p.goal?.kind === 'leave') {
               p.fade = Math.max(0, p.timer / p.fadeTime);
