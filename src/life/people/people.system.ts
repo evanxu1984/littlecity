@@ -902,7 +902,7 @@ export default defineSystem<State>({
   order: 20,
   create(ctx) {
     const drawn = new Map<Person, Drawn>();
-    const animalTown = typeof location !== 'undefined' && new URLSearchParams(location.search).get('scenario') === 'animal-town-v4';
+    const animalTown = ctx.animalTown === true;
     const doorAt = (door: NavDoor): { x: number; z: number } | null => {
       if (door.socket === undefined || door.dir === undefined) return null;
       const m = ctx.stage.socket(door.socket);
@@ -914,6 +914,7 @@ export default defineSystem<State>({
       return Math.abs(x - fx) < 0.8 && Math.abs(z - fz) < 0.8 ? { x, z } : null;
     };
     const town = createLivingTown({
+      animalTown,
       seed: ctx.seed,
       stage: ctx.stage,
       restingMesh,

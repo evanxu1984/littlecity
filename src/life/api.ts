@@ -199,6 +199,8 @@ export interface Town {
 }
 
 export interface SystemContext {
+  /** Enable the authored island cast, harbour visitors and resident memory. */
+  animalTown?: boolean;
   stage: LifeStage;
   signals: Signals;
   /** world.seed */

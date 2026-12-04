@@ -46,8 +46,8 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   const economy=createCollaboration();expect(economy.prepareSupply()).toBe(true);
   for(let i=0;i<6;i++){expect(economy.reserveCoffee('Nini','latte')).toBe(true);expect(economy.settleCoffee('Nini','latte',i)).toBe(true);}
   expect(economy.canDeliverSupply()).toBe(true);expect(writeAnimalCheckpoint(storage,town.world,.5,0,{economy:economy.checkpoint()},new Map())).toBe(true);
-  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',storage);
-  try{const c=createCrowd({cap:8}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
+  vi.stubGlobal('localStorage',storage);
+  try{const c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
    let traveled=false,delivered=false;
    for(let i=0;i<10000;i++){c.step(s.advance(.1),s.time);const m=c.people.find(p=>p.id==='animal-town:Momo');
     if(m?.goal?.supplyDelivery&&m.mode==='walk')traveled=true;
@@ -170,9 +170,9 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   const town=resolveScenario(scenario),store=new Map<string,string>(),storage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v)} as Storage;
   const economy=createCollaboration();expect(economy.bakeBatch()).toBe(true);
   expect(writeAnimalCheckpoint(storage,town.world,.5,0,{economy:economy.checkpoint()},new Map())).toBe(true);
-  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',storage);
+  vi.stubGlobal('localStorage',storage);
   try{
-   const c=createCrowd({cap:8}),s=createSignals(town.world.seed),v=createHarborVisitors();
+   const c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed),v=createHarborVisitors();
    s.hold('day');s.setPhase(.5);c.sync(town.shape,town.dressing,s.time);v.sync(town.dressing.nav);
    let sawWait=false,sawCarry=false;
    for(let i=0;i<1600;i++){
@@ -438,8 +438,8 @@ describe('Animal Town actual map integration',()=>{
   expect(PHOTO_SITES.camp.x).toBe(photo.x);expect(PHOTO_SITES.camp.z).toBe(photo.z);
  });
  it('routes an explicit civic visit through a real door and returns to the town',()=>{
-  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
+  vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
    let chosen:string|undefined,site=0,arrived=false,left=false;
    for(let i=0;i<10000&&!left;i++){
     c.step(s.advance(.1),s.time);
@@ -453,8 +453,8 @@ describe('Animal Town actual map integration',()=>{
   }finally{vi.unstubAllGlobals();}
  });
  it('records real summit and harbor photography only after Lumi reaches the destination',()=>{
-  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
+  vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
    for(const site of ['hill','harbor'] as const){let observed=false;
     for(let i=0;i<16000;i++){
       c.step(s.advance(.1),s.time);
@@ -468,8 +468,8 @@ describe('Animal Town actual map integration',()=>{
   }finally{vi.unstubAllGlobals();}
  });
  it('actually completes a Rustle pickup and sale in the authored town',()=>{
-  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);
+  vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed);
    s.hold('day');c.sync(town.shape,town.dressing,s.time);
    let handoffs=0;const phases=new Set<string>();
    for(let i=0;i<9000;i++){
@@ -489,8 +489,8 @@ describe('Animal Town actual map integration',()=>{
   }finally{vi.unstubAllGlobals();}
  });
  it('advances the actual resolved town with eight named residents across day and night',()=>{
-  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);
+  vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed);
    c.sync(town.shape,town.dressing,s.time);
    expect(c.people.filter(p=>p.id.startsWith('animal-town:'))).toHaveLength(8);
    for(let i=0;i<3600;i++){if(i===2600)s.hold('night');if(i===3200)s.hold('day');const dt=s.advance(.1);c.step(dt,s.time);

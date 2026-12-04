@@ -45,7 +45,7 @@ function load(name: string): BuiltScenario {
   view = createTownView(canvas, { preserveDrawingBuffer: true, pixelRatio: window.devicePixelRatio, ...(draw === 'packed' || draw === 'plain' ? { packed: draw === 'packed' } : {}) });
   view.resize(window.innerWidth, window.innerHeight);
   signals = createSignals(scn.seed);
-  life = createLife(view.stage, signals);
+  life = createLife(view.stage, signals, { animalTown: scn.name === 'animal-town-v4' });
   current = buildScenario(scn);
   const opts = scenarioResolveOptions(scn);
   const shape = resolveShape(current.world, current.terrain, opts);

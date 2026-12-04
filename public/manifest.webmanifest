@@ -1,7 +1,7 @@
 {
-  "name": "Little City",
-  "short_name": "Little City",
-  "description": "A hand-drawn town diorama builder. Place a few blocks, watch them turn into a town, then watch it come to life.",
+  "name": "Animal Town",
+  "short_name": "Animal Town",
+  "description": "Visit Lantern Island and study the quiet rhythms of its harbour town.",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",

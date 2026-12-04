@@ -314,6 +314,8 @@ export interface CrowdEvents {
 }
 
 export interface CrowdOptions {
+  /** Keep the authored residents and their memory rather than generic generated residents. */
+  animalTown?: boolean;
   /** How many residents to run (L21: 60 on a desktop, 30 on a phone). Default PEOPLE.cap. */
   cap?: number;
   /** Where a door's threshold is, if known more exactly than the middle of its face. */
@@ -453,6 +455,7 @@ const runs = (p: Person): boolean => p.child || p.raider === true || (p.brisk &&
 const gait = (p: Person): 'walk' | 'run' | 'panic' => (!runs(p) ? 'walk' : !p.raider && !p.child && (p.goal?.errand?.tag ?? '').startsWith('flee:') && p.rank < 0.6 ? 'panic' : 'run');
 
 export function createCrowd(opts: CrowdOptions = {}): Crowd {
+  const animalTown = opts.animalTown === true;
   const people: Person[] = [];
   const byId = new Map<string, Person>();
   const atHome = new Map<StructureId, number>();
@@ -2317,7 +2320,6 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
       // Those who can never leave their house (resident/indoors) are kept, at home, and are not counted.
       const wanted = new Map<string, { home: StructureId; index: number; look: number; child: boolean; indoors: boolean }>();
       let walkers = 0;
-      const animalTown=typeof location!=='undefined'&&new URLSearchParams(location.search).get('scenario')==='animal-town-v4';
       if(animalTown){
         if(!memoryEnabled){
           memoryEnabled=true;

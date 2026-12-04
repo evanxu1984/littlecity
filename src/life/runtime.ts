@@ -46,6 +46,8 @@ import type {
 import { allBehaviours, allSystems } from './discover';
 
 export interface LifeOptions {
+  /** Selected by the caller when running the authored Animal Town scenario. */
+  animalTown?: boolean;
   /** Defaults to every discovered behaviour and system (tests pass their own). */
   behaviours?: readonly Behaviour[];
   systems?: readonly System[];
@@ -217,7 +219,7 @@ export function createLife(stage: LifeStage, signals: Signals, opts: LifeOptions
     },
     sync(next) {
       if (!systemCtx) {
-        systemCtx = { stage, signals, seed: next.shape.world.seed };
+        systemCtx = { stage, signals, seed: next.shape.world.seed, animalTown: opts.animalTown === true };
         const ok: System[] = [];
         for (const s of systems) {
           try {

@@ -10,6 +10,15 @@ export default defineConfig({
   root,
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: { host: '127.0.0.1' },
+  plugins: [{
+    name: 'animal-town-entry-points',
+    config(config, { command, mode }) {
+      if (command !== 'build' || mode === 'workshop') return;
+      if (config.build?.rollupOptions) {
+        config.build.rollupOptions.input = { app: fileURLToPath(new URL('./index.html', import.meta.url)) };
+      }
+    },
+  }],
   build: {
     target: 'es2022',
     rollupOptions: {

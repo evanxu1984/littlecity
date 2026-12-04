@@ -3,7 +3,7 @@
 //   world → staged resolve → view → life, once per edit (src/app/game.ts)
 //   signals.advance → resolver.poll → life.update → view.render, once per frame
 //
-// Which town opens:
+// The public build always opens Lantern Island. In the development workshop:
 //   #t=<code>          a share link: that town, as a copy (design section 15)
 //   ?scenario=<name>   a scenario (never saved)
 //   ?seed=<n>          a fresh island with that seed (&gen=1 for the first island generator)
@@ -28,7 +28,7 @@ import { sceneNote, type SceneNote } from './scene-note';
 import { createStatsStrip } from '@/ui/stats/strip';
 import { createStatsWatch } from '@/ui/stats/watch';
 import { hash } from '@/core/rand';
-import { followCutaway } from '@/core/animal-layout';
+import { followCutaway, HARBOR } from '@/core/animal-layout';
 import { CIVIC_SITES,civicAt,civicById } from '@/core/civic-layout';
 import { keyX,keyZ } from '@/core/grid';
 import type { Edit, Terrain, World } from '@/core/world';
@@ -59,7 +59,7 @@ import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
 import { createInterface, type Interface } from '@/ui/interface';
 import { loadTown } from '@/world/save';
-import {previousHillsHarborScenario,previousHomesScenario} from '../../scenarios/core/animal-town-v4.scenario';
+import animalTownScenario, {previousHillsHarborScenario,previousHomesScenario} from '../../scenarios/core/animal-town-v4.scenario';
 import {readAnimalCheckpoint,writeAnimalCheckpoint,migratePristineLayout} from './animal-checkpoint';
 import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
 import { createAutosave } from './autosave';
@@ -99,12 +99,13 @@ document.title = 'Animal Town · 动物小镇';
 
 // ── which town ───────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
-const scenarioName = params.get('scenario');
-const seedParam = params.get('seed');
-// The scenarios are fetched only when one is asked for. Never import them at the top of this file: some
-// (scenarios/core/grown-*) plan a whole town as they load, and all of them together were four fifths of
-// the page's start on a slow phone, for players who never see one (tests/e2e/start.e2e.test.ts).
-let scn: Scenario | undefined = scenarioName ? (await import('@/scenario/discover')).findScenario(scenarioName) : undefined;
+// Keep this compile-time condition at the dynamic import so public builds do not bundle the workshop gallery.
+const visitorMode = import.meta.env.PROD && import.meta.env.MODE !== 'workshop';
+const scenarioName = visitorMode ? null : params.get('scenario');
+const seedParam = visitorMode ? null : params.get('seed');
+let scn: Scenario | undefined = import.meta.env.PROD && import.meta.env.MODE !== 'workshop'
+  ? animalTownScenario
+  : scenarioName ? (await import('@/scenario/discover')).findScenario(scenarioName) : undefined;
 if (scenarioName && !scn) console.warn(`no scenario named '${scenarioName}'`);
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
@@ -120,7 +121,7 @@ const keeper = createKeeper({
 });
 
 const saved = scn || seedParam !== null ? null : loadTown(storage());
-const shared = townFromHash(location.hash);
+const shared = visitorMode ? null : townFromHash(location.hash);
 /** A shared town opened by someone who has a town of their own: shown, but not saved over theirs until they say so. */
 let visiting = false;
 let start: GameStart;
@@ -162,7 +163,7 @@ const view = createTownView(canvas, {
 let signals: TownSignals = createSignals(start.world.seed);
 if(animalCheckpoint)signals.restoreClock(animalCheckpoint.data.phase,animalCheckpoint.data.seconds);
 applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
-let life: LifeRuntime = createLife(view.stage, signals);
+let life: LifeRuntime = createLife(view.stage, signals, { animalTown: scn?.name === 'animal-town-v4' });
 let ui: Interface | null = null;
 let note: SceneNote | null = null;
 const statsWatch = createStatsWatch({ shape: () => game.shape });
@@ -257,7 +258,7 @@ function open(next: GameStart): void {
   signals.hold(holding);
   if (seasonHolding !== 'run') signals.holdSeason(seasonHolding);
   if (weatherHolding !== 'auto') signals.holdWeather(weatherHolding);
-  life = createLife(view.stage, signals);
+  life = createLife(view.stage, signals, { animalTown: scn?.name === 'animal-town-v4' });
   game.restart(tiered(next));
 }
 
@@ -297,7 +298,9 @@ function homeCamera(): CameraPose {
   // A phone held upright: pull back so the island's width fits the screen.
   return window.innerWidth < window.innerHeight ? { ...c, zoom: Math.max(0.7, c.zoom * Math.min(1, (window.innerWidth / window.innerHeight) * 1.05)) } : c;
 }
-view.setCamera(scenarioCamera ?? homeCamera());
+const arrivalCamera: CameraPose = { target: [HARBOR.shore.x, 1, HARBOR.shore.z], yaw: 25, pitch: 40, zoom: 7 };
+const firstIslandVisit = visitorMode && !animalCheckpoint;
+view.setCamera(firstIslandVisit ? arrivalCamera : (scenarioCamera ?? homeCamera()));
 
 // Animal Town: camera-anchored bilingual landmark wayfinding.
 const landmarkSites = [
@@ -805,8 +808,8 @@ function menuButton(label:string,action:()=>void):HTMLButtonElement{
 }
 menuButton('👥 居民',()=>{showTownSheet('cast');if(!selectedCast)selectCast(CORE_CAST[0]!,false);});
 menuButton('⛰ 山坡',()=>{followingCast=false;setInterior(0);view.setCamera({target:[20,1.8,13.5],yaw:25,pitch:45,zoom:6});closeTownSheet();});
-menuButton('⚓ 生活码头',()=>{followingCast=false;setInterior(0);view.setCamera({target:[31,1,27.5],yaw:25,pitch:40,zoom:7});closeTownSheet();});
-menuButton('☕ 咖啡馆',()=>{openVenue('Rustle');view.setCamera({target:[19.4,1.5,25.8],zoom:8.5,pitch:35});});
+menuButton('⚓ 生活码头',()=>{followingCast=false;setInterior(0);view.setCamera(arrivalCamera);closeTownSheet();});
+menuButton('☕ 咖啡馆', visitRustle);
 menuButton('🤖 AI 实验室',()=>{openVenue('AI Creative Lab');view.setCamera({target:[27,1.5,21.2],zoom:8.5,pitch:35});});
 menuButton('🌿 户外生活',()=>{openVenue('WHIZWAVE');view.setCamera({target:[27,1.5,26],zoom:8.5,pitch:35});});
 menuButton('🧸 潮玩工坊',()=>{openVenue('Studio');view.setCamera({target:[24,1.5,20.1],zoom:8.5,pitch:35});});
@@ -826,12 +829,16 @@ for(const s of CIVIC_SITES){const o=document.createElement('option');o.value=Str
 civicSelect.addEventListener('change',()=>{const s=civicById(Number(civicSelect.value));if(!s)return;followingCast=false;setInterior(s.id);view.setCamera({target:[s.x+s.w/2,1.1,s.z+s.d/2+(s.kind==='home'?.56:0)],pitch:70,zoom:s.kind==='home'?7:9});civicSelect.value='0';closeTownSheet();});
 menuGrid.append(civicSelect);
 menuButton('恢复建筑屋顶',()=>{followingCast=false;setInterior(0);closeTownSheet();});
-menuButton('设置 / 编辑',()=>{setInterior(0);ui?.el.dispatchEvent(new Event('animal-town:tools'));closeTownSheet();});
+if (!visitorMode) menuButton('设置 / 编辑',()=>{setInterior(0);ui?.el.dispatchEvent(new Event('animal-town:tools'));closeTownSheet();});
 for(const b of [sheetBack,sheetClose])Object.assign(b.style,{background:'transparent',border:'0',color:'#345345',font:'600 16px system-ui',padding:'5px',cursor:'pointer'});
 sheetBack.addEventListener('click',()=>showTownSheet('menu'));sheetClose.addEventListener('click',closeTownSheet);
 townBall.addEventListener('click',()=>{if(townSheet.hidden)showTownSheet('menu');else closeTownSheet();});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!townSheet.hidden)closeTownSheet();});
 sheetHeader.append(sheetBack,sheetTitle,sheetClose);townSheet.append(sheetHeader,menuGrid,content);landmarkLayer.append(townSheet,townBall);
+function visitRustle(): void {
+  openVenue('Rustle');
+  view.setCamera({ target: [19.4, 1.5, 25.8], zoom: 8.5, pitch: 35 });
+}
 function openVenue(name:string):void{
  const page=({'Rustle':'rustle','AI Creative Lab':'lab','WHIZWAVE':'outdoor','Studio':'studio'} as Record<string,SheetPage>)[name];
  if(page){followingCast=false;showTownSheet(page);}
@@ -881,6 +888,8 @@ function render(): void {
 ui = createInterface({
   view,
   game,
+  townObserver: scn?.name === 'animal-town-v4',
+  visitorMode,
   observe(x,y,pick){
     if(companionActive||scn?.name!=='animal-town-v4')return;
     let best:CoreProfile|undefined,score=26;
@@ -1007,7 +1016,15 @@ ui = createInterface({
     },
   },
 });
-if (keeper.savedUnreadable) ui.feedback.toast(t('Your last town could not be opened by this version of Little City. It is kept safe in My towns.'));
+if (firstIslandVisit) {
+  const zh = currentLang() === 'zh';
+  ui.feedback.banner(zh ? '欢迎来到灯岛。先到 Rustle 喝杯咖啡，或者沿码头随便走走。'
+    : 'Welcome to Lantern Island. Visit Rustle for a coffee, or take a look around the harbour.', [
+    { label: zh ? '去 Rustle' : 'Visit Rustle', primary: true, run: visitRustle },
+    { label: zh ? '先看看' : 'Look around', run: () => {} },
+  ]);
+}
+if (!visitorMode && keeper.savedUnreadable) ui.feedback.toast(t('Your last town could not be opened by this version of Little City. It is kept safe in My towns.'));
 
 // ── analytics (src/app/analytics.ts) ─────────────────────────────────────
 const gpu = view.gpu?.() ?? '';
@@ -1175,7 +1192,7 @@ declare global {
     __lc?: unknown;
   }
 }
-window.__lc = {
+if (!visitorMode) window.__lc = {
   view,
   get signals() {
     return signals;
