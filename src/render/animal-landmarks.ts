@@ -1,6 +1,6 @@
 import { CELL_H, keyX, keyY, keyZ } from '@/core/grid';
 import { RUSTLE_LAYOUT as R, STORE_FRONT as S, LAB_DOCK, WHIZWAVE_SERVICE as WZ, CAMP_LAYOUT, VENUE_SITES, RUSTLE_ROBOT_STOP, type VenueId } from '@/core/animal-layout';
-import { MeshBuilder, meshBounds, type MeshData } from '@/gen/mesh';
+import { MeshBuilder, PATTERN, meshBounds, type MeshData } from '@/gen/mesh';
 import { civicForCells } from '@/core/civic-layout';
 import { civicInterior } from './civic-interiors';
 import type { ShapePlan, Structure } from '@/resolve/plan';
@@ -295,7 +295,21 @@ export function landmarkMesh(s:Structure, plan:ShapePlan, original:MeshData,inte
    const prominent=style===7||style===8;
    const face=north?z0-(prominent?.18:.014):z1+(prominent?.18:.014),depth=north?-.063:.063;
    box(color,cx,y,face,w+.15,unit*5+.12,.11);
-   for(let j=0;j<chars.length;j++){const glyph=FONT[chars[j]!]??[];for(let row=0;row<5;row++){let col=0;while(col<3){if(glyph[row]?.[col]!=='1'){col++;continue;}const first=col;while(col<3&&glyph[row]?.[col]==='1')col++;box('#fff9ec',cx+(north?-1:1)*(-w/2+(j*4+(first+col)/2)*unit),y+.06+(4-row)*unit,face+depth,(col-first)*unit,unit,.018);}}}
+   // Light only the existing letters on both faces. Keep the painted boards and silhouette.
+   b.with({pattern:prominent?PATTERN.storefrontLetter:PATTERN.none},()=>{
+     for(let j=0;j<chars.length;j++){
+       const glyph=FONT[chars[j]!]??[];
+       for(let row=0;row<5;row++){
+         let col=0;
+         while(col<3){
+           if(glyph[row]?.[col]!=='1'){col++;continue;}
+           const first=col;
+           while(col<3&&glyph[row]?.[col]==='1')col++;
+           box('#fff9ec',cx+(north?-1:1)*(-w/2+(j*4+(first+col)/2)*unit),y+.06+(4-row)*unit,face+depth,(col-first)*unit,unit,.018);
+         }
+       }
+     }
+   });
  };
  if(style===7){
    // Oversized sculptural takeaway cup, lid and coffee band; timber canopy.
