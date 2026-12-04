@@ -5,6 +5,7 @@ import {SEA_Y} from '@/core/grid';
 import {drawHull} from '@/parts/actors/boats/hull';
 import {buildPerson,lookOf,PIECES,rigOf,DESIGN_HEIGHT,type Look} from '@/parts/people/person';
 import {poseOf,rigMatrices} from '@/parts/people/pose';
+import {carriedMesh,holdAnchor} from '@/parts/people/loads';
 import type {LifeStage,InstanceHandle} from '@/life/api';
 import type {OutdoorSnapshot} from '@/life/people/whizwave';
 import type {Visitor} from '@/life/people/harbor-visitors';
@@ -37,7 +38,7 @@ export function practiceBallPosition(seconds:number){const t=Math.max(0,seconds)
 let netMesh:MeshData|undefined,shuttleMesh:MeshData|undefined;
 export function badmintonNetMesh(){if(netMesh)return netMesh;const b=new MeshBuilder({ink:'portable Whizwave net'});for(const z of [-.8,.8]){box(b,'#486f67',0,0,z,.04,.59,.04);box(b,'#647b72',0,0,z,.18,.035,.13);}for(let i=0;i<=16;i++)box(b,'#dce5d9',0,.32,-.8+i*.1,.008,.25,.008);for(let i=0;i<=5;i++)box(b,'#dce5d9',0,.32+i*.05,0,.008,.008,1.6);box(b,'#f2e7ce',0,.57,0,.035,.025,1.64);return netMesh=b.build();}
 export function shuttlePosition(seconds:number){const p=practiceBallPosition(seconds),u=Math.max(0,Math.min(1,((Math.max(0,seconds)%2)-.35)/.85));return {...p,y:1.42+.36*Math.sin(Math.PI*u)};}
-export interface HarborArt {net?:InstanceHandle;shuttle?:InstanceHandle;ball?:InstanceHandle;boat?:InstanceHandle;gear?:InstanceHandle;visitors?:{handles:InstanceHandle[];look:Look}[]}
+export interface HarborArt {net?:InstanceHandle;shuttle?:InstanceHandle;ball?:InstanceHandle;boat?:InstanceHandle;gear?:InstanceHandle;visitors?:{handles:InstanceHandle[];look:Look;bread?:InstanceHandle}[]}
 export function updateHarborArt(art:HarborArt,stage:LifeStage,present:boolean,sport:boolean,visitors:Visitor[],seconds:number,outing?:OutdoorSnapshot){
  const matrix=(x:number,y:number,z:number,yaw:number)=>{const c=Math.cos(yaw),s=Math.sin(yaw);return [c,0,-s,0,0,1,0,0,s,0,c,0,x,y,z,1];};
  if(present){const m=matrix(FERRY.x,SEA_Y+.012*Math.sin(seconds*1.5),FERRY.z,FERRY.yaw);art.boat??=stage.spawnMesh(harborFerryMesh(),m);art.boat.setMatrix(m);art.boat.setVisible(true);}else art.boat?.setVisible(false);
@@ -46,13 +47,26 @@ export function updateHarborArt(art:HarborArt,stage:LifeStage,present:boolean,sp
  if(sport&&outing?.kind==='badminton'&&outing.active){const m=matrix((WHIZWAVE_SPORT.host.x+WHIZWAVE_SPORT.guest.x)/2,.81,WHIZWAVE_SPORT.host.z,0);art.net??=stage.spawnMesh(badmintonNetMesh(),m);art.net.setMatrix(m);art.net.setVisible(true);if(!shuttleMesh){const b=new MeshBuilder({ink:'shuttlecock'});b.setColor('#eadbc0').lathe([[0,0],[.025,0],[.025,.025],[.043,.085],[.033,.085],[.014,.025],[0,.025]],{segments:12});shuttleMesh=b.build();}const p=shuttlePosition(outing.sportSeconds),s=matrix(p.x,p.y,p.z,0);art.shuttle??=stage.spawnMesh(shuttleMesh,s);art.shuttle.setMatrix(s);art.shuttle.setVisible(true);}else{art.net?.setVisible(false);art.shuttle?.setVisible(false);}
  art.visitors??=[];
  for(const v of visitors){
-   let d=art.visitors[v.id];if(!present||!v.visible){for(const h of d?.handles??[])h.setVisible(false);continue;}
+   let d=art.visitors[v.id];if(!present||!v.visible){for(const h of d?.handles??[])h.setVisible(false);d?.bread?.setVisible(false);continue;}
    if(!d){const look:Look={...lookOf(4041+v.id*523),species:v.id===0?'cat':'capybara',skin:v.id===0?'#c8b7a1':'#ba9270',top:v.id===0?'#aab9d0':'#d6a775',bottom:'#66776e',hat:'none',dress:false,scale:(v.id===0?.56:.60)/DESIGN_HEIGHT,girth:1.04};
      const meshes=buildPerson(look,'harbor-visitor-'+v.id,false);d={look,handles:PIECES.map(p=>stage.spawnMesh(meshes[p],matrix(0,0,0,0)))};art.visitors[v.id]=d;
    }
-   const local=rigMatrices(d.look,poseOf(v.moving?'walk':'look',v.moving?v.stride:seconds,v.id),new Float32Array(80),0,rigOf(d.look));
+   const pose=poseOf(v.moving?'walk':v.cafeWaiting?'stand':'look',v.moving?v.stride:seconds,v.id);
+   if(v.takeaway){const carry=poseOf('carry',seconds,v.id);pose.armL=carry.armL;pose.armR=carry.armR;pose.outL=carry.outL;pose.outR=carry.outR;pose.twist=0;}
+   const local=rigMatrices(d.look,pose,new Float32Array(80),0,rigOf(d.look));
    const c=Math.cos(v.heading)*d.look.scale,s=Math.sin(v.heading)*d.look.scale;
-   for(let i=0;i<5;i++){const m=new Float32Array(16);for(let j=0;j<4;j++){const k=i*16+j*4,x=local[k]!,y=local[k+1]!,z=local[k+2]!;m[j*4]=c*x+s*z+(j===3?v.position.x:0);m[j*4+1]=d.look.scale*y+(j===3?v.position.y:0);m[j*4+2]=-s*x+c*z+(j===3?v.position.z:0);m[j*4+3]=j===3?1:0;}d.handles[i]!.setMatrix(m);d.handles[i]!.setVisible(true);}
+   for(let i=0;i<5;i++){const m=new Float32Array(16);for(let j=0;j<4;j++){const k=i*16+j*4,x=local[k]!,y=local[k+1]!,z=local[k+2]!;m[j*4]=c*x+s*z+(j===3?v.position.x:0);m[j*4+1]=d.look.scale*y+(j===3?v.position.y:0);m[j*4+2]=-s*x+c*z+(j===3?v.position.z:0);m[j*4+3]=j===3?1:0;}d.handles[i]!.setMatrix(m);d.handles[i]!.setVisible(true);
+     if(i===0&&v.takeaway){
+       const [ax,ay,az]=holdAnchor('loaf'),load=new Float32Array(m);
+       for(let k=0;k<3;k++){
+         load[12+k]=m[k]!*ax+m[4+k]!*ay+m[8+k]!*az+m[12+k]!;
+         // Takeaway is a small loaf. Scale the mesh about the grip, not its translation.
+         load[k]=m[k]!*.72;load[4+k]=m[4+k]!*.72;load[8+k]=m[8+k]!*.72;
+       }
+       d.bread??=stage.spawnMesh(carriedMesh('loaf'),load);d.bread.setMatrix(load);d.bread.setVisible(true);
+     }
+   }
+   if(!v.takeaway)d.bread?.setVisible(false);
  }
 }
-export function disposeHarborArt(art:HarborArt){art.net?.release();art.shuttle?.release();art.ball?.release();art.boat?.release();art.gear?.release();for(const d of art.visitors??[])for(const h of d.handles)h.release();}
+export function disposeHarborArt(art:HarborArt){art.net?.release();art.shuttle?.release();art.ball?.release();art.boat?.release();art.gear?.release();for(const d of art.visitors??[]){for(const h of d.handles)h.release();d.bread?.release();}}

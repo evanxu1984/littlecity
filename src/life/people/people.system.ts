@@ -902,7 +902,7 @@ export default defineSystem<State>({
   order: 20,
   create(ctx) {
     const drawn = new Map<Person, Drawn>();
-    const animalTown = typeof location !== 'undefined' && new URLSearchParams(location.search).get('scenario') === 'animal-town-v4';
+    const animalTown = ctx.animalTown === true;
     const doorAt = (door: NavDoor): { x: number; z: number } | null => {
       if (door.socket === undefined || door.dir === undefined) return null;
       const m = ctx.stage.socket(door.socket);
@@ -914,6 +914,7 @@ export default defineSystem<State>({
       return Math.abs(x - fx) < 0.8 && Math.abs(z - fz) < 0.8 ? { x, z } : null;
     };
     const town = createLivingTown({
+      animalTown,
       seed: ctx.seed,
       stage: ctx.stage,
       restingMesh,
@@ -997,7 +998,7 @@ export default defineSystem<State>({
   sync(state, next, _prev, ctx) {
     state.harborPresent=state.animalTown&&HARBOR.cells.every(([x,z])=>next.shape.world.blocks.get(key(x,0,z))?.kind==='dock');
     const sport=WHIZWAVE_SPORT;state.sportPresent=state.animalTown&&Array.from({length:sport.w*sport.d},(_,i)=>key(sport.x+i%sport.w,1,sport.z+Math.floor(i/sport.w))).every(k=>next.shape.world.floors.get(k)==='field');
-    if(next.dressing)state.tourists.sync(state.harborPresent&&state.sportPresent?next.dressing.nav:null);
+    if(next.dressing&&state.tourists.sync(state.harborPresent&&state.sportPresent?next.dressing.nav:null))state.crowd.resetHarborVisitors?.();
     state.rustlePresent=venueCells(7).every(([x,z])=>next.shape.world.blocks.get(key(x!,1,z!))?.style===7);
     state.labPresent=venueCells(9).every(([x,z])=>next.shape.world.blocks.get(key(x,1,z))?.style===9);
     state.poolPresent=next.shape.world.blocks.get(key(26,1,25))?.style===8&&next.shape.world.blocks.get(key(27,1,25))?.style===8;
@@ -1029,7 +1030,7 @@ export default defineSystem<State>({
     sky.rain = weatherOf(signals).rain;
     sky.cold = seasonOf(signals).cold;
     state.town.step(dt, signals.time);
-    state.tourists.step(dt,signals.time.isDay||signals.time.isDawn,(x,z)=>state.crowd.people.some(p=>p.visible&&Math.abs(p.y-.8)<.25&&Math.hypot(p.x-x,p.z-z)<.26),(visitor,event)=>state.crowd.harborVisitorEvent?.(visitor.id,event,visitor.position.x,visitor.position.z));
+    state.tourists.step(dt,signals.time.isDay||signals.time.isDawn,(x,z)=>state.crowd.people.some(p=>p.visible&&Math.abs(p.y-.8)<.25&&Math.hypot(p.x-x,p.z-z)<.26),(visitor,event)=>state.crowd.harborVisitorEvent?.(visitor.id,event,visitor.position.x,visitor.position.z),(visitor,stop)=>{if(stop!=='dock'&&stop!=='cafe')state.crowd.harborLeisureStop?.(visitor.id,stop,visitor.position.x,visitor.position.z);},id=>state.crowd.harborRevisitDelay?.(id)??38+id*12,visitor=>state.crowd.harborCafeStop?.(visitor.id,visitor.position.x,visitor.position.z)??false);
     updateHarborArt(state.harbor,ctx.stage,state.harborPresent,state.sportPresent,state.tourists.snapshot(),signals.time.seconds,state.crowd.outdoor);
     updateLabRobot(state,ctx.stage,state.crowd.lab,signals.time.seconds);
     updateDrone(state,ctx.stage,state.crowd.drone,signals.time.seconds);

@@ -3,7 +3,7 @@
 //   world → staged resolve → view → life, once per edit (src/app/game.ts)
 //   signals.advance → resolver.poll → life.update → view.render, once per frame
 //
-// Which town opens:
+// The public build always opens Lantern Island. In the development workshop:
 //   #t=<code>          a share link: that town, as a copy (design section 15)
 //   ?scenario=<name>   a scenario (never saved)
 //   ?seed=<n>          a fresh island with that seed (&gen=1 for the first island generator)
@@ -28,7 +28,7 @@ import { sceneNote, type SceneNote } from './scene-note';
 import { createStatsStrip } from '@/ui/stats/strip';
 import { createStatsWatch } from '@/ui/stats/watch';
 import { hash } from '@/core/rand';
-import { followCutaway } from '@/core/animal-layout';
+import { followCutaway, HARBOR } from '@/core/animal-layout';
 import { CIVIC_SITES,civicAt,civicById } from '@/core/civic-layout';
 import { keyX,keyZ } from '@/core/grid';
 import type { Edit, Terrain, World } from '@/core/world';
@@ -36,6 +36,8 @@ import type { LifeRuntime } from '@/life/api';
 import { createLife } from '@/life/runtime';
 import { crowdOf } from '@/life/doors/table';
 import { CORE_CAST, coreProfileOf, type CoreProfile } from '@/parts/people/person';
+import type { Drink } from '@/life/people/rustle';
+import type { Guest } from '@/life/people/whizwave';
 import { CORE_ROUTINES } from '@/life/people/animal-routines';
 import { TOYS,type Toy } from '@/life/people/studio';
 import { PHOTO_SITES,type PhotoSite,type PhotoRecord } from '@/life/people/photography';
@@ -57,7 +59,7 @@ import { dressDue, onlyStartingTrees } from '@/ui/growth';
 import { isPhone } from '@/ui/dom';
 import { createInterface, type Interface } from '@/ui/interface';
 import { loadTown } from '@/world/save';
-import {previousHillsHarborScenario,previousHomesScenario} from '../../scenarios/core/animal-town-v4.scenario';
+import animalTownScenario, {previousHillsHarborScenario,previousHomesScenario} from '../../scenarios/core/animal-town-v4.scenario';
 import {readAnimalCheckpoint,writeAnimalCheckpoint,migratePristineLayout} from './animal-checkpoint';
 import { frameDrawn, slowDevice, startAnalytics, track, townShown } from './analytics';
 import { createAutosave } from './autosave';
@@ -97,12 +99,13 @@ document.title = 'Animal Town · 动物小镇';
 
 // ── which town ───────────────────────────────────────────────────────────
 const params = new URLSearchParams(location.search);
-const scenarioName = params.get('scenario');
-const seedParam = params.get('seed');
-// The scenarios are fetched only when one is asked for. Never import them at the top of this file: some
-// (scenarios/core/grown-*) plan a whole town as they load, and all of them together were four fifths of
-// the page's start on a slow phone, for players who never see one (tests/e2e/start.e2e.test.ts).
-let scn: Scenario | undefined = scenarioName ? (await import('@/scenario/discover')).findScenario(scenarioName) : undefined;
+// Keep this compile-time condition at the dynamic import so public builds do not bundle the workshop gallery.
+const visitorMode = import.meta.env.PROD && import.meta.env.MODE !== 'workshop';
+const scenarioName = visitorMode ? null : params.get('scenario');
+const seedParam = visitorMode ? null : params.get('seed');
+let scn: Scenario | undefined = import.meta.env.PROD && import.meta.env.MODE !== 'workshop'
+  ? animalTownScenario
+  : scenarioName ? (await import('@/scenario/discover')).findScenario(scenarioName) : undefined;
 if (scenarioName && !scn) console.warn(`no scenario named '${scenarioName}'`);
 
 // My towns (src/app/towns.ts): the keeper files the saved town in the library before anything can be saved over it.
@@ -118,7 +121,7 @@ const keeper = createKeeper({
 });
 
 const saved = scn || seedParam !== null ? null : loadTown(storage());
-const shared = townFromHash(location.hash);
+const shared = visitorMode ? null : townFromHash(location.hash);
 /** A shared town opened by someone who has a town of their own: shown, but not saved over theirs until they say so. */
 let visiting = false;
 let start: GameStart;
@@ -160,7 +163,7 @@ const view = createTownView(canvas, {
 let signals: TownSignals = createSignals(start.world.seed);
 if(animalCheckpoint)signals.restoreClock(animalCheckpoint.data.phase,animalCheckpoint.data.seconds);
 applyCalendar(signals, params.get('season') ?? scn?.season, params.get('weather') ?? scn?.weather, params.get('settle') === '1' || (scn !== undefined && (scn.season !== undefined || scn.weather !== undefined)));
-let life: LifeRuntime = createLife(view.stage, signals);
+let life: LifeRuntime = createLife(view.stage, signals, { animalTown: scn?.name === 'animal-town-v4' });
 let ui: Interface | null = null;
 let note: SceneNote | null = null;
 const statsWatch = createStatsWatch({ shape: () => game.shape });
@@ -255,7 +258,7 @@ function open(next: GameStart): void {
   signals.hold(holding);
   if (seasonHolding !== 'run') signals.holdSeason(seasonHolding);
   if (weatherHolding !== 'auto') signals.holdWeather(weatherHolding);
-  life = createLife(view.stage, signals);
+  life = createLife(view.stage, signals, { animalTown: scn?.name === 'animal-town-v4' });
   game.restart(tiered(next));
 }
 
@@ -295,7 +298,9 @@ function homeCamera(): CameraPose {
   // A phone held upright: pull back so the island's width fits the screen.
   return window.innerWidth < window.innerHeight ? { ...c, zoom: Math.max(0.7, c.zoom * Math.min(1, (window.innerWidth / window.innerHeight) * 1.05)) } : c;
 }
-view.setCamera(scenarioCamera ?? homeCamera());
+const arrivalCamera: CameraPose = { target: [HARBOR.shore.x, 1, HARBOR.shore.z], yaw: 25, pitch: 40, zoom: 7 };
+const firstIslandVisit = visitorMode && !animalCheckpoint;
+view.setCamera(firstIslandVisit ? arrivalCamera : (scenarioCamera ?? homeCamera()));
 
 // Animal Town: camera-anchored bilingual landmark wayfinding.
 const landmarkSites = [
@@ -442,7 +447,7 @@ function updateCastPanel():void{
  const relationship='\n\n性格：'+PERSONALITY[profile.name]+'\n人际关系\n'+bonds.map(b=>(b.a===profile.name?b.b:b.a)+' · '+b.affinity+'/100 · '+b.interactions+' 次互动').join('\n')+(recent.length?'\n\n最近互动\n'+recent.map(m=>(m.a===profile.name?m.b:m.a)+' · '+labels[m.kind]+(m.site?' · '+MEETING_SITES[m.site].label:'')+(m.topic?' · '+m.topic:'')).join('\n'):'\n暂无互动记录');
  const mind=crowd?.minds?.[profile.name];
  const feeling=mind?'\n\n心情：'+mind.label+' · 当前需求：'+mind.need+'\n精力 '+Math.round(mind.energy)+'/100 · 快乐 '+Math.round(mind.joy)+'/100\n社交满足 '+Math.round(mind.connection)+'/100 · 灵感 '+Math.round(mind.inspiration)+'/100'+(mind.memories.length?'\n个人记忆\n'+mind.memories.slice(0,3).map(v=>v.detail+(v.friend?' · '+v.friend:'')).join('\n'):'')+'\n'+(crowd?.memorySaved?'个人记忆已保存在此设备':'个人记忆尚未保存'):'\n';
- const svc=ledger?.services;const jobInfo=svc?(profile.name==='Momo'?'\n杂货库存 '+svc.stock+' 批 · 已交付 '+svc.deliveries+' 批\n零售库存 '+svc.retailStock+' 件 · 已售 '+svc.retailSales+' 件 · 营收 '+svc.retailRevenue+' 币':profile.name==='Coco'?'\n社区服务完成 '+svc.community+' 次\n最新公告：'+svc.notice:profile.name==='Ollie'?'\n码头巡视完成 '+svc.patrols+' 次 · 亲自接待 '+svc.welcomes+' 位\n累计游客到访 '+svc.arrivals+' 人次 · 离开 '+svc.departures+' 人次':''):'';
+ const svc=ledger?.services;const jobInfo=svc?(profile.name==='Milo'?'\n游客外带面包 '+svc.visitorBreadSales+' 份 · 外部收入 '+ledger!.visitorRevenue+' 币\n已支付码头服务费 '+svc.patrolIncome+' 币':profile.name==='Momo'?'\n杂货库存 '+svc.stock+' 批 · 已交付 '+svc.deliveries+' 批\n零售库存 '+svc.retailStock+' 件 · 已售 '+svc.retailSales+' 件 · 营收 '+svc.retailRevenue+' 币\n已支付社区服务费 '+svc.communityIncome+' 币':profile.name==='Coco'?'\n社区服务完成 '+svc.community+' 次 · 报酬 '+svc.communityIncome+' 币\n最新公告：'+svc.notice:profile.name==='Ollie'?'\n码头巡视完成 '+svc.patrols+' 次 · 报酬 '+svc.patrolIncome+' 币 · 亲自接待 '+svc.welcomes+' 位\n累计游客到访 '+svc.arrivals+' 人次 · 离开 '+svc.departures+' 人次\n游客带入收入 '+ledger!.visitorRevenue+' 币\n游客满意度 '+(svc.visitorRated?Math.round(svc.visitorScoreTotal/svc.visitorRated)+'/100':'暂无评价')+' · 重访 '+svc.visitorReturns+' 人次':''):'';
  groceryButton.disabled=profile.name==='Momo'||!ledger||ledger.services.retailStock<=0||ledger.balances[profile.name]<6||!(signals.time.isDay||signals.time.isDawn);
  const body=profile.name+' · '+profile.role+'\n性别：'+(profile.gender==='female'?'女':'男')+'\n'+routine.bio+'\n住所：'+routine.home.label+' · '+routine.unit+'\n日常工作点：'+routine.work.label+'\n当前：'+status+jobInfo+feeling+relationship;
  const state=body+'|'+followingCast;
@@ -498,7 +503,7 @@ const rustleBread=document.createElement('input');rustleBread.type='checkbox';co
 const rustleInvite=document.createElement('button');rustleInvite.type='button';rustleInvite.textContent='请居民喝咖啡';
 const rustleFeedback=document.createElement('div');rustleFeedback.setAttribute('aria-live','polite');rustleFeedback.style.color='#806447';
 for(const el of [rustleGuest,rustleDrink,rustleSeat,rustleInvite])Object.assign(el.style,{width:'100%',marginTop:'5px',border:'1px solid #d4c1a9',borderRadius:'6px',padding:'4px',color:'#5d4634',background:'#fffaf0',font:'12px system-ui'});
-rustleInvite.addEventListener('click',()=>{const drink=rustleDrink.value as import('@/life/people/rustle').Drink;const ok=crowdOf(view.stage)?.requestCoffee?.(rustleGuest.value,drink,rustleSeat.value==='auto'?undefined:rustleSeat.value==='roof',rustleBread.checked);rustleFeedback.textContent=ok?'已安排，居民将在当前活动结束后前来。':'暂时无法安排：咖啡馆休息、居民已有订单或道路不通。';});
+rustleInvite.addEventListener('click',()=>{const drink=rustleDrink.value as Drink;const ok=crowdOf(view.stage)?.requestCoffee?.(rustleGuest.value,drink,rustleSeat.value==='auto'?undefined:rustleSeat.value==='roof',rustleBread.checked);rustleFeedback.textContent=ok?'已安排，居民将在当前活动结束后前来。':'暂时无法安排：咖啡馆休息、居民已有订单或道路不通。';});
 rustleBody.append(rustleStatus,rustleProgress,rustleGuest,rustleDrink,rustleSeat,rustleBreadLabel,rustleInvite,rustleFeedback);
 rustleTitle.addEventListener('click',()=>{rustleBody.hidden=!rustleBody.hidden;photoBody.hidden=true;labBody.hidden=true;outdoorBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!rustleBody.hidden)view.setCamera({target:[19.4,1.5,25.8],zoom:8.5,pitch:35});});
 rustlePanel.append(rustleTitle,rustleBody);landmarkLayer.append(rustlePanel);
@@ -562,9 +567,9 @@ for(const el of [outdoorGuest,outdoorInvite,outdoorSport,outdoorBadminton,outdoo
 for(const el of [outdoorInvite,outdoorSport,outdoorBadminton,outdoorCancel,outdoorCamp])el.type='button';
 const outdoorFeedback=document.createElement('div');outdoorFeedback.setAttribute('aria-live','polite');
 outdoorTitle.addEventListener('click',()=>{outdoorBody.hidden=!outdoorBody.hidden;photoBody.hidden=true;rustleBody.hidden=true;labBody.hidden=true;studioBody.hidden=true;followingCast=false;if(!outdoorBody.hidden)view.setCamera({target:[27,1.5,26],zoom:8.5,pitch:35});});
-outdoorInvite.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as import('@/life/people/whizwave').Guest);outdoorFeedback.textContent=ok?'已安排，等待两位居民到营地集合。':'暂时无法安排：居民忙碌、天色已晚或道路不通。';});
-outdoorSport.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as import('@/life/people/whizwave').Guest,'sport',outdoorCoffee.checked);outdoorFeedback.textContent=ok?'已安排，等待两位居民到运动场集合。':'暂时无法安排：居民忙碌、天色已晚或道路不通。';if(ok){followingCast=false;view.setCamera({target:[25,1,30.5],zoom:7,pitch:40});}});
-outdoorBadminton.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as import('@/life/people/whizwave').Guest,'badminton',outdoorCoffee.checked);outdoorFeedback.textContent=ok?'已预约球拍，等待居民集合。':'暂不可预约：余额不足、居民忙碌或道路不通。';if(ok){followingCast=false;view.setCamera({target:[25,1,30.5],zoom:7,pitch:40});}});
+outdoorInvite.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as Guest);outdoorFeedback.textContent=ok?'已安排，等待两位居民到营地集合。':'暂时无法安排：居民忙碌、天色已晚或道路不通。';});
+outdoorSport.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as Guest,'sport',outdoorCoffee.checked);outdoorFeedback.textContent=ok?'已安排，等待两位居民到运动场集合。':'暂时无法安排：居民忙碌、天色已晚或道路不通。';if(ok){followingCast=false;view.setCamera({target:[25,1,30.5],zoom:7,pitch:40});}});
+outdoorBadminton.addEventListener('click',()=>{const ok=crowdOf(view.stage)?.requestOuting?.(outdoorGuest.value as Guest,'badminton',outdoorCoffee.checked);outdoorFeedback.textContent=ok?'已预约球拍，等待居民集合。':'暂不可预约：余额不足、居民忙碌或道路不通。';if(ok){followingCast=false;view.setCamera({target:[25,1,30.5],zoom:7,pitch:40});}});
 outdoorCancel.addEventListener('click',()=>{outdoorFeedback.textContent=crowdOf(view.stage)?.cancelOuting?.()?'活动已取消。':'当前没有活动。';});
 outdoorCamp.addEventListener('click',()=>{followingCast=false;view.setCamera({target:[29,1.35,28.4],zoom:8.5,pitch:35});});
 outdoorBody.append(outdoorStatus,outdoorProgress,outdoorGuest,outdoorInvite,outdoorSport,outdoorBadminton,outdoorCoffeeLabel,outdoorCancel,outdoorCamp,outdoorFeedback);outdoorPanel.append(outdoorTitle,outdoorBody);
@@ -614,7 +619,7 @@ function captureAlbum():void{
  const latest=journal.records[0];if(!latest||photoImages.has(latest.id))return;
  if(view.getEyeCamera()||(PHOTO_SITES[latest.site].height&&interiorStyle!==0)){photoImages.set(latest.id,null);return;}
  const site=PHOTO_SITES[latest.site],old=view.getCamera();
- let pic:string|null=null;
+ let pic:string|null;
  try{if(site.height)view.setLandmarkInterior?.(0);view.setCamera({target:[site.tx,site.height??1.35,site.tz],yaw:site.yaw,pitch:site.pitch??29,zoom:site.zoom??8.5});pic=townPicture(canvas,()=>view.render(signals),640);}
  catch{pic=null;}
  finally{if(site.height)view.setLandmarkInterior?.(renderedInterior);view.setCamera(old);}
@@ -803,8 +808,8 @@ function menuButton(label:string,action:()=>void):HTMLButtonElement{
 }
 menuButton('👥 居民',()=>{showTownSheet('cast');if(!selectedCast)selectCast(CORE_CAST[0]!,false);});
 menuButton('⛰ 山坡',()=>{followingCast=false;setInterior(0);view.setCamera({target:[20,1.8,13.5],yaw:25,pitch:45,zoom:6});closeTownSheet();});
-menuButton('⚓ 生活码头',()=>{followingCast=false;setInterior(0);view.setCamera({target:[31,1,27.5],yaw:25,pitch:40,zoom:7});closeTownSheet();});
-menuButton('☕ 咖啡馆',()=>{openVenue('Rustle');view.setCamera({target:[19.4,1.5,25.8],zoom:8.5,pitch:35});});
+menuButton('⚓ 生活码头',()=>{followingCast=false;setInterior(0);view.setCamera(arrivalCamera);closeTownSheet();});
+menuButton('☕ 咖啡馆', visitRustle);
 menuButton('🤖 AI 实验室',()=>{openVenue('AI Creative Lab');view.setCamera({target:[27,1.5,21.2],zoom:8.5,pitch:35});});
 menuButton('🌿 户外生活',()=>{openVenue('WHIZWAVE');view.setCamera({target:[27,1.5,26],zoom:8.5,pitch:35});});
 menuButton('🧸 潮玩工坊',()=>{openVenue('Studio');view.setCamera({target:[24,1.5,20.1],zoom:8.5,pitch:35});});
@@ -812,7 +817,7 @@ menuButton('📷 小镇相册',()=>showTownSheet('photo'));
 menuButton('📖 小镇日记',()=>showTownSheet('journal'));
 menuButton('保存小镇进度',()=>{const ok=saveAnimalNow();ui?.feedback.toast(ok?'小镇进度已保存。':'暂时无法保存，请稍后重试。');closeTownSheet();});
 menuButton('🌿 沉浸陪伴',()=>showTownSheet('companion'));
-const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.5 Living Economy (dev)';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
+const versionNote=document.createElement('small');versionNote.textContent='Animal Town · V5.6 Living Town (alpha.5)';versionNote.style.gridColumn='1 / -1';versionNote.style.color='#718578';menuGrid.append(versionNote);
 const labelsButton=menuButton(landmarksOn?'隐藏地图标识':'显示地图标识',()=>{landmarksOn=!landmarksOn;labelsButton.textContent=landmarksOn?'隐藏地图标识':'显示地图标识';closeTownSheet();});
 menuButton('🌙 夜景观察',()=>{setInterior(0);followingCast=false;signals.glideTime('night');view.setCamera(scenarioCamera??homeCamera());closeTownSheet();});
 menuButton('🌇 黄昏观察',()=>{setInterior(0);followingCast=false;signals.glideTime('dusk');closeTownSheet();});
@@ -824,12 +829,16 @@ for(const s of CIVIC_SITES){const o=document.createElement('option');o.value=Str
 civicSelect.addEventListener('change',()=>{const s=civicById(Number(civicSelect.value));if(!s)return;followingCast=false;setInterior(s.id);view.setCamera({target:[s.x+s.w/2,1.1,s.z+s.d/2+(s.kind==='home'?.56:0)],pitch:70,zoom:s.kind==='home'?7:9});civicSelect.value='0';closeTownSheet();});
 menuGrid.append(civicSelect);
 menuButton('恢复建筑屋顶',()=>{followingCast=false;setInterior(0);closeTownSheet();});
-menuButton('设置 / 编辑',()=>{setInterior(0);ui?.el.dispatchEvent(new Event('animal-town:tools'));closeTownSheet();});
+if (!visitorMode) menuButton('设置 / 编辑',()=>{setInterior(0);ui?.el.dispatchEvent(new Event('animal-town:tools'));closeTownSheet();});
 for(const b of [sheetBack,sheetClose])Object.assign(b.style,{background:'transparent',border:'0',color:'#345345',font:'600 16px system-ui',padding:'5px',cursor:'pointer'});
 sheetBack.addEventListener('click',()=>showTownSheet('menu'));sheetClose.addEventListener('click',closeTownSheet);
 townBall.addEventListener('click',()=>{if(townSheet.hidden)showTownSheet('menu');else closeTownSheet();});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!townSheet.hidden)closeTownSheet();});
 sheetHeader.append(sheetBack,sheetTitle,sheetClose);townSheet.append(sheetHeader,menuGrid,content);landmarkLayer.append(townSheet,townBall);
+function visitRustle(): void {
+  openVenue('Rustle');
+  view.setCamera({ target: [19.4, 1.5, 25.8], zoom: 8.5, pitch: 35 });
+}
 function openVenue(name:string):void{
  const page=({'Rustle':'rustle','AI Creative Lab':'lab','WHIZWAVE':'outdoor','Studio':'studio'} as Record<string,SheetPage>)[name];
  if(page){followingCast=false;showTownSheet(page);}
@@ -879,6 +888,8 @@ function render(): void {
 ui = createInterface({
   view,
   game,
+  townObserver: scn?.name === 'animal-town-v4',
+  visitorMode,
   observe(x,y,pick){
     if(companionActive||scn?.name!=='animal-town-v4')return;
     let best:CoreProfile|undefined,score=26;
@@ -1005,7 +1016,15 @@ ui = createInterface({
     },
   },
 });
-if (keeper.savedUnreadable) ui.feedback.toast(t('Your last town could not be opened by this version of Little City. It is kept safe in My towns.'));
+if (firstIslandVisit) {
+  const zh = currentLang() === 'zh';
+  ui.feedback.banner(zh ? '欢迎来到灯岛。先到 Rustle 喝杯咖啡，或者沿码头随便走走。'
+    : 'Welcome to Lantern Island. Visit Rustle for a coffee, or take a look around the harbour.', [
+    { label: zh ? '去 Rustle' : 'Visit Rustle', primary: true, run: visitRustle },
+    { label: zh ? '先看看' : 'Look around', run: () => {} },
+  ]);
+}
+if (!visitorMode && keeper.savedUnreadable) ui.feedback.toast(t('Your last town could not be opened by this version of Little City. It is kept safe in My towns.'));
 
 // ── analytics (src/app/analytics.ts) ─────────────────────────────────────
 const gpu = view.gpu?.() ?? '';
@@ -1173,7 +1192,7 @@ declare global {
     __lc?: unknown;
   }
 }
-window.__lc = {
+if (!visitorMode) window.__lc = {
   view,
   get signals() {
     return signals;

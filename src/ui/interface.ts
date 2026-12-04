@@ -57,6 +57,10 @@ import { setKindNames, t, type Lang } from '@/i18n';
 export interface InterfaceHost {
   view: TownView;
   game: Game;
+  /** Observe the custom scene while keeping workshop controls available in development. */
+  townObserver?: boolean;
+  /** The public island never exposes the sandbox, even via a shortcut or a hand-written URL. */
+  visitorMode?: boolean;
   /** Read-only tap handler for the living-town mode. */
   observe?(x:number,y:number,pick:Pick|null):void;
   /**
@@ -284,7 +288,8 @@ export function createInterface(host: InterfaceHost): Interface {
 
   // ── the pieces of the interface ────────────────────────────────────────
   const root = el('div', { class: 'lc-ui', attrs: { 'data-ui': 'root' } });
-  const isAnimalTown=new URLSearchParams(location.search).get('scenario')==='animal-town-v4';
+  const isAnimalTown = host.townObserver ?? false;
+  const visitorMode = host.visitorMode ?? false;
   let buildUnlocked=!isAnimalTown;
   let townTools=false;
   const tray = createTray({idle:isAnimalTown});
@@ -1419,13 +1424,13 @@ export function createInterface(host: InterfaceHost): Interface {
   if(isAnimalTown){
     const quietStyle=document.createElement('style');quietStyle.textContent='.lc-ui.lc-town-quiet > .lc-corner,.lc-ui.lc-town-quiet > .lc-keys,.lc-ui.lc-town-quiet > .lc-coffee{display:none!important}.lc-ui[data-town-observer] > .lc-coffee{display:none!important}';
     root.append(quietStyle);root.dataset.townObserver='1';
-    root.addEventListener('animal-town:tools',()=>{
+    if (!visitorMode) root.addEventListener('animal-town:tools',()=>{
       townTools=!townTools;
       if(!townTools){closeAll();openSky(false);}
       updateBuildMode();
     });
     updateBuildMode();
-    root.append(modeButton);
+    if (!visitorMode) root.append(modeButton);
     modeButton.addEventListener('click',()=>{
       if(!buildUnlocked){
         buildUnlocked=true;
@@ -1447,7 +1452,7 @@ export function createInterface(host: InterfaceHost): Interface {
   // a scenario or ?mischief (which grows its own).
   const firstVisit = ((): boolean => {
     const q = new URLSearchParams(location.search);
-    return !q.has('scenario') && !q.has('mischief') && !location.hash.startsWith('#t=');
+    return !visitorMode && !isAnimalTown && !q.has('scenario') && !q.has('mischief') && !location.hash.startsWith('#t=');
   })();
   const welcome = firstVisit
     ? maybeWelcome(root, {
@@ -1466,7 +1471,7 @@ export function createInterface(host: InterfaceHost): Interface {
 
   // ?mischief: straight to a grown town with the Mischief drawer open, to try it.
   const openMischief = (): void => {
-    if (!new URLSearchParams(location.search).has('mischief')) return;
+    if (visitorMode || !new URLSearchParams(location.search).has('mischief')) return;
     if (!welcomeHasTown()) {
       grow();
       growth.skip(true);

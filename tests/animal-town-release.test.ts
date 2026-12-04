@@ -23,7 +23,7 @@ import {CIVIC_SITES,civicForCells,civicOccupant,HOME_UNITS,homeRoom,homePose,civ
 import {civicInterior} from '@/render/civic-interiors';
 import {SlotTable} from '@/render/slots';
 import {reachArm,UPPER,FORE,PALM} from '@/parts/people/articulated-arm';
-import {createRoofVisit,createLocalVisit,stepRoof,createDrone, usesRustleDoor, rustleDoorOwner} from '@/life/people/rooftop';
+import {createRoofVisit,createLocalVisit,stepRoof, usesRustleDoor, rustleDoorOwner} from '@/life/people/rooftop';
 import { RUSTLE_LAYOUT as R, canHandoff, venueHeading, WORK_VENUES, STORE_FRONT as S, followCutaway, isAnimalRetailSite, CAMP_LAYOUT, PUBLIC_LAYOUT, pickupCupBlend, HILL,HARBOR,VENUE_SITES,venueCells,ROBOT_LAYOUT,FERRY,WHIZWAVE_SPORT,VISITOR_STOPS,SUPPLY_STOP } from '@/core/animal-layout';
 import {createTour,createFocus} from '@/app/companion';
 import {createSignals} from '@/life/signals';
@@ -46,8 +46,8 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   const economy=createCollaboration();expect(economy.prepareSupply()).toBe(true);
   for(let i=0;i<6;i++){expect(economy.reserveCoffee('Nini','latte')).toBe(true);expect(economy.settleCoffee('Nini','latte',i)).toBe(true);}
   expect(economy.canDeliverSupply()).toBe(true);expect(writeAnimalCheckpoint(storage,town.world,.5,0,{economy:economy.checkpoint()},new Map())).toBe(true);
-  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',storage);
-  try{const c=createCrowd({cap:8}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
+  vi.stubGlobal('localStorage',storage);
+  try{const c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
    let traveled=false,delivered=false;
    for(let i=0;i<10000;i++){c.step(s.advance(.1),s.time);const m=c.people.find(p=>p.id==='animal-town:Momo');
     if(m?.goal?.supplyDelivery&&m.mode==='walk')traveled=true;
@@ -80,6 +80,136 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   const a=c.snapshot();expect(a.services).toMatchObject({retailStock:2,retailSales:1,retailRevenue:6});expect(a.balances.Pip).toBe(194);expect(a.balances.Momo).toBe(202);
   expect(Object.values(a.balances).reduce((x,y)=>x+y,0)+a.supplyFund).toBe(1600);
   expect(restored.restore(c.checkpoint())).toBe(true);expect(restored.snapshot().cafeReceipts).toEqual(a.cafeReceipts);expect(restored.snapshot().services).toEqual(a.services);
+ });
+ it('V5.6: preserves the monetary invariant across 30 simulated business days and reloads',()=>{
+  let c=createCollaboration();let sales=0;
+  const check=()=>{const a=c.snapshot();expect(Object.values(a.balances).every(n=>Number.isSafeInteger(n)&&n>=0)).toBe(true);
+   expect(Object.values(a.balances).reduce((n,v)=>n+v,0)+a.supplyFund+a.escrow+a.cafeEscrow+a.rentalEscrow).toBe(1600+a.visitorRevenue);
+   expect([...Object.values(a.pantry),a.services.flour,a.services.bread,a.services.retailStock,a.services.stock].every(n=>Number.isSafeInteger(n)&&n>=0)).toBe(true);
+   expect(a.services.communityIncome).toBeLessThanOrEqual(Math.floor(a.services.retailRevenue/4));expect(a.services.patrolIncome).toBeLessThanOrEqual(Math.floor(a.visitorRevenue/4));};
+  for(let day=0;day<30;day++){
+   const now=day*480+100;
+   c.prepareSupply();c.restock();c.bakeBatch();c.prepareRetail();
+   for(const id of [0,1]){expect(c.arriveVisitor(id)).toBe(true);if(c.buyVisitorBread(id))sales++;expect(c.leaveVisitor(id)).toBe(true);}
+   for(const name of ['Nini','Pip','Kiki','Coco','Ollie'] as const){if(c.canAutoBuyGrocery(name,now))c.buyGrocery(name,now);if(c.balance(name)>50&&c.reserveCoffee(name,'espresso')){if(day%3===0)c.refundCoffee(name);else c.settleCoffee(name,'espresso',now);}}
+   c.completeService('community',now);c.completeService('patrols',now);check();
+   if(day%5===4){const next=createCollaboration();expect(next.restore(JSON.parse(JSON.stringify(c.checkpoint())))).toBe(true);expect(next.snapshot()).toEqual(c.snapshot());c=next;check();}
+  }
+  expect(sales).toBeGreaterThan(0);expect(c.snapshot().services.visitorBreadSales).toBe(sales);
+ });
+ it('V5.6: funds civic work from realized sales without minting money or double paying',()=>{
+  const c=createCollaboration();expect(c.completeService('community',0)).toBe(0);expect(c.completeService('patrols',0)).toBe(0);
+  expect(c.prepareRetail()).toBe(true);expect(c.buyGrocery('Pip')).toBe(true);expect(c.completeService('community',1)).toBe(0);
+  expect(c.buyGrocery('Kiki')).toBe(true);expect(c.completeService('community',2)).toBe(2);
+  expect(c.completeService('community',122)).toBe(0); // revenue share exhausted
+  expect(c.arriveVisitor(0)).toBe(true);expect(c.bakeBatch()).toBe(true);expect(c.buyVisitorBread(0)).toBe(true);
+  expect(c.completeService('patrols',3)).toBe(2);expect(c.leaveVisitor(0)).toBe(true);
+  expect(c.arriveVisitor(0)).toBe(true);expect(c.buyVisitorBread(0)).toBe(true);
+  expect(c.completeService('patrols',122)).toBe(0); // cooldown
+  const d=createCollaboration();expect(d.restore(JSON.parse(JSON.stringify(c.checkpoint())))).toBe(true);
+  expect(d.completeService('patrols',122)).toBe(0);expect(d.completeService('patrols',123)).toBe(2);
+  const a=d.snapshot();expect(a.services).toMatchObject({communityIncome:2,patrolIncome:4});expect(a.balances.Coco).toBe(202);expect(a.balances.Ollie).toBe(204);expect(a.balances.Milo).toBe(212);
+  expect(Object.values(a.balances).reduce((n,v)=>n+v,0)+a.supplyFund).toBe(1600+a.visitorRevenue);
+  const saved=d.checkpoint();saved.balances.Milo=61;saved.balances.Nini+=151;expect(d.restore(saved)).toBe(true);expect(d.arriveVisitor(1)).toBe(true);expect(d.buyVisitorBread(1)).toBe(true);
+  const low=d.checkpoint();low.balances.Nini+=low.balances.Milo-61;low.balances.Milo=61;expect(d.restore(low)).toBe(true);
+  expect(d.completeService('patrols',500)).toBe(0); // reserve protected despite earned sales
+ });
+ it('V5.6: scores observed experiences once, then adjusts return delay and restores ratings',()=>{
+  const c=createCollaboration();expect(c.visitorExperience(0,'welcome')).toBe(false);
+  expect(c.arriveVisitor(0)).toBe(true);expect(c.visitorExperience(0,'welcome')).toBe(true);expect(c.visitorExperience(0,'welcome')).toBe(false);
+  expect(c.visitorExperience(0,'outdoor')).toBe(true);expect(c.visitorExperience(0,'sport')).toBe(true);
+  expect(c.visitorExperience(0,'cafeUnavailable')).toBe(true);expect(c.bakeBatch()).toBe(true);expect(c.buyVisitorBread(0)).toBe(true);
+  expect(c.visitorExperience(0,'cafeUnavailable')).toBe(false);expect(c.leaveVisitor(0)).toBe(true);expect(c.leaveVisitor(0)).toBe(false);
+  expect(c.snapshot().services).toMatchObject({visitorRated:1,visitorScoreTotal:96,visitorReturns:0});expect(c.revisitDelay(0)).toBe(25);
+  expect(c.arriveVisitor(1)).toBe(true);expect(c.visitorExperience(1,'cafeUnavailable')).toBe(true);expect(c.leaveVisitor(1)).toBe(true);expect(c.revisitDelay(1)).toBe(90);
+  const d=createCollaboration();expect(d.restore(JSON.parse(JSON.stringify(c.checkpoint())))).toBe(true);
+  expect(d.revisitDelay(0)).toBe(25);expect(d.revisitDelay(1)).toBe(90);
+  expect(d.arriveVisitor(0)).toBe(true);expect(d.arriveVisitor(0)).toBe(false);expect(d.snapshot().services.visitorReturns).toBe(1);
+  d.resetVisitors();expect(d.leaveVisitor(0)).toBe(false);expect(d.snapshot().services.visitorRated).toBe(2);
+ });
+ it('V5.6: settles visitor bread only once per trip and restores external income',()=>{
+  const c=createCollaboration();expect(c.buyVisitorBread(0)).toBe(false);expect(c.arriveVisitor(-1)).toBe(false);expect(c.arriveVisitor(0)).toBe(true);
+  expect(c.arriveVisitor(0)).toBe(false);expect(c.buyVisitorBread(0)).toBe(false);expect(c.bakeBatch()).toBe(true);
+  expect(c.buyVisitorBread(0)).toBe(true);expect(c.buyVisitorBread(0)).toBe(false);expect(c.arriveVisitor(0)).toBe(false);
+  const a=c.snapshot();expect(a.visitorRevenue).toBe(8);expect(a.balances.Milo).toBe(208);expect(a.services).toMatchObject({bread:3,breadSold:1,breadRevenue:8,visitorBreadSales:1});expect(a.cafeSales).toBe(0);
+  expect(Object.values(a.balances).reduce((n,v)=>n+v,0)+a.supplyFund).toBe(1600+a.visitorRevenue);
+  expect(c.leaveVisitor(0)).toBe(true);expect(c.buyVisitorBread(0)).toBe(false);expect(c.arriveVisitor(0)).toBe(true);expect(c.buyVisitorBread(0)).toBe(true);
+  const saved=c.checkpoint(),d=createCollaboration();expect(d.restore(saved)).toBe(true);expect(d.snapshot().visitorRevenue).toBe(16);expect(d.snapshot().balances.Milo).toBe(216);expect(d.buyVisitorBread(0)).toBe(false);
+  expect(d.restore({...saved,services:{...saved.services,visitorBreadSales:3}})).toBe(false);
+  expect(d.arriveVisitor(1)).toBe(true);d.resetVisitors();expect(d.buyVisitorBread(1)).toBe(false);
+ });
+ it('V5.6: keeps visitor waiting away from resident cafe and supply stops, and returns at dusk',()=>{
+  const town=resolveScenario(scenario),v=createHarborVisitors();v.sync(town.dressing.nav);
+  expect(Math.hypot(VISITOR_STOPS.cafe.x-SUPPLY_STOP.x,VISITOR_STOPS.cafe.z-SUPPLY_STOP.z)).toBeGreaterThan(1);
+  expect(visitorRoute(town.dressing.nav,'dock','cafe')).not.toBeNull();
+  let night=false,waitingId=-1,departed=false,nightAttempts=0;
+  for(let i=0;i<6000;i++){
+   v.step(.1,!night,()=>false,(a,event)=>{if(event==='departure'&&a.id===waitingId)departed=true;},undefined,undefined,()=>{if(night)nightAttempts++;return false;});
+   if(!night){const waiting=v.snapshot().find(a=>a.cafeWaiting);if(waiting){night=true;waitingId=waiting.id;const before=v.snapshot();v.step(NaN,true);v.step(0,true);expect(v.snapshot()).toEqual(before);}}
+   if(night&&departed)break;
+  }
+  expect(night).toBe(true);expect(departed).toBe(true);expect(nightAttempts).toBe(0);
+  expect(v.snapshot().find(a=>a.id===waitingId)?.takeaway).toBe(false);
+ });
+ it('V5.6: waits at the cafe, retries pickup, and carries bread only after success',()=>{
+  const town=resolveScenario(scenario),v=createHarborVisitors();v.sync(town.dressing.nav);
+  const arrived=new Map<number,number>(),attempts=new Map<number,number>();let ticks=0,carried=false;
+  for(;ticks<4500;ticks++){
+   v.step(.1,true,()=>false,(a,event)=>{if(event==='arrival'){arrived.delete(a.id);attempts.delete(a.id);}else{expect(a.takeaway).toBe((attempts.get(a.id)??0)>=2);}},(a,stop)=>{if(stop==='cafe'){arrived.set(a.id,ticks);expect(a.takeaway).toBe(false);}},undefined,a=>{
+    expect(a.cafeWaiting).toBe(true);expect(a.moving).toBe(false);
+    expect(ticks-(arrived.get(a.id)??ticks)).toBeGreaterThanOrEqual(39);
+    expect(Math.hypot(a.position.x-VISITOR_STOPS.cafe.x,a.position.z-VISITOR_STOPS.cafe.z)).toBeLessThan(.01);
+    const n=(attempts.get(a.id)??0)+1;attempts.set(a.id,n);return n===2;
+   });
+   for(const a of v.snapshot())if(a.visible&&a.takeaway&&a.moving){expect(attempts.get(a.id)).toBe(2);carried=true;}
+   if(carried)break;
+  }
+  expect(carried).toBe(true);v.sync(null);expect(v.snapshot().every(a=>!a.visible&&!a.takeaway&&!a.cafeWaiting)).toBe(true);
+ });
+ it('V5.6: an actual visitor buys bread from a busy Rustle without duplicate settlement',()=>{
+  const town=resolveScenario(scenario),store=new Map<string,string>(),storage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v)} as Storage;
+  const economy=createCollaboration();expect(economy.bakeBatch()).toBe(true);
+  expect(writeAnimalCheckpoint(storage,town.world,.5,0,{economy:economy.checkpoint()},new Map())).toBe(true);
+  vi.stubGlobal('localStorage',storage);
+  try{
+   const c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed),v=createHarborVisitors();
+   s.hold('day');s.setPhase(.5);c.sync(town.shape,town.dressing,s.time);v.sync(town.dressing.nav);
+   let sawWait=false,sawCarry=false;
+   for(let i=0;i<1600;i++){
+    const dt=s.advance(.1);c.step(dt,s.time);
+    v.step(dt,true,(x,z)=>c.people.some(p=>p.visible&&Math.abs(p.y-.8)<.25&&Math.hypot(p.x-x,p.z-z)<.26),
+     (a,event)=>c.harborVisitorEvent?.(a.id,event,a.position.x,a.position.z),undefined,undefined,
+     a=>c.harborCafeStop?.(a.id,a.position.x,a.position.z)??false);
+    sawWait ||= v.snapshot().some(a=>a.cafeWaiting);
+    if(v.snapshot().some(a=>a.takeaway&&a.moving)){
+     expect(c.collaboration?.services.visitorBreadSales).toBe(1);
+     expect(c.collaboration?.visitorRevenue).toBe(8);
+     sawCarry=true;break;
+    }
+   }
+   expect(sawWait).toBe(true);expect(sawCarry).toBe(true);
+  }finally{vi.unstubAllGlobals();}
+ });
+ it('V5.6: emits each actual cafe stop at most once per completed visitor circuit',()=>{
+  const town=resolveScenario(scenario),v=createHarborVisitors();v.sync(town.dressing.nav);const active=new Set<number>(),sold=new Set<number>();let cafeStops=0;
+  for(let i=0;i<4500;i++){v.step(.1,i<2200,()=>false,(a,event)=>{if(event==='arrival'){active.add(a.id);sold.delete(a.id);}else{active.delete(a.id);sold.delete(a.id);}},(a,stop)=>{
+    if(stop!=='cafe')return;expect(active.has(a.id)).toBe(true);expect(sold.has(a.id)).toBe(false);expect(Math.hypot(a.position.x-VISITOR_STOPS.cafe.x,a.position.z-VISITOR_STOPS.cafe.z)).toBeLessThan(.01);sold.add(a.id);cafeStops++;
+  });}
+  expect(cafeStops).toBeGreaterThan(0);
+ });
+ it('V5.6: staggers autonomous grocery needs, saves purchase cooldown and protects reserve',()=>{
+  const c=createCollaboration();expect(c.prepareRetail()).toBe(true);
+  expect(c.canAutoBuyGrocery('Nini',74)).toBe(false);expect(c.canAutoBuyGrocery('Nini',75)).toBe(true);
+  expect(c.canAutoBuyGrocery('Momo',300)).toBe(false);expect(c.canAutoBuyGrocery('Nini',NaN)).toBe(false);
+  expect(c.buyGrocery('Nini',100.5)).toBe(true);expect(c.canAutoBuyGrocery('Nini',280)).toBe(false);expect(c.canAutoBuyGrocery('Nini',280.5)).toBe(true);
+  const saved=JSON.parse(JSON.stringify(c.checkpoint())),d=createCollaboration();expect(d.restore(saved)).toBe(true);
+  expect(d.canAutoBuyGrocery('Nini',200)).toBe(false);expect(d.canAutoBuyGrocery('Nini',281)).toBe(true);
+  const spare=saved.balances.Nini-35;saved.balances.Nini=35;saved.balances.Milo+=spare;
+  expect(d.restore(saved)).toBe(true);expect(d.canAutoBuyGrocery('Nini',500)).toBe(false);
+  expect(d.canBuyGrocery('Nini')).toBe(true);expect(d.buyGrocery('Nini',500)).toBe(true);
+  const a=d.snapshot();expect(a.balances.Nini).toBe(29);expect(a.services.retailSales).toBe(2);
+  expect(Object.values(a.balances).reduce((sum,n)=>sum+n,0)+a.supplyFund).toBe(1600);
+  delete saved.lastGrocery;expect(d.restore(saved)).toBe(true);
  });
  it('refunds unfinished coffee and contracts without modifying the running simulation',()=>{
   const c=createCollaboration();expect(c.reserveCoffee('Kiki','americano')).toBe(true);expect(c.request('rustleToy')).toBe(true);
@@ -308,8 +438,8 @@ describe('Animal Town actual map integration',()=>{
   expect(PHOTO_SITES.camp.x).toBe(photo.x);expect(PHOTO_SITES.camp.z).toBe(photo.z);
  });
  it('routes an explicit civic visit through a real door and returns to the town',()=>{
-  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
+  vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
    let chosen:string|undefined,site=0,arrived=false,left=false;
    for(let i=0;i<10000&&!left;i++){
     c.step(s.advance(.1),s.time);
@@ -323,8 +453,8 @@ describe('Animal Town actual map integration',()=>{
   }finally{vi.unstubAllGlobals();}
  });
  it('records real summit and harbor photography only after Lumi reaches the destination',()=>{
-  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
+  vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed);s.hold('day');c.sync(town.shape,town.dressing,s.time);
    for(const site of ['hill','harbor'] as const){let observed=false;
     for(let i=0;i<16000;i++){
       c.step(s.advance(.1),s.time);
@@ -338,8 +468,8 @@ describe('Animal Town actual map integration',()=>{
   }finally{vi.unstubAllGlobals();}
  });
  it('actually completes a Rustle pickup and sale in the authored town',()=>{
-  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);
+  vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed);
    s.hold('day');c.sync(town.shape,town.dressing,s.time);
    let handoffs=0;const phases=new Set<string>();
    for(let i=0;i<9000;i++){
@@ -359,8 +489,8 @@ describe('Animal Town actual map integration',()=>{
   }finally{vi.unstubAllGlobals();}
  });
  it('advances the actual resolved town with eight named residents across day and night',()=>{
-  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',undefined);
-  try{const town=resolveScenario(scenario),c=createCrowd({cap:8}),s=createSignals(town.world.seed);
+  vi.stubGlobal('localStorage',undefined);
+  try{const town=resolveScenario(scenario),c=createCrowd({cap:8,animalTown:true}),s=createSignals(town.world.seed);
    c.sync(town.shape,town.dressing,s.time);
    expect(c.people.filter(p=>p.id.startsWith('animal-town:'))).toHaveLength(8);
    for(let i=0;i<3600;i++){if(i===2600)s.hold('night');if(i===3200)s.hold('day');const dt=s.advance(.1);c.step(dt,s.time);

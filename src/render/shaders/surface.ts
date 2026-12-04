@@ -982,6 +982,12 @@ void main(){
     }
     col *= 1.0 - uHatch * hatchable * amount * 0.17;
     col = mix(col, uInk, clamp(pen * uPencil, 0.0, 1.0));
+    if (pat == 30) {
+      // Reuse the warm halo pass. With zero night grade, this is ordinary painted lettering.
+      float on = smoothstep(0.10, 0.92, uGlow);
+      col = mix(col, base, on * 0.65);
+      glow = on * 0.70;
+    }
   }
 
   oColor = vec4(toSrgb(col), glow);
