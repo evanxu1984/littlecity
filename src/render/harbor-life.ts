@@ -56,7 +56,15 @@ export function updateHarborArt(art:HarborArt,stage:LifeStage,present:boolean,sp
    const local=rigMatrices(d.look,pose,new Float32Array(80),0,rigOf(d.look));
    const c=Math.cos(v.heading)*d.look.scale,s=Math.sin(v.heading)*d.look.scale;
    for(let i=0;i<5;i++){const m=new Float32Array(16);for(let j=0;j<4;j++){const k=i*16+j*4,x=local[k]!,y=local[k+1]!,z=local[k+2]!;m[j*4]=c*x+s*z+(j===3?v.position.x:0);m[j*4+1]=d.look.scale*y+(j===3?v.position.y:0);m[j*4+2]=-s*x+c*z+(j===3?v.position.z:0);m[j*4+3]=j===3?1:0;}d.handles[i]!.setMatrix(m);d.handles[i]!.setVisible(true);
-     if(i===0&&v.takeaway){const [ax,ay,az]=holdAnchor('loaf'),load=new Float32Array(m);for(let k=0;k<3;k++)load[12+k]=m[k]!*ax+m[4+k]!*ay+m[8+k]!*az+m[12+k]!;d.bread??=stage.spawnMesh(carriedMesh('loaf'),load);d.bread.setMatrix(load);d.bread.setVisible(true);}
+     if(i===0&&v.takeaway){
+       const [ax,ay,az]=holdAnchor('loaf'),load=new Float32Array(m);
+       for(let k=0;k<3;k++){
+         load[12+k]=m[k]!*ax+m[4+k]!*ay+m[8+k]!*az+m[12+k]!;
+         // Takeaway is a small loaf. Scale the mesh about the grip, not its translation.
+         load[k]=m[k]!*.72;load[4+k]=m[4+k]!*.72;load[8+k]=m[8+k]!*.72;
+       }
+       d.bread??=stage.spawnMesh(carriedMesh('loaf'),load);d.bread.setMatrix(load);d.bread.setVisible(true);
+     }
    }
    if(!v.takeaway)d.bread?.setVisible(false);
  }

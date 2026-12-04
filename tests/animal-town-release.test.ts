@@ -166,6 +166,30 @@ describe('Animal Town 5.1 release checkpoint',()=>{
   }
   expect(carried).toBe(true);v.sync(null);expect(v.snapshot().every(a=>!a.visible&&!a.takeaway&&!a.cafeWaiting)).toBe(true);
  });
+ it('V5.6: an actual visitor buys bread from a busy Rustle without duplicate settlement',()=>{
+  const town=resolveScenario(scenario),store=new Map<string,string>(),storage={getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>void store.set(k,v)} as Storage;
+  const economy=createCollaboration();expect(economy.bakeBatch()).toBe(true);
+  expect(writeAnimalCheckpoint(storage,town.world,.5,0,{economy:economy.checkpoint()},new Map())).toBe(true);
+  vi.stubGlobal('location',{search:'?scenario=animal-town-v4'});vi.stubGlobal('localStorage',storage);
+  try{
+   const c=createCrowd({cap:8}),s=createSignals(town.world.seed),v=createHarborVisitors();
+   s.hold('day');s.setPhase(.5);c.sync(town.shape,town.dressing,s.time);v.sync(town.dressing.nav);
+   let sawWait=false,sawCarry=false;
+   for(let i=0;i<1600;i++){
+    const dt=s.advance(.1);c.step(dt,s.time);
+    v.step(dt,true,(x,z)=>c.people.some(p=>p.visible&&Math.abs(p.y-.8)<.25&&Math.hypot(p.x-x,p.z-z)<.26),
+     (a,event)=>c.harborVisitorEvent?.(a.id,event,a.position.x,a.position.z),undefined,undefined,
+     a=>c.harborCafeStop?.(a.id,a.position.x,a.position.z)??false);
+    sawWait ||= v.snapshot().some(a=>a.cafeWaiting);
+    if(v.snapshot().some(a=>a.takeaway&&a.moving)){
+     expect(c.collaboration?.services.visitorBreadSales).toBe(1);
+     expect(c.collaboration?.visitorRevenue).toBe(8);
+     sawCarry=true;break;
+    }
+   }
+   expect(sawWait).toBe(true);expect(sawCarry).toBe(true);
+  }finally{vi.unstubAllGlobals();}
+ });
  it('V5.6: emits each actual cafe stop at most once per completed visitor circuit',()=>{
   const town=resolveScenario(scenario),v=createHarborVisitors();v.sync(town.dressing.nav);const active=new Set<number>(),sold=new Set<number>();let cafeStops=0;
   for(let i=0;i<4500;i++){v.step(.1,i<2200,()=>false,(a,event)=>{if(event==='arrival'){active.add(a.id);sold.delete(a.id);}else{active.delete(a.id);sold.delete(a.id);}},(a,stop)=>{

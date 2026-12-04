@@ -6,6 +6,8 @@ import {nodeHeight} from './walk';
 export type VisitorStop=keyof typeof VISITOR_STOPS;
 export type VisitorPoint={x:number;y:number;z:number};
 export type Visitor={id:number;visible:boolean;moving:boolean;heading:number;position:VisitorPoint;stride:number;stop:VisitorStop;completed:number;takeaway?:boolean;cafeWaiting?:boolean};
+// Leave enough time for an in-progress brew and cleanup, without waiting indefinitely.
+const CAFE_MAX_ATTEMPTS=9;
 const plans:VisitorStop[][]=[['dock','outdoor','sport','cafe','dock'],['dock','cafe','square','outdoor','dock']];
 const eligible=(nav:NavGraph,i:number)=>{const n=nav.nodes[i];return !!n&&keyY(n.cell)===1&&!n.clutter&&['path','plaza','grass','deck'].includes(n.surface);};
 export function visitorRoute(nav:NavGraph,a:VisitorStop,b:VisitorStop):VisitorPoint[]|null{
@@ -32,7 +34,7 @@ export function createHarborVisitors(){
    }
    if(a.wait>0){a.wait=Math.max(0,a.wait-t);continue;}
    if(a.cafeWaiting){
-    if(day&&collectCafe){a.cafeAttempts++;if(collectCafe(a)){a.takeaway=true;a.cafeWaiting=false;a.wait=1.5;continue;}if(a.cafeAttempts<3){a.wait=2;continue;}}
+    if(day&&collectCafe){a.cafeAttempts++;if(collectCafe(a)){a.takeaway=true;a.cafeWaiting=false;a.wait=1.5;continue;}if(a.cafeAttempts<CAFE_MAX_ATTEMPTS){a.wait=2;continue;}}
     a.cafeWaiting=false;
    }
    if(!a.visible){if(!day)continue;const r=visitorRoute(graph,'dock',plan[1]!);if(!r||r.length<2)continue;

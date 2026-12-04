@@ -2155,7 +2155,8 @@ export function createCrowd(opts: CrowdOptions = {}): Crowd {
     harborLeisureStop(id,stop,x,z){if(!memoryEnabled||!now||!(now.isDay||now.isDawn)||!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x-VISITOR_STOPS[stop].x,z-VISITOR_STOPS[stop].z)>.25)return;collaboration.visitorExperience(id,stop);},
     harborCafeStop(id,x,z){
       if(!memoryEnabled||!now||!(now.isDay||now.isDawn)||!Number.isFinite(x)||!Number.isFinite(z)||Math.hypot(x-VISITOR_STOPS.cafe.x,z-VISITOR_STOPS.cafe.z)>.25)return false;
-      const milo=personFor('Milo');if(!milo||!atCafe(milo,'counter')||cafeService||cleanRemaining>0||bakeElapsed>0||people.some(p=>p.cafePhase==='waiting'||p.cafePhase==='brewing')){collaboration.visitorExperience(id,'cafeUnavailable');return false;}
+      // A waiting coffee guest is not using the barista; only active prep blocks takeaway.
+      const milo=personFor('Milo');if(!milo||!atCafe(milo,'counter')||cafeService||cleanRemaining>0||bakeElapsed>0){collaboration.visitorExperience(id,'cafeUnavailable');return false;}
       if(collaboration.buyVisitorBread(id)){journal.record('civic',['Milo'],'游客 '+(id+1)+' 购买外带面包 · 8 币',now.seconds,'rustle');minds.record('Milo','civic','完成游客外带面包销售',now.seconds);return true;}collaboration.visitorExperience(id,'cafeUnavailable');return false;
     },
     requestContract(kind){return !!now&&(now.isDay||now.isDawn)&&Object.hasOwn(CONTRACTS,kind)&&contractAvailable(kind)&&collaboration.request(kind);},
