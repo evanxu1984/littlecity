@@ -228,6 +228,7 @@ with a good outline is better than a busy one.
 | `metal` | lamp posts, railings | one streak of light, little hatching |
 | `foam` | wakes, weirs | churned white |
 | `glow` | lamp glass, lanterns | self-lit: unshaded by day, radiant at night |
+| `storefrontLetter` | backlit storefront lettering | paint by day, warm halo at night; leave the fascia on its ordinary material |
 | `beam` | shafts of light | translucent, never inked; `edge` runs 0 at the source to 1 at the tip |
 
 A new pattern is a contract request: an id in `PATTERN`, a branch in

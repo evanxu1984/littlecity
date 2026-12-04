@@ -3,7 +3,7 @@
 // look-swatches scenario (by seed).
 //
 // Each sample is a block with a flat top; patterns meant for slopes also
-// get a little pitched roof, and leaves get a blob.
+// get a little pitched roof, leaves get a blob, and backlit letters get a sign.
 
 import { CELL_H, CHUNK } from '@/core/grid';
 import { defineLayer } from '@/gen/api';
@@ -14,7 +14,7 @@ import { blob } from './shapes';
 export const SWATCH_SEED = 0x100c7f;
 
 /** Row by row, front (south) row first, west to east: the order the art guide lists them in. */
-export const SWATCHES: readonly { name: keyof typeof PATTERN; color: string; shape?: 'roof' | 'blob' | 'flat' }[] = [
+export const SWATCHES: readonly { name: keyof typeof PATTERN; color: string; shape?: 'roof' | 'blob' | 'flat' | 'sign' }[] = [
   { name: 'none', color: PALETTE.stone },
   { name: 'grass', color: PALETTE.grass },
   { name: 'shingles', color: RAMPS.roof[0]!, shape: 'roof' },
@@ -42,11 +42,12 @@ export const SWATCHES: readonly { name: keyof typeof PATTERN; color: string; sha
   { name: 'foam', color: PALETTE.foam },
   { name: 'glow', color: PALETTE.yellow },
   { name: 'planksAcross', color: PALETTE.wood },
+  { name: 'storefrontLetter', color: '#fff9ec', shape: 'sign' },
 ];
 
 export const SWATCH_COLUMNS = 9;
-/** North-west corner of the grid of samples, and the distance between them. */
-export const SWATCH_ORIGIN: readonly [number, number] = [13, 19];
+/** South-west sample; append rows to the north without shifting the original swatches. */
+export const SWATCH_ORIGIN: readonly [number, number] = [13, 24];
 export const SWATCH_PITCH = 2.5;
 
 export const swatchLayer = defineLayer({
@@ -54,12 +55,21 @@ export const swatchLayer = defineLayer({
   build(chunk, plan) {
     const b = new MeshBuilder({ ink: 'swatches' });
     if (plan.world.seed !== SWATCH_SEED) return { mesh: b.build(), anchors: {} };
-    const rows = Math.ceil(SWATCHES.length / SWATCH_COLUMNS);
     SWATCHES.forEach((sw, i) => {
       const col = i % SWATCH_COLUMNS, row = Math.floor(i / SWATCH_COLUMNS);
-      const x = SWATCH_ORIGIN[0] + col * SWATCH_PITCH, z = SWATCH_ORIGIN[1] + (rows - 1 - row) * SWATCH_PITCH;
+      const x = SWATCH_ORIGIN[0] + col * SWATCH_PITCH, z = SWATCH_ORIGIN[1] - row * SWATCH_PITCH;
       if (Math.floor(x / CHUNK) !== chunk.cx || Math.floor(z / CHUNK) !== chunk.cz) return;
       const y = CELL_H, w = 1.5, h = 0.8;
+      if (sw.shape === 'sign') {
+        // A painted fascia and a raised letter show why only the lettering lights up.
+        b.setInk('storefront-fascia').setColor('#315d4c').setPattern(PATTERN.none);
+        b.box([x, y, z + .52], [x + w, y + .78, z + .78]);
+        b.setInk('storefront-letter').setColor(sw.color).setPattern(PATTERN[sw.name]);
+        b.box([x + .49, y + .16, z + .78], [x + .61, y + .57, z + .8]);
+        b.box([x + .89, y + .16, z + .78], [x + 1.01, y + .57, z + .8]);
+        b.box([x + .61, y + .30, z + .78], [x + .89, y + .42, z + .8]);
+        return;
+      }
       b.setColor(sw.color).setPattern(PATTERN[sw.name]).setInk(`s${i}`);
       b.box([x, y, z], [x + w, y + h, z + w], { skip: ['bottom'], bevelTop: sw.name === 'marble' });
       if (sw.shape === 'roof') {

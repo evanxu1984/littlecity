@@ -124,6 +124,14 @@ describe('look fixtures', () => {
     expect(triangleCount(swatchLayer.build(chunk, elsewhere, lookParts).mesh)).toBe(0);
   });
 
+  test('the storefront swatch has both painted fascia and backlit lettering', () => {
+    const swatches = town(() => {}, SWATCH_SEED);
+    const chunk = { cx: 0, cz: 1, x0: 0, z0: 16, x1: 15, z1: 31 };
+    const patterns = new Set(swatchLayer.build(chunk, swatches, lookParts).mesh.pattern);
+    expect(patterns.has(PATTERN.none)).toBe(true);
+    expect(patterns.has(PATTERN.storefrontLetter)).toBe(true);
+  });
+
   test('the sketched islands always have a beach, a hill of 4 or more, a cliff and a cove', () => {
     for (let n = 1; n <= 6; n++) {
       const t = new TerrainBuilder(LOOK_SEED + 16 + n);
