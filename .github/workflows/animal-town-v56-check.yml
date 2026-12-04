@@ -19,9 +19,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - name: Dependency audit (report only)
-        run: npm audit --json
-        continue-on-error: true
+      - name: Dependency audit
+        run: npm audit --audit-level=high
       - run: npm run typecheck
       - run: npm run lint
       - name: Animal Town release suite
@@ -61,3 +60,25 @@ jobs:
           npm audit fix --package-lock-only --ignore-scripts || true
           git diff -- package-lock.json
           npm audit --json
+
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Capture Animal Town spatial QA
+        run: node tools/animal-spatial-shots.mjs
+      - name: Save rendered scenes for human review
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: animal-town-spatial-qa
+          path: spatial-shots/*.png
+          if-no-files-found: warn
+          retention-days: 7
